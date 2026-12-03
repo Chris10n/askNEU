@@ -69,6 +69,7 @@ Copy-Item .env.example .env    # then fill in the values
 npx drizzle-kit migrate        # apply migrations
 npm run dev                    # API on http://localhost:3000
 npm run dev:frontend           # staff console (Vite)
+npm test                       # picker, office routing and limit tests
 ```
 
 Create the first staff account:
@@ -122,6 +123,15 @@ Kiosk routes require `X-Device-Token`. Admin routes require a staff session cook
 | `GET`, `POST` | `/api/admin/offices` | List or create offices |
 | `PATCH`, `DELETE` | `/api/admin/offices/:id` | Edit or delete an office |
 
+Publishing, or editing the answer of a published FAQ, generates its MP3 before the row
+is saved. The Blob path is `faq/<id>/<sha256(answer)>.mp3`, so an unchanged answer reuses
+its clip and a changed answer can never be heard with the old audio.
+
+`POST /api/ask` accepts 300 ms to 8 s of 16 kHz mono WAV (256,044 bytes with the header)
+and rejects anything outside that with 400 or 413. A question the FAQ cannot answer
+returns `outcome: "route"` with the office that most likely owns the topic, or a generic
+referral when the picker declines to choose one.
+
 `POST /api/ask` response shape:
 
 ```json
@@ -153,8 +163,8 @@ Kiosk routes require `X-Device-Token`. Admin routes require a staff session cook
 - Public sign-up is disabled in production; accounts are created with `npm run seed:staff`.
 - The kiosk token is a shared secret baked into the firmware. Rotating it means reflashing
   the device. Treat the firmware binary as public.
-- The kiosk only has 16 kHz mono capture and 8 s per question; the API should enforce the
-  same limits on incoming audio.
+- `/api/ask` enforces the kiosk limits: 300 ms minimum, 8 s / 256 KB maximum, checked
+  before any AI call.
 
 ## Contributing
 

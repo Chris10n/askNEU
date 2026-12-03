@@ -13,6 +13,12 @@ export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
   emailAndPassword: {
     enabled: true,
-    disableSignUp: process.env.DISABLE_SIGNUP === 'true',
+    // Closed by default: staff accounts are created by scripts/seed-staff.ts,
+    // which is the only place that sets DISABLE_SIGNUP=false.
+    disableSignUp: process.env.DISABLE_SIGNUP !== 'false',
   },
 })
+
+if (process.env.DISABLE_SIGNUP === 'false') {
+  console.warn('Public sign-up is ENABLED (DISABLE_SIGNUP=false)')
+}

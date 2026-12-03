@@ -1,0 +1,222 @@
+import {
+  audioMatchesAnswer,
+  checkUpload,
+  referralText,
+} from '../packages/core/src/answer.js'
+import {
+  buildUserMessage,
+  parsePickResult,
+  SYSTEM_PROMPT,
+} from '../packages/core/src/pick.js'
+
+export type AskOutcome = 'answer' | 'hedged' | 'route' | 'busy'
+export type AskStatus = 200 | 400 | 413 | 503
+
+export type AskFaq = {
+  id: number
+  question: string
+  answer: string
+  updatedAt: Date
+  audioUrl: string | null
+  audioHash: string | null
+  office: {
+    name: string
+    room: string
+    hours: string
+  } | null
+}
+
+export type AskOffice = {
+  id: number
+  name: string
+  room: string
+  building: string
+  hours: string
+}
+
+export type AskEvent = {
+  outcome: AskOutcome
+  faqId: number | null
+  confidence: string | null
+  modelId: string | null
+  sttMs: number | null
+  modelMs: number | null
+  totalMs: number
+}
+
+export type AskDeps = {
+  listFaqs: () => Promise<AskFaq[]>
+  listOffices: () => Promise<AskOffice[]>
+  transcribe: (audio: ArrayBuffer) => Promise<string>
+  pick: (system: string, user: string) => Promise<unknown>
+  record: (event: AskEvent) => Promise<void>
+}
+
+export type AskInput = {
+  audio: ArrayBuffer
+  durationMs: number
+  startedAt: number
+}
+
+export type AskResult = {
+  status: AskStatus
+  body: Record<string, unknown>
+}
+
+function routeResponse(office: AskOffice | null) {
+  return {
+    outcome: 'route' as const,
+    text: referralText(office),
+    office: office
+      ? { name: office.name, room: office.room, hours: office.hours }
+      : null,
+    audio_urls: [] as string[],
+  }
+}
+
+// One kiosk question, from upload to JSON body. Every outside call is injected
+// so the wiring (offices in the prompt, audio hash guard, event) can be tested
+// without a database or Cloudflare.
+export async function processAsk(
+  { audio, durationMs, startedAt }: AskInput,
+  deps: AskDeps,
+): Promise<AskResult> {
+  const problem = checkUpload(audio.byteLength, durationMs)
+
+  if (problem) {
+    return { status: problem.status, body: { error: problem.error } }
+  }
+
+  let sttMs: number | null = null
+  let modelMs: number | null = null
+  let stage = 'db'
+
+  const elapsed = () => Date.now() - startedAt
+  const latency = () => ({ stt: sttMs, model: modelMs, total: elapsed() })
+
+  try {
+    const faqs = await deps.listFaqs()
+
+    if (faqs.length === 0) {
+      await deps.record({
+        outcome: 'busy',
+        faqId: null,
+        confidence: null,
+        modelId: null,
+        sttMs,
+        modelMs,
+        totalMs: elapsed(),
+      })
+
+      return { status: 503, body: { error: 'No published FAQs available' } }
+    }
+
+    const offices = await deps.listOffices()
+
+    stage = 'stt'
+    const sttStartedAt = Date.now()
+    const transcript = await deps.transcribe(audio)
+    sttMs = Date.now() - sttStartedAt
+
+    if (!transcript) {
+      await deps.record({
+        outcome: 'route',
+        faqId: null,
+        confidence: null,
+        modelId: null,
+        sttMs,
+        modelMs,
+        totalMs: elapsed(),
+      })
+
+      return {
+        status: 200,
+        body: { ...routeResponse(null), latency_ms: latency() },
+      }
+    }
+
+    stage = 'pick'
+    const modelStartedAt = Date.now()
+    const modelOutput = await deps.pick(
+      SYSTEM_PROMPT,
+      buildUserMessage(
+        transcript,
+        faqs.map(({ id, question }) => ({ id, question })),
+        offices.map(({ id, name }) => ({ id, name })),
+      ),
+    )
+    modelMs = Date.now() - modelStartedAt
+
+    const picked = parsePickResult(
+      modelOutput,
+      new Set(faqs.map((faq) => faq.id)),
+      new Set(offices.map((office) => office.id)),
+    )
+    const selected = picked.id === null
+      ? null
+      : faqs.find((faq) => faq.id === picked.id)
+
+    if (!selected) {
+      const office = offices.find((row) => row.id === picked.officeId) ?? null
+
+      await deps.record({
+        outcome: 'route',
+        faqId: null,
+        confidence: picked.confidence,
+        modelId: 'gpt-oss-20b',
+        sttMs,
+        modelMs,
+        totalMs: elapsed(),
+      })
+
+      return {
+        status: 200,
+        body: { ...routeResponse(office), latency_ms: latency() },
+      }
+    }
+
+    const outcome = picked.confidence === 'high' ? 'answer' : 'hedged'
+
+    await deps.record({
+      outcome,
+      faqId: selected.id,
+      confidence: picked.confidence,
+      modelId: 'gpt-oss-20b',
+      sttMs,
+      modelMs,
+      totalMs: elapsed(),
+    })
+
+    return {
+      status: 200,
+      body: {
+        outcome,
+        text: selected.answer,
+        office: selected.office,
+        audio_urls: audioMatchesAnswer(selected.audioHash, selected.answer)
+          ? [selected.audioUrl]
+          : [],
+        faq_id: selected.id,
+        updated_at: selected.updatedAt.toISOString().slice(0, 10),
+        latency_ms: latency(),
+      },
+    }
+  } catch (error) {
+    console.error(
+      `Ask pipeline failed at ${stage} after ${elapsed()} ms:`,
+      error instanceof Error ? error.message : error,
+    )
+
+    await deps.record({
+      outcome: 'busy',
+      faqId: null,
+      confidence: null,
+      modelId: null,
+      sttMs,
+      modelMs,
+      totalMs: elapsed(),
+    })
+
+    return { status: 503, body: { error: 'Ask service unavailable' } }
+  }
+}

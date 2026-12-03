@@ -2,9 +2,10 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { and, eq } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
-import { put } from '@vercel/blob'
+import { put, del } from '@vercel/blob'
 import { db } from '../../db/index.js'
 import { faqAudio, faqEntries } from '../../db/tables/app.js'
+import { audioMatchesAnswer, needsAudioRegeneration } from '../../../packages/core/src/answer.js'
 import { synthesizeSpeech } from '../../ai/cloudflare.js'
 import { requireSession, type AuthEnv } from '../../middleware/session.js'
 
@@ -26,16 +27,76 @@ export const adminFaqsRoutes = new Hono<AuthEnv>()
 
 adminFaqsRoutes.use('*', requireSession)
 
+async function getAudioUrl(id: number, answer: string) {
+  const [row] = await db
+    .select({ audioUrl: faqAudio.blobUrl, textHash: faqAudio.textHash })
+    .from(faqAudio)
+    .where(and(eq(faqAudio.faqId, id), eq(faqAudio.kind, 'answer')))
+
+  return row && audioMatchesAnswer(row.textHash, answer) ? row.audioUrl : null
+}
+
+// Synthesises the answer once per distinct text. The Blob path contains the
+// hash, so an edited answer gets a new URL and the kiosk never plays stale audio.
+async function ensureAudio(id: number, answer: string, force = false) {
+  const textHash = createHash('sha256').update(answer).digest('hex')
+  const [existing] = await db
+    .select({ blobUrl: faqAudio.blobUrl, textHash: faqAudio.textHash })
+    .from(faqAudio)
+    .where(and(eq(faqAudio.faqId, id), eq(faqAudio.kind, 'answer')))
+
+  if (!force && existing?.textHash === textHash) {
+    return existing.blobUrl
+  }
+
+  const audio = await synthesizeSpeech(answer)
+  const blob = await put(`faq/${id}/${textHash}.mp3`, audio, {
+    access: 'public',
+    contentType: 'audio/mpeg',
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    cacheControlMaxAge: 31536000,
+  })
+
+  await db
+    .insert(faqAudio)
+    .values({
+      faqId: id,
+      kind: 'answer',
+      blobUrl: blob.url,
+      textHash,
+      voice: 'aura-2-en-luna',
+    })
+    .onConflictDoUpdate({
+      target: [faqAudio.faqId, faqAudio.kind],
+      set: {
+        blobUrl: blob.url,
+        textHash,
+        voice: 'aura-2-en-luna',
+        generatedAt: new Date(),
+      },
+    })
+
+  return blob.url
+}
+
 adminFaqsRoutes.get('/faqs', async (c) => {
   const rows = await db
-    .select({ faq: faqEntries, audioUrl: faqAudio.blobUrl })
+    .select({
+      faq: faqEntries,
+      audioUrl: faqAudio.blobUrl,
+      audioHash: faqAudio.textHash,
+    })
     .from(faqEntries)
     .leftJoin(
       faqAudio,
       and(eq(faqAudio.faqId, faqEntries.id), eq(faqAudio.kind, 'answer')),
     )
 
-  const faqs = rows.map(({ faq, audioUrl }) => ({ ...faq, audioUrl }))
+  const faqs = rows.map(({ faq, audioUrl, audioHash }) => ({
+    ...faq,
+    audioUrl: audioMatchesAnswer(audioHash, faq.answer) ? audioUrl : null,
+  }))
 
   return c.json({ faqs })
 })
@@ -51,9 +112,48 @@ adminFaqsRoutes.post('/faqs', async (c) => {
     )
   }
 
-  const [faq] = await db.insert(faqEntries).values(parsed.data).returning()
+  const [faq] = await db
+    .insert(faqEntries)
+    .values({ ...parsed.data, status: false })
+    .returning()
 
-  return c.json({ faq }, 201)
+  if (!parsed.data.status) {
+    return c.json({ faq: { ...faq, audioUrl: null } }, 201)
+  }
+
+  let createdAudioUrl: string | null = null
+
+  try {
+    const audioUrl = await ensureAudio(faq.id, faq.answer)
+    createdAudioUrl = audioUrl
+    const [published] = await db
+      .update(faqEntries)
+      .set({ status: true })
+      .where(eq(faqEntries.id, faq.id))
+      .returning()
+
+    return c.json({ faq: { ...published, audioUrl } }, 201)
+  } catch (error) {
+    if (createdAudioUrl) {
+      try {
+        await del(createdAudioUrl)
+      } catch {
+        // The row is gone either way; an orphan clip costs a few KB.
+      }
+    }
+
+    try {
+      await db.delete(faqEntries).where(eq(faqEntries.id, faq.id))
+    } catch {
+      // Leave the draft behind rather than hiding the failure.
+    }
+
+    console.error(
+      'FAQ create with audio failed:',
+      error instanceof Error ? error.message : error,
+    )
+    return c.json({ error: 'FAQ audio generation failed' }, 503)
+  }
 })
 
 adminFaqsRoutes.patch('/faqs/:id', async (c) => {
@@ -73,17 +173,39 @@ adminFaqsRoutes.patch('/faqs/:id', async (c) => {
     )
   }
 
+  const [current] = await db
+    .select()
+    .from(faqEntries)
+    .where(eq(faqEntries.id, id))
+
+  if (!current) {
+    return c.json({ error: 'FAQ not found' }, 404)
+  }
+
+  const nextAnswer = parsed.data.answer ?? current.answer
+  const needsAudio = needsAudioRegeneration(current, parsed.data)
+
+  let audioUrl: string | null = null
+
+  if (needsAudio) {
+    try {
+      audioUrl = await ensureAudio(id, nextAnswer)
+    } catch (error) {
+      console.error(
+        'FAQ update audio failed:',
+        error instanceof Error ? error.message : error,
+      )
+      return c.json({ error: 'FAQ audio generation failed' }, 503)
+    }
+  }
+
   const [faq] = await db
     .update(faqEntries)
     .set(parsed.data)
     .where(eq(faqEntries.id, id))
     .returning()
 
-  if (!faq) {
-    return c.json({ error: 'FAQ not found' }, 404)
-  }
-
-  return c.json({ faq })
+  return c.json({ faq: { ...faq, audioUrl: audioUrl ?? await getAudioUrl(id, faq.answer) } })
 })
 
 async function generateFaqAudio(id: number) {
@@ -96,42 +218,15 @@ async function generateFaqAudio(id: number) {
     return null
   }
 
-  const audio = await synthesizeSpeech(faq.answer)
-  const textHash = createHash('sha256').update(faq.answer).digest('hex')
-  const blob = await put(`faq/${faq.id}/${textHash}.mp3`, audio, {
-    access: 'public',
-    contentType: 'audio/mpeg',
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    cacheControlMaxAge: 31536000,
-  })
+  const audioUrl = await ensureAudio(faq.id, faq.answer)
 
-  await db
-    .insert(faqAudio)
-    .values({
-      faqId: faq.id,
-      kind: 'answer',
-      blobUrl: blob.url,
-      textHash,
-      voice: 'aura-2-en-luna',
-    })
-    .onConflictDoUpdate({
-      target: [faqAudio.faqId, faqAudio.kind],
-      set: {
-        blobUrl: blob.url,
-        textHash,
-        voice: 'aura-2-en-luna',
-        generatedAt: new Date(),
-      },
-    })
-
-  return faq
+  return { faq, audioUrl }
 }
 
 async function publishFaq(id: number) {
-  const faq = await generateFaqAudio(id)
+  const generated = await generateFaqAudio(id)
 
-  if (!faq) {
+  if (!generated) {
     return null
   }
 
@@ -141,7 +236,7 @@ async function publishFaq(id: number) {
     .where(eq(faqEntries.id, id))
     .returning()
 
-  return publishedFaq
+  return { faq: publishedFaq, audioUrl: generated.audioUrl }
 }
 
 adminFaqsRoutes.post('/faqs/:id/publish', async (c) => {
@@ -152,18 +247,16 @@ adminFaqsRoutes.post('/faqs/:id/publish', async (c) => {
   }
 
   try {
-    const faq = await publishFaq(id)
+    const published = await publishFaq(id)
 
-    if (!faq) {
+    if (!published) {
       return c.json({ error: 'FAQ not found' }, 404)
     }
 
-    const [audio] = await db
-      .select({ audioUrl: faqAudio.blobUrl })
-      .from(faqAudio)
-      .where(eq(faqAudio.faqId, faq.id))
-
-    return c.json({ faq: { ...faq, audioUrl: audio?.audioUrl ?? null } }, 200)
+    return c.json(
+      { faq: { ...published.faq, audioUrl: published.audioUrl } },
+      200,
+    )
   } catch (error) {
     console.error(
       'FAQ publish failed:',
@@ -180,19 +273,19 @@ adminFaqsRoutes.post('/faqs/:id/audio', async (c) => {
     return c.json({ error: 'Invalid FAQ id' }, 400)
   }
 
+  const [faq] = await db
+    .select()
+    .from(faqEntries)
+    .where(eq(faqEntries.id, id))
+
+  if (!faq) {
+    return c.json({ error: 'FAQ not found' }, 404)
+  }
+
   try {
-    const faq = await publishFaq(id)
+    const audioUrl = await ensureAudio(faq.id, faq.answer, true)
 
-    if (!faq) {
-      return c.json({ error: 'FAQ not found' }, 404)
-    }
-
-    const [audio] = await db
-      .select({ audioUrl: faqAudio.blobUrl })
-      .from(faqAudio)
-      .where(eq(faqAudio.faqId, faq.id))
-
-    return c.json({ faq: { ...faq, audioUrl: audio?.audioUrl ?? null } }, 200)
+    return c.json({ faq: { ...faq, audioUrl } }, 200)
   } catch (error) {
     console.error(
       'FAQ audio regeneration failed:',

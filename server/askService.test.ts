@@ -1,0 +1,189 @@
+import { strict as assert } from 'node:assert'
+import { createHash } from 'node:crypto'
+import { test } from 'node:test'
+import { MAX_AUDIO_BYTES } from '../packages/core/src/answer.js'
+import {
+  processAsk,
+  type AskDeps,
+  type AskEvent,
+  type AskFaq,
+  type AskOffice,
+} from './askService.js'
+
+const ANSWER = 'Cashier is on the 2nd floor Room 202.'
+const answerHash = createHash('sha256').update(ANSWER).digest('hex')
+
+const faq: AskFaq = {
+  id: 6,
+  question: 'Where is the cashier?',
+  answer: ANSWER,
+  updatedAt: new Date('2026-11-07T00:00:00Z'),
+  audioUrl: 'https://blob.example/clip.mp3',
+  audioHash: answerHash,
+  office: null,
+}
+
+const office: AskOffice = {
+  id: 2,
+  name: 'Registrar',
+  room: '204',
+  building: 'Admin Building',
+  hours: '8:00-17:00',
+}
+
+const audio = () => new ArrayBuffer(16000)
+
+function harness(overrides: Partial<AskDeps> = {}) {
+  const events: AskEvent[] = []
+  const deps: AskDeps = {
+    listFaqs: async () => [faq],
+    listOffices: async () => [office],
+    transcribe: async () => 'where is the cashier',
+    pick: async () => ({ id: 6, confidence: 'high', office_id: null }),
+    record: async (event) => {
+      events.push(event)
+    },
+    ...overrides,
+  }
+
+  return { deps, events }
+}
+
+const ask = (deps: AskDeps, durationMs = 1000, body = audio()) =>
+  processAsk({ audio: body, durationMs, startedAt: Date.now() }, deps)
+
+test('answers with the staff text and the matching clip', async () => {
+  const { deps, events } = harness()
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'answer')
+  assert.equal(result.body.text, ANSWER)
+  assert.deepEqual(result.body.audio_urls, ['https://blob.example/clip.mp3'])
+  assert.equal(result.body.faq_id, 6)
+  assert.equal(events[0].outcome, 'answer')
+  assert.equal(events[0].faqId, 6)
+})
+
+test('never serves a clip whose hash does not match', async () => {
+  const { deps } = harness({ listFaqs: async () => [{ ...faq, audioHash: 'stale' }] })
+  const result = await ask(deps)
+
+  assert.deepEqual(result.body.audio_urls, [])
+})
+
+test('sends the office list to the picker', async () => {
+  let sent = ''
+  const { deps } = harness({
+    pick: async (_system, user) => {
+      sent = user
+      return { id: null, confidence: 'low', office_id: 2 }
+    },
+  })
+
+  await ask(deps)
+
+  assert.match(sent, /<office>\n2: Registrar\n<\/office>/)
+  assert.match(sent, /6: Where is the cashier\?/)
+  assert.doesNotMatch(sent, /2nd floor Room 202/)
+})
+
+test('routes to the office the picker chose', async () => {
+  const { deps, events } = harness({
+    pick: async () => ({ id: null, confidence: 'low', office_id: 2 }),
+  })
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'route')
+  assert.match(String(result.body.text), /Registrar at 204, Admin Building/)
+  assert.deepEqual(result.body.office, {
+    name: 'Registrar',
+    room: '204',
+    hours: '8:00-17:00',
+  })
+  assert.equal(events[0].outcome, 'route')
+})
+
+test('falls back to a generic referral when the picker declines an office', async () => {
+  const { deps } = harness({
+    pick: async () => ({ id: 987, confidence: 'high', office_id: 55 }),
+  })
+  const result = await ask(deps)
+
+  assert.equal(result.body.outcome, 'route')
+  assert.equal(result.body.office, null)
+  assert.match(String(result.body.text), /appropriate university office/)
+})
+
+test('an empty transcript routes without calling the picker', async () => {
+  let picked = false
+  const { deps } = harness({
+    transcribe: async () => '',
+    pick: async () => {
+      picked = true
+      return { id: 6, confidence: 'high' }
+    },
+  })
+  const result = await ask(deps)
+
+  assert.equal(result.body.outcome, 'route')
+  assert.equal(picked, false)
+})
+
+test('rejects a tap under 300 ms before any read', async () => {
+  let read = false
+  const { deps, events } = harness({
+    listFaqs: async () => {
+      read = true
+      return [faq]
+    },
+  })
+  const result = await ask(deps, 299)
+
+  assert.equal(result.status, 400)
+  assert.equal(read, false)
+  assert.equal(events.length, 0)
+})
+
+test('rejects a body over eight seconds', async () => {
+  const { deps } = harness()
+  const result = await ask(deps, 8000, new ArrayBuffer(MAX_AUDIO_BYTES + 1))
+
+  assert.equal(result.status, 413)
+})
+
+test('reports busy when no FAQ is published', async () => {
+  const { deps, events } = harness({ listFaqs: async () => [] })
+  const result = await ask(deps)
+
+  assert.equal(result.status, 503)
+  assert.equal(events[0].outcome, 'busy')
+})
+
+test('a model reply cannot supply the answer text', async () => {
+  const { deps } = harness({
+    pick: async () => ({
+      id: 6,
+      confidence: 'high',
+      text: 'Tuition is free for everyone.',
+      answer: 'Tuition is free for everyone.',
+    }),
+  })
+  const result = await ask(deps)
+
+  assert.equal(result.body.text, ANSWER)
+  assert.doesNotMatch(String(result.body.text), /Tuition is free/)
+})
+
+test('reports busy when the picker fails', async () => {
+  const { deps, events } = harness({
+    pick: async () => {
+      throw new Error('model timeout')
+    },
+  })
+  const result = await ask(deps)
+
+  assert.equal(result.status, 503)
+  assert.equal(events[0].outcome, 'busy')
+})

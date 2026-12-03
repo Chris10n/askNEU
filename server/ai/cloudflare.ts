@@ -89,8 +89,15 @@ async function runCloudflareBinary(
 export async function transcribeAudio(audio: ArrayBuffer) {
   const result = await runCloudflare(
     '@cf/openai/whisper-large-v3-turbo',
-    { audio: Buffer.from(audio).toString('base64') },
-    10000,
+    {
+      audio: Buffer.from(audio).toString('base64'),
+      // The kiosk answers in English; pin it so noise is not "detected" as
+      // another language. VAD + no previous text keep silence from hallucinating.
+      language: 'en',
+      vad_filter: true,
+      condition_on_previous_text: false,
+    },
+    6000,
   )
 
   if (
@@ -106,18 +113,37 @@ export async function transcribeAudio(audio: ArrayBuffer) {
 }
 
 export async function pickFaq(system: string, user: string) {
-  const result = await runCloudflare(
-    '@cf/openai/gpt-oss-20b',
-    {
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ],
-      temperature: 0,
-      max_tokens: 200,
-    },
-    10000,
-  )
+  const pickBody = (withReasoning: boolean) => ({
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: user },
+    ],
+    temperature: 0,
+    max_tokens: 512,
+    ...(withReasoning ? { reasoning_effort: 'low' } : {}),
+  })
+
+  let result: unknown
+
+  try {
+    result = await runCloudflare(
+      '@cf/openai/gpt-oss-20b',
+      pickBody(true),
+      8000,
+    )
+  } catch (error) {
+    // reasoning_effort is accepted today but is not in the published request
+    // schema; if a provider update rejects it, the pick must still run.
+    if (!(error instanceof Error) || !error.message.includes('status 400')) {
+      throw error
+    }
+
+    result = await runCloudflare(
+      '@cf/openai/gpt-oss-20b',
+      pickBody(false),
+      8000,
+    )
+  }
 
   if (typeof result === 'string') {
     return result
@@ -168,6 +194,6 @@ export async function synthesizeSpeech(text: string) {
       speaker: 'luna',
       encoding: 'mp3',
     },
-    5000,
+    10000,
   )
 }
