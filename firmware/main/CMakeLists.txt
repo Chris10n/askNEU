@@ -9,6 +9,7 @@ idf_component_register(
         "button.c"
         "conversation.c"
         "player.c"
+        "prov_qr.c"
         "time_sync.c"
         "ui.c"
         "wav.c"

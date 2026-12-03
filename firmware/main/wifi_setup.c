@@ -1,22 +1,24 @@
 // Setup mode. Uses the ESP-IDF provisioning manager with the SoftAP scheme:
-// the phone joins "AskNEU-Setup", proves it can read the code from the screen
-// (security 1 + proof of possession) and sends the home network credentials.
+// the phone scans the QR on screen, joins "PROV_AskNEU" and proves it can read
+// the code (security 1 + proof of possession) before it may hand over the home
+// network credentials.
 
 #include "wifi_setup.h"
+
+#include <stdio.h>
+#include <string.h>
 
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_netif.h"
+#include "prov.h"
+#include "prov_qr.h"
 #include "ui.h"
 #include "wifi_creds.h"
 #include "wifi_provisioning/manager.h"
 #include "wifi_provisioning/scheme_softap.h"
 
 static const char *TAG = "askneu_setup";
-
-// Both are shown on screen: the phone app needs the exact same two values.
-#define PROV_SSID "AskNEU-Setup"
-#define PROV_POP "askneu"
 
 static bool s_active;
 static wifi_sta_config_t s_received;
@@ -54,6 +56,18 @@ esp_err_t wifi_setup_run(void)
     ESP_LOGI(TAG, "setup mode: join \"%s\", app code \"%s\"", PROV_SSID, PROV_POP);
     ui_show_setup(PROV_SSID, PROV_POP);
 
+    // The screen shows a pre-rendered QR. If the name or code moved on without
+    // regenerating it, the phone scans a payload that no longer matches us.
+    char expected[128];
+    snprintf(expected, sizeof(expected),
+             "{\"ver\":\"v1\",\"name\":\"%s\",\"pop\":\"%s\",\"transport\":\"softap\",\"security\":1}",
+             PROV_SSID, PROV_POP);
+
+    if (strcmp(expected, prov_qr_payload) != 0) {
+        ESP_LOGE(TAG, "QR is stale, re-run tools/make_prov_qr.py");
+        ui_setup_note("QR is stale - rebuild the firmware");
+    }
+
     // The access point netif only exists in setup mode; the provisioning
     // manager starts and stops the actual AP around this.
     esp_netif_create_default_wifi_ap();
@@ -80,6 +94,17 @@ esp_err_t wifi_setup_run(void)
         s_active = false;
         wifi_prov_mgr_deinit();
         return err;
+    }
+
+    // Read the access point back from the driver: this is what a phone has to
+    // find, and an out-of-range channel is a classic reason it never shows up.
+    wifi_config_t ap = {0};
+    uint8_t channel = 0;
+    wifi_second_chan_t second = WIFI_SECOND_CHAN_NONE;
+
+    if (esp_wifi_get_config(WIFI_IF_AP, &ap) == ESP_OK && esp_wifi_get_channel(&channel, &second) == ESP_OK) {
+        ESP_LOGI(TAG, "AP \"%.*s\" on channel %d, auth %d",
+                 ap.ap.ssid_len, (const char *)ap.ap.ssid, channel, ap.ap.authmode);
     }
 
     // Returns when the manager stops itself after the phone is done. No timeout:

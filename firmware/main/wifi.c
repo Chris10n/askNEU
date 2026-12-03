@@ -32,11 +32,19 @@ static const char *TAG = "askneu_wifi";
 static EventGroupHandle_t s_events;
 static int s_retries;
 static char s_ip[16] = {0};
+// Set while the radio is being handed to the provisioning manager, i.e. before
+// the manager itself flags setup mode as active.
+static bool s_handover;
+
+static bool setup_owns_wifi(void)
+{
+    return s_handover || wifi_setup_active();
+}
 
 static void handle_sta_disconnected(void)
 {
     // While the provisioning manager drives the station it runs its own attempts.
-    if (wifi_setup_active()) {
+    if (setup_owns_wifi()) {
         return;
     }
 
@@ -64,7 +72,7 @@ static void handle_got_ip(ip_event_got_ip_t *event)
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        if (!wifi_setup_active()) {
+        if (!setup_owns_wifi()) {
             esp_wifi_connect();
         }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
@@ -144,9 +152,17 @@ esp_err_t wifi_start(void)
         ESP_LOGI(TAG, "no saved network, starting setup mode");
     }
 
+    // The provisioning manager erases the station config and disconnects first.
+    // The driver rejects both while a connect attempt is in flight, so stop the
+    // station instead of racing it; the manager starts Wi-Fi again itself.
+    s_handover = true;
+    ESP_ERROR_CHECK(esp_wifi_stop());
+
     if (wifi_setup_run() != ESP_OK) {
+        s_handover = false;
         return ESP_FAIL;
     }
+    s_handover = false;
 
     // The setup access point is gone by now, so the card must go too, even if
     // the join still fails: the station retries on its own from here.

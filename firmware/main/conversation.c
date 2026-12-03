@@ -4,6 +4,7 @@
 
 #include "conversation.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -19,6 +20,13 @@ static const char *TAG = "askneu_talk";
 
 // A stray tap records one 32 ms chunk; that is not a question.
 #define MIN_CLIP_MS 300
+
+// Fired by the player as the clip starts, with its real length: the answer text
+// slides from top to bottom over the same time, so reading follows the speech.
+static void on_audio_started(uint32_t duration_ms, void *ctx)
+{
+    *(uint32_t *)ctx = ui_answer_scroll_start(duration_ms);
+}
 
 // Runs on the audio worker task, after capture and before the next press.
 static void on_clip(const uint8_t *pcm, size_t bytes)
@@ -50,13 +58,33 @@ static void on_clip(const uint8_t *pcm, size_t bytes)
     ui_show_card(answer.text);
 
     // The text stays on screen while the clip plays; then the kiosk goes back
-    // to inviting the next student. The short hold keeps a failed clip from
-    // flashing the answer away in the same frame it appeared.
-    if (answer.audio_url[0] != '\0' && player_play_url(answer.audio_url) != ESP_OK) {
-        ESP_LOGW(TAG, "answer audio failed to play");
+    // to inviting the next student. A referral has no clip, so it gets longer
+    // than the 3 s an already-spoken answer needs to be reread.
+    bool played = false;
+    uint32_t scroll_ms = 0;
+
+    if (answer.audio_url[0] != '\0') {
+        played = player_play_url(answer.audio_url, on_audio_started, &scroll_ms) == ESP_OK;
+
+        if (!played) {
+            ESP_LOGW(TAG, "answer audio failed to play");
+        }
     }
 
-    vTaskDelay(pdMS_TO_TICKS(3000));
+    // No clip means no narration to follow, so the slide uses a reading pace.
+    if (!played) {
+        scroll_ms = ui_answer_scroll_start(0);
+    }
+
+    // A played clip gets 3 s of quiet after it. Without a clip the old 7 s floor
+    // still applies, and a long silent answer gets the time its slide needs.
+    uint32_t dwell_ms = 3000;
+
+    if (!played) {
+        dwell_ms = scroll_ms > 4000 ? scroll_ms + 3000 : 7000;
+    }
+
+    vTaskDelay(pdMS_TO_TICKS(dwell_ms));
     ui_set_status(UI_STATUS_IDLE);
 }
 

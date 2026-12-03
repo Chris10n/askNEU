@@ -26,7 +26,9 @@ owns all pin mapping; this project never touches GPIOs directly except through
 | `main.c` | boot order and nothing else |
 | `wifi.c` / `wifi.h` | join the saved network, retry forever, fall back to setup mode |
 | `wifi_creds.c` / `.h` | read/write the saved network in NVS, seed-once and reset markers |
-| `wifi_setup.c` / `.h` | `AskNEU-Setup` access point + phone provisioning |
+| `wifi_setup.c` / `.h` | `PROV_AskNEU` access point + phone provisioning |
+| `prov.h` | setup network name and code, the source the QR is generated from |
+| `prov_qr.c` / `.h` | generated QR bitmap + payload (see `tools/make_prov_qr.py`) |
 | `button.c` / `.h` | hardware buttons: 5 s on CONFIG forgets the network |
 | `time_sync.c` / `.h` | SNTP clock, required before any HTTPS request |
 | `ui.c` / `.h` | LVGL screens: idle, answer card, setup card, hints |
@@ -81,12 +83,17 @@ python -m esptool -p COM3 erase_region 0x9000 0x6000
 * **Talk**: press and hold the red button, speak, release.
 * **Too short**: a tap under 300 ms records nothing and shows "hold the screen
   while you ask" instead of asking the backend.
+* **Long answers**: an answer taller than the screen slides up from the top over
+  the length of the spoken clip, so the reading pace follows the voice. Dragging
+  the text also scrolls it by hand.
 * **Change Wi-Fi**: hold the CONFIG (Boot) button for 5 s. The board forgets the
   network and restarts into setup mode.
-* **Setup mode**: the screen shows `AskNEU-Setup` and the code `askneu`. Join
-  that Wi-Fi from a phone, open the **ESP SoftAP Provisioning** app, enter the
-  code and the target network. The board saves the credentials only after they
-  work, joins, and returns to the idle screen.
+* **Setup mode**: the screen shows a QR code. Open the **ESP SoftAP
+  Provisioning** app, scan it, pick the target network. The app joins
+  `PROV_AskNEU` by itself, so there is nothing to type.
+  Without the app, join `PROV_AskNEU` by hand and use the code `askneu`.
+  The board saves the credentials only after they work, joins, and returns to
+  the idle screen.
 
 Setup mode starts by itself when the saved network cannot be joined within 30 s.
 
@@ -116,13 +123,18 @@ fatal: the answer is still shown on screen.
 | Mic hears nothing | `MIC_GAIN_DB` (42 dB) and `captured ... rms=` in the log |
 | No Wi-Fi | setup mode card; `joining "..."` and retry logs |
 | HTTPS fails, HTTP works | clock: `clock set to ... UTC` must appear before the first request |
-| Setup AP not visible | `setup mode: join "AskNEU-Setup"` in the log, phone on 2.4 GHz |
+| Setup AP not visible | `setup mode: join "PROV_AskNEU"` in the log, phone on 2.4 GHz |
+| QR scans but the app fails | `QR is stale` in the log: re-run `tools/make_prov_qr.py` |
 
 ## Notes
 
 * `main/CMakeLists.txt` must keep **no** `REQUIRES` list. With none, `main`
   implicitly depends on every component in the build; a manual list broke
   `nvs_flash.h` / `esp_netif.h` resolution.
+* `PROV_AskNEU` / `askneu` live in `main/prov.h`. The QR bitmap is generated,
+  so after changing either one run `python tools/make_prov_qr.py` from
+  `firmware/` and rebuild. `wifi_setup_run()` logs `QR is stale` when the
+  bitmap and the defines disagree.
 * Do not call `bsp_audio_init(NULL)` before the codec helpers: they only bring
   up I2C when I2S is not running yet.
 * `sdkconfig.defaults` must stay UTF-8 **without BOM**; a BOM makes kconfgen

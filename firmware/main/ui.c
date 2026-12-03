@@ -14,6 +14,7 @@
 #include "bsp/esp-bsp.h"
 #include "esp_log.h"
 #include "lvgl.h"
+#include "prov_qr.h"
 
 static const char *TAG = "askneu_ui";
 
@@ -27,9 +28,13 @@ static const char *TAG = "askneu_ui";
 
 #define BUTTON_SIZE 120
 
+static lv_obj_t *s_title;
 static lv_obj_t *s_hint;
 static lv_obj_t *s_button;
+static lv_obj_t *s_answer_box;
 static lv_obj_t *s_answer;
+static lv_obj_t *s_setup;
+static lv_obj_t *s_setup_code;
 static bool s_capturing;
 
 // Split off so the LVGL callback (already on the LVGL task, holding the lock)
@@ -40,11 +45,23 @@ static void hint_set(const char *text, uint32_t color)
     lv_obj_set_style_text_color(s_hint, lv_color_hex(color), 0);
 }
 
+// Caller holds the LVGL lock. Drives the answer box from top to bottom.
+static void scroll_y_anim_cb(void *var, int32_t y)
+{
+    lv_obj_scroll_to_y((lv_obj_t *)var, y, LV_ANIM_OFF);
+}
+
 static void show_idle_widgets(void)
 {
-    lv_obj_set_hidden(s_answer, true);
+    lv_anim_delete(s_answer_box, scroll_y_anim_cb);
+    lv_obj_set_hidden(s_answer_box, true);
     lv_obj_set_hidden(s_button, false);
     lv_obj_set_hidden(s_hint, false);
+    lv_obj_set_hidden(s_title, false);
+
+    if (s_setup != NULL) {
+        lv_obj_set_hidden(s_setup, true);
+    }
 }
 
 static lv_obj_t *make_label(lv_obj_t *parent, const char *text, uint32_t color, const lv_font_t *font)
@@ -122,17 +139,32 @@ static void build_idle_screen(void)
     lv_obj_t *title = make_label(screen, "AskNEU", COLOR_TEXT, &lv_font_montserrat_48);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 6);
 
+    s_title = title;
+
     s_button = create_talk_button(screen);
 
     s_hint = make_label(screen, "hold the screen and ask", COLOR_MUTED, LV_FONT_DEFAULT);
     lv_obj_align(s_hint, LV_ALIGN_BOTTOM_MID, 0, -10);
 
-    s_answer = make_label(screen, "", COLOR_TEXT, &lv_font_montserrat_20);
-    lv_obj_set_width(s_answer, BSP_LCD_H_RES - 24);
+    // The answer sits in a fixed box that scrolls, so a staff answer longer
+    // than the screen can be read in full instead of being clipped.
+    s_answer_box = lv_obj_create(screen);
+    lv_obj_set_size(s_answer_box, BSP_LCD_H_RES - 16, BSP_LCD_V_RES - 70);
+    lv_obj_align(s_answer_box, LV_ALIGN_BOTTOM_MID, 0, -4);
+    lv_obj_set_style_bg_opa(s_answer_box, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(s_answer_box, 0, 0);
+    lv_obj_set_style_radius(s_answer_box, 0, 0);
+    lv_obj_set_style_pad_hor(s_answer_box, 6, 0);
+    lv_obj_set_style_pad_ver(s_answer_box, 2, 0);
+    lv_obj_set_scroll_dir(s_answer_box, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(s_answer_box, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_hidden(s_answer_box, true);
+
+    s_answer = make_label(s_answer_box, "", COLOR_TEXT, &lv_font_montserrat_20);
+    lv_obj_set_width(s_answer, lv_pct(100));
     lv_label_set_long_mode(s_answer, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_align(s_answer, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(s_answer, LV_ALIGN_CENTER, 0, 10);
-    lv_obj_set_hidden(s_answer, true);
+    lv_obj_align(s_answer, LV_ALIGN_TOP_MID, 0, 0);
 }
 
 void ui_set_status(ui_status_t status)
@@ -166,9 +198,15 @@ void ui_set_status(ui_status_t status)
 // Caller holds the LVGL lock. Replaces the talk button with a wrapped card.
 static void card_set(const char *text)
 {
+    lv_anim_delete(s_answer_box, scroll_y_anim_cb);
     lv_label_set_text(s_answer, text);
-    lv_obj_set_hidden(s_answer, false);
+    lv_obj_scroll_to_y(s_answer_box, 0, LV_ANIM_OFF);
+    lv_obj_set_hidden(s_answer_box, false);
     lv_obj_set_hidden(s_button, true);
+
+    if (s_setup != NULL) {
+        lv_obj_set_hidden(s_setup, true);
+    }
 }
 
 void ui_show_card(const char *text)
@@ -187,21 +225,106 @@ void ui_show_card(const char *text)
     bsp_display_unlock();
 }
 
+uint32_t ui_answer_scroll_start(uint32_t duration_ms)
+{
+    if (!bsp_display_lock(0)) {
+        return 0;
+    }
+
+    // The wrapped label has no height until the layout runs, and the overflow
+    // is what the slide has to cover.
+    lv_obj_update_layout(s_answer_box);
+    lv_obj_scroll_to_y(s_answer_box, 0, LV_ANIM_OFF);
+
+    int32_t overflow = lv_obj_get_scroll_bottom(s_answer_box);
+    uint32_t used_ms = 0;
+
+    if (overflow > 0) {
+        // 50 ms per pixel is a comfortable reading pace when there is no clip
+        // to follow.
+        used_ms = duration_ms > 0 ? duration_ms : (uint32_t)overflow * 50;
+
+        lv_anim_delete(s_answer_box, scroll_y_anim_cb);
+
+        lv_anim_t anim;
+        lv_anim_init(&anim);
+        lv_anim_set_var(&anim, s_answer_box);
+        lv_anim_set_exec_cb(&anim, scroll_y_anim_cb);
+        lv_anim_set_values(&anim, 0, overflow);
+        lv_anim_set_duration(&anim, used_ms);
+        lv_anim_set_path_cb(&anim, lv_anim_path_linear);
+        lv_anim_start(&anim);
+    }
+
+    bsp_display_unlock();
+
+    return used_ms;
+}
+
+// Caller holds the LVGL lock. Built once: the QR payload is a compile-time
+// constant, so the bitmap never has to be rebuilt.
+static void build_setup_screen(void)
+{
+    // Padding around the code is the quiet zone a scanner needs; the QR bitmap
+    // itself is drawn edge to edge.
+    const lv_coord_t pad = 10;
+    const lv_coord_t qr = prov_qr_image.header.w;
+
+    s_setup = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(s_setup, BSP_LCD_H_RES, BSP_LCD_V_RES);
+    lv_obj_set_style_bg_opa(s_setup, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(s_setup, 0, 0);
+    lv_obj_set_style_pad_all(s_setup, 0, 0);
+    lv_obj_set_scrollable(s_setup, false);
+
+    lv_obj_t *title = make_label(s_setup, "Setup mode", COLOR_TEXT, &lv_font_montserrat_20);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);
+
+    lv_obj_t *card = lv_obj_create(s_setup);
+    lv_obj_set_size(card, qr + 2 * pad, qr + 2 * pad);
+    lv_obj_set_style_bg_color(card, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(card, 0, 0);
+    lv_obj_set_style_border_width(card, 0, 0);
+    lv_obj_set_style_pad_all(card, 0, 0);
+    lv_obj_set_style_shadow_width(card, 0, 0);
+    lv_obj_set_scrollable(card, false);
+    lv_obj_align(card, LV_ALIGN_TOP_MID, 0, 26);
+
+    lv_obj_t *code = lv_image_create(card);
+    lv_image_set_src(code, &prov_qr_image);
+    lv_obj_center(code);
+
+    // Fallback for a phone without the app: the same two values in words.
+    s_setup_code = make_label(s_setup, "", COLOR_MUTED, LV_FONT_DEFAULT);
+    lv_obj_align(s_setup_code, LV_ALIGN_TOP_MID, 0, 26 + qr + 2 * pad + 2);
+
+    lv_obj_set_hidden(s_setup, true);
+}
+
 void ui_show_setup(const char *ssid, const char *pop)
 {
     if (ssid == NULL || pop == NULL) {
         return;
     }
 
-    char text[128];
-    snprintf(text, sizeof(text), "Setup mode\n\njoin Wi-Fi\n\"%s\"\n\nESP SoftAP Prov app\ncode: %s",
-             ssid, pop);
-
     if (!bsp_display_lock(0)) {
         return;
     }
 
-    card_set(text);
+    if (s_setup == NULL) {
+        build_setup_screen();
+    }
+
+    char text[96];
+    snprintf(text, sizeof(text), "or join \"%s\" - code %s", ssid, pop);
+    lv_label_set_text(s_setup_code, text);
+
+    lv_anim_delete(s_answer_box, scroll_y_anim_cb);
+    lv_obj_set_hidden(s_answer_box, true);
+    lv_obj_set_hidden(s_button, true);
+    lv_obj_set_hidden(s_title, true);
+    lv_obj_set_hidden(s_setup, false);
     lv_obj_set_hidden(s_hint, false);
     hint_set("waiting for your phone...", COLOR_MUTED);
 

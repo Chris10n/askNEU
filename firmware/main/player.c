@@ -131,7 +131,63 @@ static size_t to_mono(const int16_t *interleaved, int channels, size_t samples_t
     return frames;
 }
 
-static esp_err_t play_wav(const uint8_t *data, size_t len)
+// Walks the MPEG frame headers instead of decoding: the clip length is known
+// before the first sample is played, so the screen can follow the speech.
+static uint32_t mp3_duration_ms(const uint8_t *data, size_t len)
+{
+    static const uint16_t bitrate_mpeg1[16] = {0, 32, 40, 48, 56, 64, 80, 96,
+                                               112, 128, 160, 192, 224, 256, 320, 0};
+    static const uint16_t bitrate_mpeg2[16] = {0, 8, 16, 24, 32, 40, 48, 56,
+                                               64, 80, 96, 112, 128, 144, 160, 0};
+    static const uint16_t rate_mpeg1[4] = {44100, 48000, 32000, 0};
+    static const uint16_t rate_mpeg2[4] = {22050, 24000, 16000, 0};
+
+    size_t pos = 0;
+    uint64_t samples = 0;
+    uint32_t rate = 0;
+
+    while (pos + 4 <= len) {
+        // 11-bit sync; a stray byte just moves the window forward.
+        if (data[pos] != 0xFF || (data[pos + 1] & 0xE0) != 0xE0) {
+            pos++;
+            continue;
+        }
+
+        unsigned version = (data[pos + 1] >> 3) & 0x3;
+        unsigned layer = (data[pos + 1] >> 1) & 0x3;
+        unsigned bitrate_index = (data[pos + 2] >> 4) & 0xF;
+        unsigned rate_index = (data[pos + 2] >> 2) & 0x3;
+        unsigned padding = (data[pos + 2] >> 1) & 0x1;
+
+        // Helix decodes Layer III only; 3 is MPEG1, 2 is MPEG2, 0 is MPEG2.5.
+        if (version == 1 || layer != 1 || bitrate_index == 0 || bitrate_index == 15 ||
+            rate_index == 3) {
+            pos++;
+            continue;
+        }
+
+        bool mpeg1 = version == 3;
+        uint32_t bitrate = (uint32_t)(mpeg1 ? bitrate_mpeg1[bitrate_index]
+                                           : bitrate_mpeg2[bitrate_index]) *
+                           1000;
+        uint32_t sample_rate = mpeg1 ? rate_mpeg1[rate_index] : rate_mpeg2[rate_index];
+        uint32_t samples_per_frame = mpeg1 ? 1152 : 576;
+        size_t frame_bytes = (size_t)(samples_per_frame / 8) * bitrate / sample_rate + padding;
+
+        samples += samples_per_frame;
+        rate = sample_rate;
+        pos += frame_bytes;
+    }
+
+    if (rate == 0 || samples == 0) {
+        return 0;
+    }
+
+    return (uint32_t)(samples * 1000 / rate);
+}
+
+static esp_err_t play_wav(const uint8_t *data, size_t len, player_started_cb_t on_started,
+                          void *ctx)
 {
     wav_info_t info;
 
@@ -159,6 +215,14 @@ static esp_err_t play_wav(const uint8_t *data, size_t len)
 
     if (audio_stream_begin(info.sample_rate) != ESP_OK) {
         goto done;
+    }
+
+    if (on_started != NULL) {
+        uint32_t duration_ms =
+            (uint32_t)((uint64_t)info.pcm_bytes * 1000 /
+                       ((uint64_t)info.sample_rate * info.channels * 2));
+
+        on_started(duration_ms, ctx);
     }
 
     const int16_t *samples = (const int16_t *)(data + info.pcm_offset);
@@ -192,7 +256,8 @@ done:
     return err;
 }
 
-static esp_err_t play_mp3(const uint8_t *data, size_t len)
+static esp_err_t play_mp3(const uint8_t *data, size_t len, player_started_cb_t on_started,
+                          void *ctx)
 {
     HMP3Decoder decoder = MP3InitDecoder();
 
@@ -216,6 +281,7 @@ static esp_err_t play_mp3(const uint8_t *data, size_t len)
     uint8_t *cursor = (uint8_t *)data;
     int remaining = (int)len;
     bool stream_open = false;
+    bool started = false;
     int sample_rate = 0;
     size_t frames_played = 0;
     int32_t peak = 0;
@@ -264,6 +330,13 @@ static esp_err_t play_mp3(const uint8_t *data, size_t len)
             }
 
             stream_open = true;
+
+            // Only once the speaker is really open, so a clip that never plays
+            // does not start a slide with nothing behind it.
+            if (!started && on_started != NULL) {
+                started = true;
+                on_started(mp3_duration_ms(data, len), ctx);
+            }
         }
 
         size_t frames = to_mono(frame, info.nChans, (size_t)info.outputSamps, mono);
@@ -299,7 +372,7 @@ static esp_err_t play_mp3(const uint8_t *data, size_t len)
     return frames_played > 0 ? ESP_OK : ESP_FAIL;
 }
 
-esp_err_t player_play_url(const char *url)
+esp_err_t player_play_url(const char *url, player_started_cb_t on_started, void *ctx)
 {
     if (url == NULL || url[0] == '\0') {
         return ESP_ERR_INVALID_ARG;
@@ -324,9 +397,9 @@ esp_err_t player_play_url(const char *url)
     // The backend contract says MP3, but cached clips can also be delivered as
     // WAV, so the container is sniffed instead of trusted from the URL.
     if (clip_len > 12 && memcmp(clip, "RIFF", 4) == 0 && memcmp(clip + 8, "WAVE", 4) == 0) {
-        err = play_wav(clip, clip_len);
+        err = play_wav(clip, clip_len, on_started, ctx);
     } else {
-        err = play_mp3(clip, clip_len);
+        err = play_mp3(clip, clip_len, on_started, ctx);
     }
 
 done:
