@@ -1,12 +1,12 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { put, del } from '@vercel/blob'
 import { db } from '../../db/index.js'
 import { faqAudio, faqEntries } from '../../db/tables/app.js'
 import { audioMatchesAnswer, needsAudioRegeneration } from '../../../packages/core/src/answer.js'
-import { synthesizeSpeech } from '../../ai/cloudflare.js'
+import { SpeechQuotaError, synthesizeSpeech } from '../../ai/cloudflare.js'
 import { requireSession, type AuthEnv } from '../../middleware/session.js'
 
 export const createFaqInput = z.object({
@@ -27,11 +27,15 @@ export const adminFaqsRoutes = new Hono<AuthEnv>()
 
 adminFaqsRoutes.use('*', requireSession)
 
+function audioErrorMessage(error: unknown) {
+  return error instanceof SpeechQuotaError ? error.message : 'FAQ audio generation failed'
+}
+
 async function getAudioUrl(id: number, answer: string) {
   const [row] = await db
     .select({ audioUrl: faqAudio.blobUrl, textHash: faqAudio.textHash })
     .from(faqAudio)
-    .where(and(eq(faqAudio.faqId, id), eq(faqAudio.kind, 'answer')))
+    .where(and(eq(faqAudio.faqId, id), eq(faqAudio.kind, 'answer'), ne(faqAudio.voice, 'espeak-ng-en-us')))
 
   return row && audioMatchesAnswer(row.textHash, answer) ? row.audioUrl : null
 }
@@ -41,16 +45,16 @@ async function getAudioUrl(id: number, answer: string) {
 async function ensureAudio(id: number, answer: string, force = false) {
   const textHash = createHash('sha256').update(answer).digest('hex')
   const [existing] = await db
-    .select({ blobUrl: faqAudio.blobUrl, textHash: faqAudio.textHash })
+    .select({ blobUrl: faqAudio.blobUrl, textHash: faqAudio.textHash, voice: faqAudio.voice })
     .from(faqAudio)
     .where(and(eq(faqAudio.faqId, id), eq(faqAudio.kind, 'answer')))
 
-  if (!force && existing?.textHash === textHash) {
+  if (!force && existing?.textHash === textHash && existing.voice !== 'espeak-ng-en-us') {
     return existing.blobUrl
   }
 
   const { audio, voice } = await synthesizeSpeech(answer)
-  const blob = await put(`faq/${id}/${textHash}.mp3`, audio, {
+  const blob = await put(`faq/${id}/${textHash}-${voice}.mp3`, audio, {
     access: 'public',
     contentType: 'audio/mpeg',
     addRandomSuffix: false,
@@ -90,7 +94,7 @@ adminFaqsRoutes.get('/faqs', async (c) => {
     .from(faqEntries)
     .leftJoin(
       faqAudio,
-      and(eq(faqAudio.faqId, faqEntries.id), eq(faqAudio.kind, 'answer')),
+      and(eq(faqAudio.faqId, faqEntries.id), eq(faqAudio.kind, 'answer'), ne(faqAudio.voice, 'espeak-ng-en-us')),
     )
 
   const faqs = rows.map(({ faq, audioUrl, audioHash }) => ({
@@ -152,7 +156,7 @@ adminFaqsRoutes.post('/faqs', async (c) => {
       'FAQ create with audio failed:',
       error instanceof Error ? error.message : error,
     )
-    return c.json({ error: 'FAQ audio generation failed' }, 503)
+    return c.json({ error: audioErrorMessage(error) }, 503)
   }
 })
 
@@ -195,7 +199,7 @@ adminFaqsRoutes.patch('/faqs/:id', async (c) => {
         'FAQ update audio failed:',
         error instanceof Error ? error.message : error,
       )
-      return c.json({ error: 'FAQ audio generation failed' }, 503)
+      return c.json({ error: audioErrorMessage(error) }, 503)
     }
   }
 
@@ -262,7 +266,7 @@ adminFaqsRoutes.post('/faqs/:id/publish', async (c) => {
       'FAQ publish failed:',
       error instanceof Error ? error.message : error,
     )
-    return c.json({ error: 'FAQ audio generation failed' }, 503)
+    return c.json({ error: audioErrorMessage(error) }, 503)
   }
 })
 
@@ -291,7 +295,7 @@ adminFaqsRoutes.post('/faqs/:id/audio', async (c) => {
       'FAQ audio regeneration failed:',
       error instanceof Error ? error.message : error,
     )
-    return c.json({ error: 'FAQ audio generation failed' }, 503)
+    return c.json({ error: audioErrorMessage(error) }, 503)
   }
 })
 

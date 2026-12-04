@@ -140,7 +140,7 @@ Kiosk routes require `X-Device-Token`. Admin routes require a staff session cook
 | `PATCH`, `DELETE` | `/api/admin/offices/:id` | Edit or delete an office |
 
 Publishing, or editing the answer of a published FAQ, generates its MP3 before the row
-is saved. The Blob path is `faq/<id>/<sha256(answer)>.mp3`, so an unchanged answer reuses
+is saved. New clips use `faq/<id>/<sha256(answer)>-<voice>.mp3`, so an unchanged answer reuses
 its clip and a changed answer can never be heard with the old audio.
 
 `POST /api/ask` accepts 300 ms to 8 s of 16 kHz mono WAV (256,044 bytes with the header)

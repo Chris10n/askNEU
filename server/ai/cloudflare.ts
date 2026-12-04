@@ -1,6 +1,10 @@
-import { synthesizeLocalSpeech } from './localSpeech.js'
-
 const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4/accounts'
+
+export class SpeechQuotaError extends Error {
+  constructor() {
+    super('Cloudflare’s daily audio quota is exhausted. It resets daily at 8:00 a.m. Philippine time.')
+  }
+}
 
 class CloudflareAudioError extends Error {
   constructor(readonly status: number) {
@@ -85,6 +89,16 @@ async function runCloudflareBinary(
     })
 
     if (!response.ok) {
+      if (response.status === 429) {
+        const payload = await response.json().catch(() => null) as {
+          errors?: { code?: number; message?: string }[]
+        } | null
+        if (payload?.errors?.some(({ code, message }) =>
+          code === 3036 || message?.includes('daily free allocation'),
+        )) {
+          throw new SpeechQuotaError()
+        }
+      }
       throw new CloudflareAudioError(response.status)
     }
 
@@ -215,12 +229,6 @@ export async function synthesizeSpeech(text: string) {
     console.warn('Aura 2 unavailable for FAQ audio:', String(error))
   }
 
-  try {
-    const audio = await runCloudflareBinary('@cf/deepgram/aura-1', input, 10000)
-    return { audio, voice: 'aura-1-luna' }
-  } catch (error) {
-    if (!canUseSpeechFallback(error)) throw error
-    console.warn('Generating FAQ audio locally after Aura 1 failed:', String(error))
-    return { audio: await synthesizeLocalSpeech(text), voice: 'espeak-ng-en-us' }
-  }
+  const audio = await runCloudflareBinary('@cf/deepgram/aura-1', input, 10000)
+  return { audio, voice: 'aura-1-luna' }
 }

@@ -1,5 +1,6 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { createHash } from 'node:crypto'
 import type { AskEvent, AskFaq, AskOffice } from '../askService.js'
 import { processAsk } from '../askService.js'
 import { db } from '../db/index.js'
@@ -34,7 +35,7 @@ async function listFaqs(): Promise<AskFaq[]> {
     .leftJoin(offices, eq(faqEntries.officeId, offices.id))
     .leftJoin(
       faqAudio,
-      and(eq(faqAudio.faqId, faqEntries.id), eq(faqAudio.kind, 'answer')),
+      and(eq(faqAudio.faqId, faqEntries.id), eq(faqAudio.kind, 'answer'), ne(faqAudio.voice, 'espeak-ng-en-us')),
     )
     .where(eq(faqEntries.status, true))
 
@@ -111,9 +112,9 @@ askRoutes.get('/faq', async (c) => {
       })),
     }
 
-    return c.json(response, 200, {
-      ETag: `"faqs-${faqs.length}-${faqs.at(-1)?.updatedAt.getTime() ?? 0}"`,
-    })
+    const body = JSON.stringify(response)
+    const hash = createHash('sha256').update(body).digest('hex')
+    return c.body(body, 200, { 'Content-Type': 'application/json', ETag: `"${hash}"` })
   } catch (error) {
     console.error('Published FAQ lookup failed:', error instanceof Error ? error.message : error)
     return c.json({ error: 'FAQ service unavailable' }, 503)

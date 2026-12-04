@@ -134,6 +134,20 @@ function Management({kind}: {kind: 'faqs' | 'offices'}) {
       setBusy(false)
     }
   }
+  async function generateAudio(row: FAQ) {
+    setBusy(true)
+    setError('')
+    try {
+      const { data } = await api.post<{ faq: FAQ }>(`/admin/faqs/${row.id}/audio`, undefined, faqAudioRequest)
+      setRows(old => old.map(item => item.id === row.id ? data.faq : item))
+      setNotice('FAQ audio generated.')
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function playAudio(row: FAQ) {
     if (!row.audioUrl) {
       setError('This FAQ has no generated audio. Publish it first.')
@@ -156,7 +170,7 @@ function Management({kind}: {kind: 'faqs' | 'offices'}) {
       {isFaq(row) && <>
         {row.status && (row.audioUrl
           ? <button disabled={busy} onClick={() => void playAudio(row)}>Play</button>
-          : <span className="caption">Audio unavailable</span>)}
+          : <button disabled={busy} onClick={() => void generateAudio(row)}>Generate audio</button>)}
         <button disabled={busy} onClick={() => void toggle(row)}>{row.status ? 'Unpublish' : 'Publish'}</button>
       </>}
       <button className="danger-text" disabled={busy} onClick={() => { setRemove(row); setDialogError('') }}>Delete</button>
