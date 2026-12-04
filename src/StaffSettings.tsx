@@ -6,8 +6,7 @@ import './staff-settings.css'
 type StaffAccount = User & { active: boolean; role: 'admin' | 'staff' }
 type Invitation = { email: string; expiresAt: string }
 type Directory = { accounts: StaffAccount[]; invitations: Invitation[]; emailReady: boolean }
-type AccountChange = { role: StaffAccount['role'] } | { active: boolean }
-type PendingChange = { account: StaffAccount; change: AccountChange; label: string; note: string }
+type PendingChange = { account: StaffAccount; role?: StaffAccount['role']; label: string; note: string }
 
 function Feedback({ error, notice }: { error: string; notice: string }) {
   return error ? <p className="alert" role="alert">{error}</p>
@@ -136,17 +135,17 @@ export function AccountSettings({ user }: { user: User }) {
   </section>
 }
 
-function confirmation(account: StaffAccount, admin: boolean): PendingChange {
-  if (admin) {
+function confirmation(account: StaffAccount, action: 'role' | 'delete'): PendingChange {
+  if (action === 'role') {
     return {
-      account, change: { role: account.role === 'admin' ? 'staff' : 'admin' },
+      account, role: account.role === 'admin' ? 'staff' : 'admin',
       label: account.role === 'admin' ? 'Remove admin access' : 'Make school admin',
       note: account.role === 'admin' ? 'This person can still manage kiosk content.' : 'This person will be able to invite staff and change account access.',
     }
   }
   return {
-    account, change: { active: !account.active }, label: account.active ? 'Deactivate account' : 'Restore access',
-    note: account.active ? 'This person will be signed out and unable to sign in.' : 'This person will be able to sign in with their existing password.',
+    account, label: 'Delete account',
+    note: 'This permanently deletes the account and signs the person out. A new invitation is needed if they need access again.',
   }
 }
 
@@ -222,10 +221,21 @@ export function StaffDirectory({ user, dialog }: {
     setBusy(pending.account.id)
     setDialogError('')
     try {
-      const { data: response } = await api.patch<{ account: StaffAccount }>(`/staff/accounts/${encodeURIComponent(pending.account.id)}`, pending.change)
-      setData(previous => previous && { ...previous, accounts: previous.accounts.map(account => account.id === response.account.id ? response.account : account) })
+      const { account, role } = pending
+      const path = `/staff/accounts/${encodeURIComponent(account.id)}`
+      if (role) {
+        const { data: response } = await api.patch<{ account: StaffAccount }>(path, { role })
+        setData(previous => previous && { ...previous, accounts: previous.accounts.map(item => item.id === account.id ? response.account : item) })
+      } else {
+        await api.delete(path, { data: {} })
+        setData(previous => previous && {
+          ...previous,
+          accounts: previous.accounts.filter(item => item.id !== account.id),
+          invitations: previous.invitations.filter(item => item.email !== account.email),
+        })
+      }
       setPending(null)
-      setNotice(`Access updated for ${response.account.name}.`)
+      setNotice(role ? `Access updated for ${account.name}.` : `Account deleted for ${account.name}.`)
     } catch (err) {
       setDialogError(errorMessage(err))
     } finally {
@@ -289,14 +299,12 @@ export function StaffDirectory({ user, dialog }: {
           <tbody role="rowgroup">{data.accounts.map(account => <tr key={account.id} role="row">
             <th scope="row" role="rowheader"><strong>{account.name}{account.id === user.id ? ' (you)' : ''}</strong><small>{account.email}</small></th>
             <td role="cell">{account.role === 'admin' ? 'School admin' : 'Staff'}</td>
-            <td role="cell">{account.active ? 'Active' : 'Deactivated'}</td>
+            <td role="cell">{account.active ? 'Active' : 'Inactive'}</td>
             <td role="cell">{account.id !== user.id && <div className="account-actions">
-              {account.active && <button disabled={!!busy} onClick={() => { setDialogError(''); setPending(confirmation(account, true)) }}>
+              {account.active && <button disabled={!!busy} onClick={() => { setDialogError(''); setPending(confirmation(account, 'role')) }}>
                 {account.role === 'admin' ? 'Remove admin access' : 'Make admin'}
               </button>}
-              <button disabled={!!busy} onClick={() => { setDialogError(''); setPending(confirmation(account, false)) }}>
-                {account.active ? 'Deactivate' : 'Restore access'}
-              </button>
+              <button className="danger-text" disabled={!!busy} onClick={() => { setDialogError(''); setPending(confirmation(account, 'delete')) }}>Delete account</button>
             </div>}</td>
           </tr>)}</tbody>
         </table></div>
@@ -327,7 +335,7 @@ export function StaffDirectory({ user, dialog }: {
         <Feedback error={dialogError} notice="" />
         <footer className="modal-footer">
           <button disabled={!!busy} onClick={() => setPending(null)}>Cancel</button>
-          <button className={'active' in pending.change && !pending.change.active ? 'destructive' : 'primary'}
+          <button className={pending.role ? 'primary' : 'destructive'}
             disabled={!!busy} onClick={() => void changeAccess()}>{busy ? 'Saving…' : pending.label}</button>
         </footer></>,
     })}

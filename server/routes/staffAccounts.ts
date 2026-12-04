@@ -14,10 +14,7 @@ const credentials = z.object({
   name: z.string().trim().min(1).max(100),
   password: z.string().min(8).max(128),
 })
-const accountChange = z.union([
-  z.strictObject({ role: z.enum(['staff', 'admin']) }),
-  z.strictObject({ active: z.boolean() }),
-])
+const roleChange = z.strictObject({ role: z.enum(['staff', 'admin']) })
 const digest = (token: string) => createHash('sha256').update(token).digest('hex')
 
 export const staffAccountsRoutes = new Hono<AuthEnv>()
@@ -122,33 +119,48 @@ staffAccountsRoutes.delete('/staff/accounts/invitations', async c => {
 })
 
 staffAccountsRoutes.patch('/staff/accounts/:id', async c => {
-  const input = accountChange.safeParse(await c.req.json().catch(() => null))
-  if (!input.success) return c.json({ error: 'Choose a valid account action.' }, 400)
+  const input = roleChange.safeParse(await c.req.json().catch(() => null))
+  if (!input.success) return c.json({ error: 'Choose a valid account role.' }, 400)
   const id = c.req.param('id')
   const actor = c.get('session')!.user.id
   if (id === actor) return c.json({ error: 'Another school admin must change your access.' }, 409)
-  const role = 'role' in input.data ? input.data.role : null
-  const active = 'active' in input.data ? input.data.active : null
   // Serialize access changes and recheck the acting admin after acquiring the lock.
   const [, updated] = await sql.transaction([
     sql`SELECT pg_advisory_xact_lock(462614202)`,
     sql`
-      WITH changed AS (
-        UPDATE "user" AS target
-        SET role = COALESCE(${role}::text, target.role),
-            active = COALESCE(${active}::boolean, target.active),
-            updated_at = now()
-        WHERE target.id = ${id}
-          AND EXISTS (SELECT 1 FROM "user" WHERE id = ${actor} AND role = 'admin' AND active)
-          AND (${role}::text IS NULL OR target.active)
-        RETURNING id, name, email, role, active
-      ), revoked AS (
-        DELETE FROM session WHERE user_id IN (SELECT id FROM changed WHERE NOT active)
-      )
-      SELECT * FROM changed
+      UPDATE "user" AS target
+      SET role = ${input.data.role}, updated_at = now()
+      WHERE target.id = ${id} AND target.active
+        AND EXISTS (SELECT 1 FROM "user" WHERE id = ${actor} AND role = 'admin' AND active)
+      RETURNING id, name, email, role, active
     `,
   ])
   // The active actor cannot target themselves, so one active admin always remains.
   if (!updated.length) return c.json({ error: 'This account could not be updated. Refresh the list and try again.' }, 409)
   return c.json({ account: updated[0] })
+})
+
+staffAccountsRoutes.delete('/staff/accounts/:id', async c => {
+  const id = c.req.param('id')
+  const actor = c.get('session')!.user.id
+  if (id === actor) return c.json({ error: 'Another school admin must delete your account.' }, 409)
+  // The user foreign keys cascade to sign-in credentials and sessions.
+  const [, deleted] = await sql.transaction([
+    sql`SELECT pg_advisory_xact_lock(462614202)`,
+    sql`
+      WITH removed AS (
+        DELETE FROM "user" AS target WHERE target.id = ${id}
+          AND EXISTS (SELECT 1 FROM "user" WHERE id = ${actor} AND role = 'admin' AND active)
+        RETURNING id, email
+      ), reset_tokens AS (
+        DELETE FROM verification
+        WHERE identifier LIKE 'reset-password:%' AND value IN (SELECT id FROM removed)
+      ), pending_invites AS (
+        DELETE FROM staff_invitation WHERE email IN (SELECT email FROM removed)
+      )
+      SELECT id FROM removed
+    `,
+  ])
+  if (!deleted.length) return c.json({ error: 'This account could not be deleted. Refresh the list and try again.' }, 409)
+  return c.json({ ok: true })
 })

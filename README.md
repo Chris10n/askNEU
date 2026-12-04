@@ -115,9 +115,9 @@ npx drizzle-kit migrate
 npm run staff:grant-admin -- school-admin@example.edu
 ```
 
-Use an existing school-owned staff account for the admin grant, or create it with `seed:staff` first. Have the school admin sign in and change the temporary password in **Account settings**. Once the school has confirmed access, it can deactivate the previous account from **Staff accounts**.
+Use an existing school-owned staff account for the admin grant, or create it with `seed:staff` first. Have the school admin sign in and change the temporary password in **Account settings**. Once the school has confirmed access, it can permanently delete the previous account from **Staff accounts**.
 
-- **School admins** can create a one-time link to share privately, or email invitations once email is configured. They can cancel or replace pending invitations, grant admin access, and deactivate or restore other accounts. They can invite a replacement administrator as staff and promote them after registration.
+- **School admins** can create a one-time link to share privately, or email invitations once email is configured. They can cancel or replace pending invitations, grant admin access, and permanently delete other accounts. They can invite a replacement administrator as staff and promote them after registration.
 - **Staff** can change their password and use the console to manage kiosk content. **Forgot password?** on the sign-in screen emails a reset link to an active staff account.
 - Invitations expire after 48 hours and password reset links after 30 minutes. Each link can be used once.
 
