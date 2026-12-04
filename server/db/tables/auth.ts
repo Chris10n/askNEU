@@ -8,8 +8,16 @@ export const user = pgTable('user', {
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').default(false).notNull(),
   image: text('image'),
+  role: text('role', { enum: ['staff', 'admin'] }).default('staff').notNull(),
+  active: boolean('active').default(true).notNull(),
   createdAt: ts('created_at').defaultNow().notNull(),
   updatedAt: ts('updated_at').defaultNow().notNull(),
+})
+
+export const staffInvitation = pgTable('staff_invitation', {
+  email: text('email').primaryKey(),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: ts('expires_at').notNull(),
 })
 
 export const session = pgTable('session', {

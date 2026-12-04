@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { api, errorMessage, useSession, type FAQ, type Office, type User } from './api'
+import { AccountRecovery, AccountSettings, StaffDirectory } from './StaffSettings'
 
 function Modal({ title, children, close, busy = false }: { title: string; children: ReactNode; close: () => void; busy?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -41,10 +42,10 @@ function Login() {
     } catch (err) { setError(errorMessage(err)) }
     finally { setBusy(false) }
   }
-  return <main className="login">
-    <section className="login-story"><div className="brand">AskNEU<span>STAFF CONSOLE</span></div><div><p className="eyebrow">CAMPUS INFORMATION, KEPT CURRENT</p><h1>A clear answer<br/>starts with you.</h1><p>Manage the approved information that helps students find their next step.</p></div><small>New Era University · Integration prototype</small></section>
-    <section className="login-form"><div className="login-inner">
-      <p className="eyebrow">AUTHORIZED STAFF</p><h2>Welcome back.</h2><p className="muted">Sign in to manage FAQs and office information.</p>
+  return <main className="account-entry">
+    <div className="account-entry-inner">
+      <div className="brand">AskNEU</div>
+      <h1>Staff sign-in</h1>
       <form onSubmit={submit} noValidate>
         <label htmlFor="login-email">Email
           <input id="login-email" ref={emailRef} name="email" type="email" autoComplete="username" placeholder="Your staff email" required disabled={busy}
@@ -60,16 +61,46 @@ function Login() {
         </div>
         {touched.password && passwordError && <span id="password-error" className="field-error" aria-live="polite">{passwordError}</span>}
         {error && <Alert>{error}</Alert>}
-        <button className="primary full login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in →'}</button>
-      </form><p className="caption">Use a staff account provided by your backend developer.</p>
-    </div></section>
+        <button className="primary full login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      </form>
+      <div className="account-entry-links"><Link to="/forgot-password">Forgot password?</Link></div>
+    </div>
   </main>
 }
 function Shell() {
   const {user, set} = useSession(); const [error, setError] = useState(''); const [busy, setBusy] = useState(false)
   if (!user) return <Navigate to="/login" replace />
   async function logout() { setBusy(true); try { await api.post('/auth/sign-out', {}); set(null) } catch (err) { setError(errorMessage(err)) } finally { setBusy(false) } }
-  return <div className="shell"><aside><div className="brand">AskNEU<span>STAFF CONSOLE</span></div><p className="nav-label">WORKSPACE</p><nav><NavLink to="/faqs"><span>≡</span>FAQ Management</NavLink><NavLink to="/offices"><span>⌂</span>Office Management</NavLink></nav><div className="sidebar-bottom"><div className="avatar">{(user.name || user.email).slice(0,1).toUpperCase()}</div><div><strong>{user.name || 'Staff'}</strong><small>{user.email}</small></div><button onClick={logout} disabled={busy}>{busy ? 'Signing out…' : 'Sign out'}</button></div></aside><div className="workspace"><header className="topbar"><span>Staff workspace</span><span className="prototype">Integration prototype</span></header><main className="content">{error && <Alert>{error}</Alert>}<Routes><Route path="/faqs" element={<Management kind="faqs" key="faqs"/>}/><Route path="/offices" element={<Management kind="offices" key="offices"/>}/><Route path="*" element={<Navigate to="/faqs" replace/>}/></Routes></main></div></div>
+  return <div className="shell">
+    <aside>
+      <div className="brand">AskNEU<span>STAFF CONSOLE</span></div>
+      <nav aria-label="Staff console">
+        <NavLink to="/faqs">FAQ Management</NavLink>
+        <NavLink to="/offices">Office Management</NavLink>
+        <NavLink to="/settings">Account settings</NavLink>
+        {user.role === 'admin' && <NavLink to="/staff-accounts">Staff accounts</NavLink>}
+      </nav>
+      <div className="sidebar-bottom">
+        <div className="avatar">{(user.name || user.email).slice(0,1).toUpperCase()}</div>
+        <div><strong>{user.name || 'Staff'}</strong><small>{user.email}</small></div>
+        <button onClick={logout} disabled={busy}>{busy ? 'Signing out…' : 'Sign out'}</button>
+      </div>
+    </aside>
+    <div className="workspace">
+      <main className="content">
+        {error && <Alert>{error}</Alert>}
+        <Routes>
+          <Route path="/faqs" element={<Management kind="faqs" key="faqs"/>}/>
+          <Route path="/offices" element={<Management kind="offices" key="offices"/>}/>
+          <Route path="/settings" element={<AccountSettings user={user}/>}/>
+          <Route path="/staff-accounts" element={user.role === 'admin'
+            ? <StaffDirectory user={user} dialog={props => <Modal {...props}/>}/>
+            : <Navigate to="/settings" replace/>}/>
+          <Route path="*" element={<Navigate to="/faqs" replace/>}/>
+        </Routes>
+      </main>
+    </div>
+  </div>
 }
 type RecordItem = FAQ | Office
 const isFaq = (item: RecordItem): item is FAQ => 'question' in item
@@ -129,4 +160,11 @@ function StaffApp() {
   return <Routes><Route path="/login" element={<Login/>}/><Route path="*" element={<Shell/>}/></Routes>
 }
 
-export default function App() { return <Routes><Route path="*" element={<StaffApp/>}/></Routes> }
+export default function App() {
+  return <Routes>
+    <Route path="/forgot-password" element={<AccountRecovery key="forgot" mode="forgot"/>}/>
+    <Route path="/reset-password" element={<AccountRecovery key="reset" mode="reset"/>}/>
+    <Route path="/accept-invitation" element={<AccountRecovery key="invite" mode="invite"/>}/>
+    <Route path="*" element={<StaffApp/>}/>
+  </Routes>
+}

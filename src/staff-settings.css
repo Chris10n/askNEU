@@ -1,0 +1,235 @@
+.account-entry,
+.account-page {
+  --account-ink: #0a0a0a;
+  --account-paper: #fafafa;
+  --account-line: #d4d4d8;
+  --account-muted: #52525b;
+  color: var(--account-ink);
+}
+
+.account-entry {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: var(--account-paper);
+  padding: 32px 20px;
+}
+
+.account-entry-inner {
+  width: min(100%, 384px);
+}
+
+.account-entry .brand {
+  color: var(--account-ink);
+  font-size: 22px;
+  letter-spacing: -.5px;
+  margin-bottom: 40px;
+}
+
+.account-entry h1,
+.account-page h1 {
+  font-size: clamp(27px, 4vw, 40px);
+  margin-bottom: 16px;
+}
+
+.account-entry form,
+.account-page form {
+  margin-top: 24px;
+}
+
+.account-entry :is(input, button),
+.account-page :is(input, button) {
+  border-radius: 0;
+  min-height: 40px;
+}
+
+.account-entry input,
+.account-page input {
+  border-color: var(--account-line);
+  color: var(--account-ink);
+}
+
+.account-entry button:not(.destructive),
+.account-page button:not(.destructive) {
+  border-color: var(--account-line);
+  color: var(--account-ink);
+}
+
+.account-entry button.primary,
+.account-page button.primary {
+  background: var(--account-ink);
+  border-color: var(--account-ink);
+  color: var(--account-paper);
+}
+
+.account-entry button.primary:hover:not(:disabled),
+.account-page button.primary:hover:not(:disabled) {
+  background: #27272a;
+}
+
+.account-entry :is(a, button, input):focus-visible,
+.account-page :is(a, button, input):focus-visible {
+  outline: 2px solid var(--account-ink);
+  outline-offset: 2px;
+}
+
+.account-entry-links,
+.account-actions {
+  display: flex;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+
+.account-entry-links {
+  margin-top: 18px;
+}
+
+.account-entry-links a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.account-page {
+  max-width: 1120px;
+}
+
+.account-page .alert,
+.account-entry .alert {
+  border-radius: 0;
+}
+
+.account-section {
+  border-top: 1px solid var(--account-line);
+  margin-top: 28px;
+  padding-top: 22px;
+}
+
+.account-form-width {
+  max-width: 440px;
+}
+
+.account-hint {
+  color: var(--account-muted);
+}
+
+.account-field {
+  margin-bottom: 16px;
+}
+
+.account-field label {
+  margin-bottom: 7px;
+}
+
+.account-password {
+  display: flex;
+  gap: 8px;
+}
+
+.account-invite-form {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.account-invite-form label {
+  width: min(100%, 340px);
+  margin: 0;
+}
+
+.account-table thead th,
+.account-table tbody th {
+  background: transparent;
+  color: var(--account-ink);
+  white-space: normal;
+}
+
+.account-table tbody th,
+.account-table td {
+  border-top: 1px solid var(--account-line);
+  padding: 12px;
+  vertical-align: middle;
+  font-size: 13px;
+}
+
+.account-table tbody th {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  min-width: 168px;
+}
+
+.account-table small,
+.account-invitations small {
+  color: var(--account-muted);
+  overflow-wrap: anywhere;
+}
+
+.account-actions button {
+  padding: 5px 9px;
+  min-height: 36px;
+  text-align: left;
+}
+
+.account-invitations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.account-invitations li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--account-line);
+}
+
+.shell aside nav {
+  margin-top: 32px;
+}
+
+@media (max-width: 700px) {
+  .shell aside nav {
+    margin-top: 18px;
+  }
+
+  .account-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .account-table,
+  .account-table tbody {
+    display: block;
+  }
+
+  .account-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px 16px;
+    padding: 14px 0;
+    border-top: 1px solid var(--account-line);
+  }
+
+  .account-table tbody :is(th, td) {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+  }
+
+  .account-table tbody th,
+  .account-table td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .account-table td:last-child:empty {
+    display: none;
+  }
+}

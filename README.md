@@ -95,6 +95,7 @@ Values are never committed.
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob store used for FAQ audio |
 | `DEVICE_TOKEN` | Shared secret the kiosk sends as `X-Device-Token` |
 | `DISABLE_SIGNUP` | `true` in production: staff sign in, they do not register |
+| `RESEND_API_KEY`, `STAFF_EMAIL_FROM` | Send staff invitations and password reset links using a verified sender domain |
 
 Adding staff is a controlled action, not a public form:
 
@@ -104,6 +105,21 @@ $env:STAFF_EMAIL = "staff@example.com"
 $env:STAFF_PASSWORD = "at-least-8-chars"
 npm run seed:staff
 ```
+
+### School account handover
+
+Apply the database migrations to the intended environment before deploying this version. Set the two email variables and use that environment's public URL for `BETTER_AUTH_URL` so staff links open the right console.
+
+```powershell
+npx drizzle-kit migrate
+npm run staff:grant-admin -- school-admin@example.edu
+```
+
+Use an existing school-owned staff account for the admin grant, or create it with `seed:staff` first. Have the school admin sign in and change the temporary password in **Account settings**. Once the school has confirmed access, it can deactivate the previous account from **Staff accounts**.
+
+- **School admins** can email invitations, cancel or resend pending invitations, grant admin access, and deactivate or restore other accounts. They can invite an existing administrator's replacement as staff and promote them after registration.
+- **Staff** can change their password and use the console to manage kiosk content. **Forgot password?** on the sign-in screen emails a reset link to an active staff account.
+- Invitations expire after 48 hours and password reset links after 30 minutes. Each link can be used once.
 
 ## API
 
@@ -160,7 +176,7 @@ referral when the picker declines to choose one.
 
 - `.env`, `firmware/sdkconfig` and the internal docs folder are gitignored. Only
   `.env.example` (names, no values) is committed.
-- Public sign-up is disabled in production; accounts are created with `npm run seed:staff`.
+- Public sign-up is disabled in production. The maintainer seeds the first account, and school admins invite additional staff.
 - The kiosk token is a shared secret baked into the firmware. Rotating it means reflashing
   the device. Treat the firmware binary as public.
 - `/api/ask` enforces the kiosk limits: 300 ms minimum, 8 s / 256 KB maximum, checked

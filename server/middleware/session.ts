@@ -13,7 +13,7 @@ export const withSession = createMiddleware<AuthEnv>(async (c, next) => {
     headers: c.req.raw.headers,
   });
 
-  c.set("session", session);
+  c.set("session", session?.user.active ? session : null);
   await next();
 });
 
@@ -23,7 +23,7 @@ export const requireSession = createMiddleware<AuthEnv>(async (c, next) => {
     headers: c.req.raw.headers,
   });
 
-  if (!session) {
+  if (!session?.user.active) {
     return c.json({ error: "Unauthorized" }, 401);
   }
 
