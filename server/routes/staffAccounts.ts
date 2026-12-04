@@ -46,8 +46,8 @@ staffAccountsRoutes.post('/staff/accept-invitation', async c => {
       DELETE FROM staff_invitation WHERE token_hash = ${tokenHash} AND expires_at > now()
       RETURNING email
     ), created AS (
-      INSERT INTO "user" (id, name, email, email_verified)
-      SELECT ${id}, ${input.data.name}, email, true FROM claimed
+      INSERT INTO "user" (id, name, email)
+      SELECT ${id}, ${input.data.name}, email FROM claimed
       ON CONFLICT (email) DO NOTHING
       RETURNING id
     )
@@ -80,15 +80,16 @@ staffAccountsRoutes.get('/staff/accounts', async c => {
 })
 
 staffAccountsRoutes.post('/staff/accounts/invitations', async c => {
-  if (!staffMailReady) return c.json({ error: 'AskNEU email needs to be configured before invitations can be sent.' }, 503)
-  const input = z.object({ email }).safeParse(await c.req.json().catch(() => null))
+  const input = z.object({ email, delivery: z.enum(['email', 'link']).default('email') }).safeParse(await c.req.json().catch(() => null))
   if (!input.success) return c.json({ error: 'Enter a valid school email address.' }, 400)
-  const address = input.data.email
+  const { email: address, delivery } = input.data
+  if (delivery === 'email' && !staffMailReady) return c.json({ error: 'Email is unavailable. Create an invite link to share directly.' }, 503)
   const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, address))
   if (existing) return c.json({ error: 'An account already exists for this email.' }, 409)
 
   const token = randomBytes(32).toString('base64url')
   const tokenHash = digest(token)
+  const link = staffLink('/accept-invitation', token)
   const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000)
   const [created] = await db.insert(staffInvitation).values({ email: address, tokenHash, expiresAt })
     .onConflictDoNothing().returning({ email: staffInvitation.email })
@@ -98,9 +99,13 @@ staffAccountsRoutes.post('/staff/accounts/invitations', async c => {
       .returning({ email: staffInvitation.email })
     if (!result.length) return c.json({ error: 'Please wait a minute before sending another invitation to this address.' }, 429)
   }
+  if (delivery === 'link') {
+    c.header('Cache-Control', 'no-store')
+    return c.json({ email: address, expiresAt, link }, 201)
+  }
   try {
     await sendStaffMail(address, 'Your invitation to AskNEU',
-      `Your school has invited you to the AskNEU staff console. Set up your account within 48 hours:\n${staffLink('/accept-invitation', token)}`)
+      `Your school has invited you to the AskNEU staff console. Set up your account within 48 hours:\n${link}`)
   } catch (error) {
     await db.delete(staffInvitation).where(eq(staffInvitation.tokenHash, tokenHash))
     console.error('AskNEU invitation email failed:', error)

@@ -159,6 +159,8 @@ export function StaffDirectory({ user, dialog }: {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [pending, setPending] = useState<PendingChange | null>(null)
+  const [share, setShare] = useState<{ email: string; link: string } | null>(null)
+  const [copyNotice, setCopyNotice] = useState('')
   const [dialogError, setDialogError] = useState('')
   const navigate = useNavigate()
   const setSession = useSession(state => state.set)
@@ -178,15 +180,20 @@ export function StaffDirectory({ user, dialog }: {
 
   useEffect(() => { void refresh() }, [])
 
-  async function invite(address: string, form?: HTMLFormElement) {
+  async function invite(address: string, delivery: 'email' | 'link', form?: HTMLFormElement) {
     setBusy(address)
     setError('')
     setNotice('')
     try {
-      const { data: invitation } = await api.post<Invitation>('/staff/accounts/invitations', { email: address })
-      setData(previous => previous && { ...previous, invitations: [...previous.invitations.filter(item => item.email !== invitation.email), invitation] })
+      const { data: invitation } = await api.post<Invitation & { link?: string }>('/staff/accounts/invitations', { email: address, delivery })
+      const { email, expiresAt, link } = invitation
+      setData(previous => previous && { ...previous, invitations: [...previous.invitations.filter(item => item.email !== email), { email, expiresAt }] })
       form?.reset()
-      setNotice(`Invitation sent to ${invitation.email}.`)
+      if (link) {
+        setCopyNotice('')
+        setShare({ email, link })
+      }
+      setNotice(link ? `Invite link created for ${email}.` : `Invitation sent to ${email}.`)
     } catch (err) {
       setError(errorMessage(err))
       await refresh()
@@ -245,17 +252,21 @@ export function StaffDirectory({ user, dialog }: {
     </div> : <p role="status">Loading staff accounts…</p> : <>
       <section className="account-section" aria-labelledby="invite-title">
         <h2 id="invite-title">Invite staff</h2>
-        {data.emailReady ? <>
-          <p>They’ll receive a link to set their password. The link expires in 48 hours.</p>
-          <form className="account-invite-form" onSubmit={event => {
-            const form = event.currentTarget
-            const values = readForm(event)
-            void invite(String(values.get('email')).trim(), form)
-          }}>
-            <label>School email<input name="email" type="email" autoComplete="email" placeholder="name@school.edu" required disabled={!!busy} /></label>
-            <button className="primary" disabled={!!busy}>{busy ? 'Please wait…' : 'Send invitation'}</button>
-          </form>
-        </> : <p>Email setup is required before invitations can be sent. Contact your AskNEU maintainer.</p>}
+        <p>{data.emailReady
+          ? 'Send an email invitation or share a link privately. It expires in 48 hours.'
+          : 'Create a link and share it privately with the recipient. It expires in 48 hours.'}</p>
+        <form className="account-invite-form" onSubmit={event => {
+          const form = event.currentTarget
+          const delivery = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'email' ? 'email' : 'link'
+          const values = readForm(event)
+          void invite(String(values.get('email')).trim(), delivery, form)
+        }}>
+          <label>School email<input name="email" type="email" autoComplete="email" placeholder="name@school.edu" required disabled={!!busy} /></label>
+          <button className="primary" value={data.emailReady ? 'email' : 'link'} disabled={!!busy}>
+            {busy ? 'Please wait…' : data.emailReady ? 'Send invitation' : 'Create invite link'}
+          </button>
+          {data.emailReady && <button value="link" disabled={!!busy}>Create invite link</button>}
+        </form>
       </section>
       {data.invitations.length > 0 && <section className="account-section" aria-labelledby="pending-title">
         <h2 id="pending-title">Pending invitations</h2>
@@ -263,7 +274,9 @@ export function StaffDirectory({ user, dialog }: {
           {data.invitations.map(item => <li key={item.email}>
             <div><strong>{item.email}</strong><small>Expires {new Date(item.expiresAt).toLocaleString()}</small></div>
             <div className="account-actions">
-              <button disabled={!!busy || !data.emailReady} onClick={() => void invite(item.email)}>Resend</button>
+              <button disabled={!!busy} onClick={() => void invite(item.email, data.emailReady ? 'email' : 'link')}>
+                {data.emailReady ? 'Resend' : 'Replace link'}
+              </button>
               <button disabled={!!busy} onClick={() => void cancelInvitation(item.email)}>Cancel invitation</button>
             </div>
           </li>)}
@@ -289,6 +302,25 @@ export function StaffDirectory({ user, dialog }: {
         </table></div>
       </section>
     </>}
+    {share && dialog({
+      title: 'Share invite link', close: () => setShare(null),
+      children: <>
+        <p>Send this link privately to <strong>{share.email}</strong>. It can be used once within 48 hours.</p>
+        <label>Invite link<input readOnly value={share.link} onFocus={event => event.currentTarget.select()} /></label>
+        {copyNotice && <p role="status">{copyNotice}</p>}
+        <footer className="modal-footer">
+          <button onClick={() => setShare(null)}>Done</button>
+          <button className="primary" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(share.link)
+              setCopyNotice('Invite link copied.')
+            } catch {
+              setCopyNotice('Select the link above and copy it.')
+            }
+          }}>Copy link</button>
+        </footer>
+      </>,
+    })}
     {pending && dialog({
       title: `${pending.label}?`, busy: !!busy, close: () => setPending(null),
       children: <><p><strong>{pending.account.name}</strong><br />{pending.account.email}</p><p>{pending.note}</p>
