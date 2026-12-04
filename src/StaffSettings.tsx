@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, errorMessage, useSession, type User } from './api'
+import logo from './assets/askneu-logo.png'
 import './staff-settings.css'
 
 type StaffAccount = User & { active: boolean; role: 'admin' | 'staff' }
@@ -60,7 +61,7 @@ export function AccountRecovery({ mode }: { mode: 'forgot' | 'reset' | 'invite' 
 
   return <main className="account-entry">
     <div className="account-entry-inner">
-      <div className="brand">AskNEU</div>
+      <img className="recovery-logo" src={logo} alt="AskNEU" width="78" height="78" />
       <h1>{title}</h1>
       {done ? <p role="status">{forgot
         ? 'If an active staff account uses that email, you’ll receive a reset link. Check your spam folder if it doesn’t arrive.'

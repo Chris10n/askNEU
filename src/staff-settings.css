@@ -1,9 +1,9 @@
 .account-entry,
 .account-page {
-  --account-ink: #0a0a0a;
-  --account-paper: #fafafa;
-  --account-line: #d4d4d8;
-  --account-muted: #52525b;
+  --account-ink: var(--ink);
+  --account-paper: var(--paper);
+  --account-line: var(--line);
+  --account-muted: var(--muted);
   color: var(--account-ink);
 }
 
@@ -11,7 +11,7 @@
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  background: var(--account-paper);
+  background: var(--canvas);
   padding: 32px 20px;
 }
 
@@ -19,11 +19,9 @@
   width: min(100%, 384px);
 }
 
-.account-entry .brand {
-  color: var(--account-ink);
-  font-size: 22px;
-  letter-spacing: -.5px;
-  margin-bottom: 40px;
+.recovery-logo {
+  display: block;
+  margin: 0 0 15px;
 }
 
 .account-entry h1,
@@ -39,7 +37,7 @@
 
 .account-entry :is(input, button),
 .account-page :is(input, button) {
-  border-radius: 0;
+  border-radius: 6px;
   min-height: 40px;
 }
 
@@ -57,14 +55,14 @@
 
 .account-entry button.primary,
 .account-page button.primary {
-  background: var(--account-ink);
-  border-color: var(--account-ink);
+  background: var(--green);
+  border-color: var(--green);
   color: var(--account-paper);
 }
 
 .account-entry button.primary:hover:not(:disabled),
 .account-page button.primary:hover:not(:disabled) {
-  background: #27272a;
+  background: var(--green-dark);
 }
 
 .account-entry :is(a, button, input):focus-visible,
@@ -99,9 +97,11 @@
 }
 
 .account-section {
-  border-top: 1px solid var(--account-line);
-  margin-top: 28px;
-  padding-top: 22px;
+  border: 1px solid var(--account-line);
+  border-radius: 8px;
+  background: var(--account-paper);
+  margin-top: 22px;
+  padding: clamp(14px, 3vw, 22px);
 }
 
 .account-form-width {
@@ -142,6 +142,11 @@
   background: transparent;
   color: var(--account-ink);
   white-space: normal;
+}
+
+.account-table thead th {
+  padding: 9px 12px;
+  background: var(--gold);
 }
 
 .account-table tbody th,
@@ -187,15 +192,7 @@
   border-top: 1px solid var(--account-line);
 }
 
-.shell aside nav {
-  margin-top: 32px;
-}
-
 @media (max-width: 700px) {
-  .shell aside nav {
-    margin-top: 18px;
-  }
-
   .account-table thead {
     position: absolute;
     width: 1px;

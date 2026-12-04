@@ -2,11 +2,15 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { api, errorMessage, useSession, type FAQ, type Office, type User } from './api'
 import { AccountRecovery, AccountSettings, StaffDirectory } from './StaffSettings'
+import logo from './assets/askneu-logo.png'
 
-function Modal({ title, children, close, busy = false }: { title: string; children: ReactNode; close: () => void; busy?: boolean }) {
+function Modal({ title, children, close, busy = false, destructive = false }: {
+  title: string; children: ReactNode; close: () => void; busy?: boolean; destructive?: boolean
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { const dialog = ref.current!; const previous = document.activeElement as HTMLElement | null; dialog.showModal(); return () => { dialog.close(); previous?.focus() } }, [])
-  return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={e => { e.preventDefault(); if (!busy) close() }}>
+  return <dialog ref={ref} className={destructive ? 'modal-delete' : undefined} aria-labelledby="dialog-title" onCancel={e => { e.preventDefault(); if (!busy) close() }}>
+    {destructive && <div className="delete-mark" aria-hidden="true">!</div>}
     <header className="modal-head"><h2 id="dialog-title">{title}</h2><button type="button" className="icon" aria-label="Close dialog" disabled={busy} onClick={close}>×</button></header>{children}
   </dialog>
 }
@@ -42,9 +46,9 @@ function Login() {
     } catch (err) { setError(errorMessage(err)) }
     finally { setBusy(false) }
   }
-  return <main className="account-entry">
+  return <main className="account-entry login-screen">
+    <img className="login-logo" src={logo} alt="AskNEU" width="480" height="480" />
     <div className="account-entry-inner">
-      <div className="brand">AskNEU</div>
       <h1>Staff sign-in</h1>
       <form onSubmit={submit} noValidate>
         <label htmlFor="login-email">Email
@@ -73,16 +77,15 @@ function Shell() {
   async function logout() { setBusy(true); try { await api.post('/auth/sign-out', {}); set(null) } catch (err) { setError(errorMessage(err)) } finally { setBusy(false) } }
   return <div className="shell">
     <aside>
-      <div className="brand">AskNEU<span>STAFF CONSOLE</span></div>
+      <img className="sidebar-logo" src={logo} alt="AskNEU" width="60" height="60" />
       <nav aria-label="Staff console">
-        <NavLink to="/faqs">FAQ Management</NavLink>
-        <NavLink to="/offices">Office Management</NavLink>
-        <NavLink to="/settings">Account settings</NavLink>
-        {user.role === 'admin' && <NavLink to="/staff-accounts">Staff accounts</NavLink>}
+        <NavLink to="/faqs" aria-label="FAQ Management"><span aria-hidden="true" className="nav-icon nav-faq" />FAQs</NavLink>
+        <NavLink to="/offices" aria-label="Office Management"><span aria-hidden="true" className="nav-icon nav-office">▦</span>Offices</NavLink>
+        <NavLink to="/settings" aria-label="Account settings"><span aria-hidden="true" className="nav-icon">⚙</span>Settings</NavLink>
+        {user.role === 'admin' && <NavLink to="/staff-accounts"><span aria-hidden="true" className="nav-icon">♙</span>Staff accounts</NavLink>}
       </nav>
       <div className="sidebar-bottom">
-        <div className="avatar">{(user.name || user.email).slice(0,1).toUpperCase()}</div>
-        <div><strong>{user.name || 'Staff'}</strong><small>{user.email}</small></div>
+        <small title={user.email}>{user.name || 'Staff'}</small>
         <button onClick={logout} disabled={busy}>{busy ? 'Signing out…' : 'Sign out'}</button>
       </div>
     </aside>
@@ -144,14 +147,132 @@ function Management({kind}: {kind: 'faqs' | 'offices'}) {
   }
   async function deleteRecord() { if (!remove) return; setBusy(true); setDialogError(''); try { await api.delete(`/admin/${kind}/${remove.id}`); setRows(old => old.filter(r => r.id !== remove.id)); setRemove(null); setNotice(`${faqMode ? 'FAQ' : 'Office'} deleted.`) } catch(err) { setDialogError(errorMessage(err) + (!faqMode ? ' If FAQs use this office, reassign those links before deleting it.' : '')) } finally { setBusy(false) } }
   const item = edit && edit !== 'new' ? edit : null
-  return <><div className="page-heading"><div><p className="eyebrow">CONTENT MANAGEMENT</p><h1>{faqMode ? 'FAQ Management' : 'Office Management'}</h1><p className="muted">{faqMode ? 'Keep approved answers accurate and ready for students.' : 'Help students find the right people and places.'}</p></div><button className="primary" disabled={loading || !!error} onClick={() => {setEdit('new');setDialogError('')}}>+ Add {faqMode ? 'FAQ' : 'office'}</button></div>
-    {notice && <Alert success>{notice}</Alert>}{error && <Alert>{error} <button onClick={() => void load()} disabled={loading}>Refresh</button></Alert>}
-    <section className="panel"><div className="toolbar"><label className="search"><span className="sr-only">Search {kind}</span><input placeholder={faqMode ? 'Search questions, answers, categories…' : 'Search offices, rooms, buildings…'} value={search} onChange={e=>setSearch(e.target.value)}/></label>{faqMode && <><select aria-label="Filter category" value={category} onChange={e=>setCategory(e.target.value)}><option value="all">All categories</option>{[...new Set(rows.filter(isFaq).map(r=>r.category))].map(c=><option key={c}>{c}</option>)}</select><select aria-label="Filter status" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All statuses</option><option value="published">Published</option><option value="unpublished">Unpublished</option></select></>}<button onClick={()=>void load()} disabled={loading}>Refresh</button></div>
-    {loading ? <div className="empty" role="status">Loading {kind}…</div> : error ? <div className="empty">Records could not be loaded.</div> : !filtered.length ? <div className="empty"><div className="empty-symbol">{faqMode ? '≡' : '⌂'}</div><h2>{rows.length ? 'No matching results' : `No ${kind === 'faqs' ? 'FAQs' : 'offices'} yet`}</h2><p>{rows.length ? 'Try another search or filter.' : 'Add your first record to get started.'}</p></div> : <div className="table-scroll"><table><thead><tr>{(faqMode ? ['Question','Category','Office','Status','Updated','Actions'] : ['Office','Room / building','Hours','Contact','Updated','Actions']).map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{filtered.map(row=><tr key={row.id}>{isFaq(row) ? <><td className="record-title">{row.question}</td><td>{row.category}</td><td>{offices.find(o=>o.id===row.officeId)?.name || '—'}</td><td><span className={`badge ${row.status ? 'published' : ''}`}>{row.status ? 'Published' : 'Unpublished'}</span></td></> : <><td className="record-title">{row.name}</td><td>{row.room}<small>{row.building}</small></td><td>{row.hours}</td><td>{row.contact || '—'}</td></>}<td className="date">{new Date(row.updatedAt).toLocaleString()}</td><td><div className="actions"><button disabled={busy} onClick={()=>{setEdit(row);setDialogError('')}}>Edit</button>{isFaq(row) && <>{row.status && (row.audioUrl ? <button disabled={busy} onClick={()=>void playAudio(row)}>Play</button> : <span className="caption">Audio unavailable</span>)}<button disabled={busy} onClick={()=>void toggle(row)}>{row.status ? 'Unpublish' : 'Publish'}</button></>}<button className="danger-text" disabled={busy} onClick={()=>{setRemove(row);setDialogError('')}}>Delete</button></div></td></tr>)}</tbody></table></div>}
-    <footer className="table-footer">{loading ? 'Loading records' : `${filtered.length} ${faqMode ? 'FAQs' : 'offices'} shown`}<span>Live backend data</span></footer></section>
-    {edit && <Modal title={`${edit === 'new' ? 'Add' : 'Edit'} ${faqMode ? 'FAQ' : 'office'}`} close={()=>setEdit(null)} busy={busy}><form onSubmit={save}><fieldset disabled={busy}>{faqMode ? <><label>Question *<input name="question" required maxLength={255} defaultValue={item && isFaq(item) ? item.question : ''}/></label><label>Answer *<textarea name="answer" required rows={5} defaultValue={item && isFaq(item) ? item.answer : ''}/></label><label>Category *<input name="category" required maxLength={100} defaultValue={item && isFaq(item) ? item.category : ''}/></label><label>Office (optional)<select name="officeId" defaultValue={item && isFaq(item) ? item.officeId ?? '' : ''}><option value="">No office</option>{offices.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label><label className="checkbox"><input type="checkbox" name="status" defaultChecked={!!(item && isFaq(item) && item.status)}/> Published</label><p className="caption">Leave unchecked to keep this FAQ unpublished.</p></> : <><label>Name *<input name="name" required maxLength={255} defaultValue={item && !isFaq(item) ? item.name : ''}/></label><div className="form-grid"><label>Room *<input name="room" required maxLength={100} defaultValue={item && !isFaq(item) ? item.room : ''}/></label><label>Building *<input name="building" required maxLength={100} defaultValue={item && !isFaq(item) ? item.building : ''}/></label></div><label>Hours *<input name="hours" required maxLength={255} placeholder="Mon–Fri, 8:00 AM–5:00 PM" defaultValue={item && !isFaq(item) ? item.hours : ''}/></label><label>Contact (optional)<input name="contact" maxLength={255} defaultValue={item && !isFaq(item) ? item.contact ?? '' : ''}/></label></>}</fieldset>{dialogError && <Alert>{dialogError}</Alert>}<footer className="modal-footer"><button type="button" disabled={busy} onClick={()=>setEdit(null)}>Cancel</button><button className="primary" disabled={busy}>{busy ? 'Saving…' : `Save ${faqMode ? 'FAQ' : 'office'}`}</button></footer></form></Modal>}
-    {remove && <Modal title={`Delete this ${faqMode ? 'FAQ' : 'office'}?`} close={()=>setRemove(null)} busy={busy}><p className="delete-name">{isFaq(remove) ? remove.question : remove.name}</p><p>This permanently removes the record. This action cannot be undone.</p>{!faqMode && <p className="caption">Offices linked to FAQs must have those links reassigned first.</p>}{dialogError && <Alert>{dialogError}</Alert>}<footer className="modal-footer"><button disabled={busy} onClick={()=>setRemove(null)}>Cancel</button><button className="destructive" disabled={busy} onClick={()=>void deleteRecord()}>{busy ? 'Deleting…' : 'Delete permanently'}</button></footer></Modal>}
-  </>
+
+  function recordActions(row: RecordItem) {
+    return <div className="actions">
+      <button disabled={busy} onClick={() => { setEdit(row); setDialogError('') }}>Edit</button>
+      {isFaq(row) && <>
+        {row.status && (row.audioUrl
+          ? <button disabled={busy} onClick={() => void playAudio(row)}>Play</button>
+          : <span className="caption">Audio unavailable</span>)}
+        <button disabled={busy} onClick={() => void toggle(row)}>{row.status ? 'Unpublish' : 'Publish'}</button>
+      </>}
+      <button className="danger-text" disabled={busy} onClick={() => { setRemove(row); setDialogError('') }}>Delete</button>
+    </div>
+  }
+
+  return <section className={faqMode ? 'management management-faqs' : 'management management-offices'}>
+    {faqMode ? <header className="faq-heading"><h1>Frequently Asked <strong>Questions</strong></h1></header>
+      : <header className="office-heading"><h1>Office</h1><p>Manage office information across the university.</p></header>}
+    {notice && <Alert success>{notice}</Alert>}
+    {error && <Alert>{error} <button onClick={() => void load()} disabled={loading}>Refresh</button></Alert>}
+    <section className={faqMode ? 'faq-list-panel' : 'office-panel'}>
+      <div className="toolbar">
+        {!faqMode && <strong className="office-count">Total offices: {rows.length}</strong>}
+        <label className="search">
+          <span className="sr-only">Search {kind}</span>
+          <input placeholder={faqMode ? 'Search questions, answers, categories…' : 'Search offices, rooms, buildings…'}
+            value={search} onChange={e => setSearch(e.target.value)} />
+        </label>
+        {faqMode && <>
+          <select aria-label="Filter category" value={category} onChange={e => setCategory(e.target.value)}>
+            <option value="all">All categories</option>
+            {[...new Set(rows.filter(isFaq).map(row => row.category))].map(value => <option key={value}>{value}</option>)}
+          </select>
+          <select aria-label="Filter status" value={status} onChange={e => setStatus(e.target.value)}>
+            <option value="all">All statuses</option>
+            <option value="published">Published</option>
+            <option value="unpublished">Unpublished</option>
+          </select>
+        </>}
+        <button onClick={() => void load()} disabled={loading}>Refresh</button>
+        <button className="primary" disabled={loading || !!error}
+          onClick={() => { setEdit('new'); setDialogError('') }}>+ Add {faqMode ? 'FAQ' : 'office'}</button>
+      </div>
+      {loading ? <div className="empty" role="status">Loading {kind}…</div>
+        : error ? <div className="empty">Records could not be loaded.</div>
+        : !filtered.length ? <div className="empty">
+          <h2>{rows.length ? 'No matching results' : faqMode ? 'No FAQs yet' : 'No offices yet'}</h2>
+          <p>{rows.length ? 'Try another search or filter.' : faqMode ? 'Add your first FAQ.' : 'Add your first office.'}</p>
+        </div> : faqMode ? <ul className="faq-list">
+          {filtered.filter(isFaq).map(row => {
+            const office = offices.find(entry => entry.id === row.officeId)
+            return <li className="faq-item" key={row.id}>
+            <div className="faq-summary">
+              <h2>{row.question}</h2>
+              <span className={row.status ? 'badge published' : 'badge'}>{row.status ? 'Published' : 'Unpublished'}</span>
+            </div>
+            <div className="faq-row-detail">
+              <div className="faq-metadata">
+                <span>{row.category}</span>
+                {office && <span>{office.name}</span>}
+                <span>Updated {new Date(row.updatedAt).toLocaleString()}</span>
+              </div>
+              {recordActions(row)}
+            </div>
+          </li>})}
+        </ul> : <div className="table-scroll"><table className="office-table">
+          <thead><tr>{['Office','Room / building','Hours','Contact','Updated','Actions'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{filtered.map(row => !isFaq(row) && <tr key={row.id}>
+            <th scope="row">{row.name}</th><td>{row.room}<small>{row.building}</small></td><td>{row.hours}</td>
+            <td>{row.contact || '—'}</td><td className="date">{new Date(row.updatedAt).toLocaleString()}</td>
+            <td>{recordActions(row)}</td>
+          </tr>)}</tbody>
+        </table></div>}
+      <footer className="table-footer">{loading ? 'Loading records' : filtered.length + (faqMode ? ' FAQs shown' : ' offices shown')}</footer>
+    </section>
+
+
+    {edit && <Modal title={(edit === 'new' ? 'Add ' : 'Edit ') + (faqMode ? 'FAQ' : 'office')}
+      close={() => setEdit(null)} busy={busy}>
+      <form onSubmit={save}>
+        <fieldset disabled={busy}>
+          {faqMode ? <>
+            <div className="form-grid">
+              <label>Category *<input name="category" required maxLength={100} defaultValue={item && isFaq(item) ? item.category : ''} /></label>
+              <label>Office (optional)
+                <select name="officeId" defaultValue={item && isFaq(item) ? item.officeId ?? '' : ''}>
+                  <option value="">No office</option>
+                  {offices.map(office => <option key={office.id} value={office.id}>{office.name}</option>)}
+                </select>
+              </label>
+            </div>
+            <label>Question *<input name="question" required maxLength={255} defaultValue={item && isFaq(item) ? item.question : ''} /></label>
+            <label>Answer *<textarea name="answer" required rows={5} defaultValue={item && isFaq(item) ? item.answer : ''} /></label>
+            <label className="checkbox"><input type="checkbox" name="status" defaultChecked={!!(item && isFaq(item) && item.status)} /> Published</label>
+            <p className="caption">Leave unchecked to keep this FAQ unpublished.</p>
+          </> : <>
+            <label>Name *<input name="name" required maxLength={255} defaultValue={item && !isFaq(item) ? item.name : ''} /></label>
+            <div className="form-grid">
+              <label>Room *<input name="room" required maxLength={100} defaultValue={item && !isFaq(item) ? item.room : ''} /></label>
+              <label>Building *<input name="building" required maxLength={100} defaultValue={item && !isFaq(item) ? item.building : ''} /></label>
+            </div>
+            <label>Hours *<input name="hours" required maxLength={255} placeholder="Mon–Fri, 8:00 AM–5:00 PM" defaultValue={item && !isFaq(item) ? item.hours : ''} /></label>
+            <label>Contact (optional)<input name="contact" maxLength={255} defaultValue={item && !isFaq(item) ? item.contact ?? '' : ''} /></label>
+          </>}
+        </fieldset>
+        {dialogError && <Alert>{dialogError}</Alert>}
+        <footer className="modal-footer">
+          <button type="button" disabled={busy} onClick={() => setEdit(null)}>Cancel</button>
+          <button className="primary" disabled={busy}>{busy ? 'Saving…' : faqMode ? 'Save FAQ' : 'Save office'}</button>
+        </footer>
+      </form>
+    </Modal>}
+    {remove && <Modal title={faqMode ? 'Delete this FAQ?' : 'Delete this office?'}
+      close={() => setRemove(null)} busy={busy} destructive>
+      <p className="delete-name">{isFaq(remove) ? remove.question : remove.name}</p>
+      <p>This permanently removes the record.</p>
+      {!faqMode && <p className="caption">Offices linked to FAQs must have those links reassigned first.</p>}
+      {dialogError && <Alert>{dialogError}</Alert>}
+      <footer className="modal-footer">
+        <button disabled={busy} onClick={() => setRemove(null)}>Cancel</button>
+        <button className="destructive" disabled={busy} onClick={() => void deleteRecord()}>
+          {busy ? 'Deleting…' : 'Delete permanently'}
+        </button>
+      </footer>
+    </Modal>}
+
+  </section>
 }
 function StaffApp() {
   const { ready, set } = useSession(); const [error,setError] = useState(''); const [retry,setRetry] = useState(0); const navigate = useNavigate()
