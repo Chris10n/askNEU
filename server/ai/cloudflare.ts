@@ -187,13 +187,14 @@ export async function synthesizeSpeech(text: string) {
     throw new Error('Cannot synthesize empty text')
   }
 
-  return runCloudflareBinary(
-    '@cf/deepgram/aura-2-en',
-    {
-      text,
-      speaker: 'luna',
-      encoding: 'mp3',
-    },
-    10000,
-  )
+  const input = { text, speaker: 'luna', encoding: 'mp3' }
+  try {
+    const audio = await runCloudflareBinary('@cf/deepgram/aura-2-en', input, 10000)
+    return { audio, voice: 'aura-2-en-luna' }
+  } catch (error) {
+    if (!(error instanceof Error) || error.name !== 'AbortError') throw error
+    console.warn('Aura 2 timed out while generating FAQ audio. Trying Aura 1.')
+    const audio = await runCloudflareBinary('@cf/deepgram/aura-1', input, 10000)
+    return { audio, voice: 'aura-1-luna' }
+  }
 }

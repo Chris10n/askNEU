@@ -49,7 +49,7 @@ async function ensureAudio(id: number, answer: string, force = false) {
     return existing.blobUrl
   }
 
-  const audio = await synthesizeSpeech(answer)
+  const { audio, voice } = await synthesizeSpeech(answer)
   const blob = await put(`faq/${id}/${textHash}.mp3`, audio, {
     access: 'public',
     contentType: 'audio/mpeg',
@@ -65,14 +65,14 @@ async function ensureAudio(id: number, answer: string, force = false) {
       kind: 'answer',
       blobUrl: blob.url,
       textHash,
-      voice: 'aura-2-en-luna',
+      voice,
     })
     .onConflictDoUpdate({
       target: [faqAudio.faqId, faqAudio.kind],
       set: {
         blobUrl: blob.url,
         textHash,
-        voice: 'aura-2-en-luna',
+        voice,
         generatedAt: new Date(),
       },
     })

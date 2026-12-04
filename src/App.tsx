@@ -107,6 +107,7 @@ function Shell() {
 }
 type RecordItem = FAQ | Office
 const isFaq = (item: RecordItem): item is FAQ => 'question' in item
+const faqAudioRequest = { timeout: 30000 }
 function Management({kind}: {kind: 'faqs' | 'offices'}) {
   const faqMode = kind === 'faqs'; const [rows, setRows] = useState<RecordItem[]>([]); const [offices, setOffices] = useState<Office[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [notice, setNotice] = useState(''); const [search, setSearch] = useState(''); const [status, setStatus] = useState('all'); const [category, setCategory] = useState('all'); const [edit, setEdit] = useState<RecordItem | 'new' | null>(null); const [remove, setRemove] = useState<RecordItem | null>(null); const [busy, setBusy] = useState(false); const [dialogError, setDialogError] = useState(''); const audioRef = useRef<HTMLAudioElement | null>(null)
   async function load() { setLoading(true); setError(''); try { if (faqMode) { const [f,o] = await Promise.all([api.get<{faqs: FAQ[]}>('/admin/faqs'), api.get<{offices: Office[]}>('/admin/offices')]); setRows(f.data.faqs); setOffices(o.data.offices) } else { const {data} = await api.get<{offices: Office[]}>('/admin/offices'); setRows(data.offices) } } catch (err) { setError(errorMessage(err)) } finally { setLoading(false) } }
@@ -116,14 +117,15 @@ function Management({kind}: {kind: 'faqs' | 'offices'}) {
     e.preventDefault(); const form = new FormData(e.currentTarget); const val = (key: string) => String(form.get(key) || '').trim()
     const payload = faqMode ? { question: val('question'), answer: val('answer'), category: val('category'), officeId: val('officeId') ? Number(val('officeId')) : null, status: form.get('status') === 'on' } : { name: val('name'), room: val('room'), building: val('building'), hours: val('hours'), contact: val('contact') || null }
     if (Object.entries(payload).some(([key,value]) => !['officeId','status','contact'].includes(key) && typeof value === 'string' && !value)) { setDialogError('Please fill in all required fields.'); return }
-    setBusy(true); setDialogError(''); try { const response = edit === 'new' ? await api.post(`/admin/${kind}`,payload) : await api.patch(`/admin/${kind}/${(edit as RecordItem).id}`,payload); const record: RecordItem = faqMode ? { ...response.data.faq, audioUrl: response.data.faq.audioUrl ?? (item && isFaq(item) ? item.audioUrl : null) } : response.data.office; setRows(old => edit === 'new' ? [...old,record] : old.map(r => r.id === record.id ? record : r)); setEdit(null); setNotice(`${faqMode ? 'FAQ' : 'Office'} saved.`) } catch (err) { setDialogError(errorMessage(err)) } finally { setBusy(false) }
+    const requestOptions = faqMode ? faqAudioRequest : undefined
+    setBusy(true); setDialogError(''); try { const response = edit === 'new' ? await api.post(`/admin/${kind}`, payload, requestOptions) : await api.patch(`/admin/${kind}/${(edit as RecordItem).id}`, payload, requestOptions); const record: RecordItem = faqMode ? { ...response.data.faq, audioUrl: response.data.faq.audioUrl ?? (item && isFaq(item) ? item.audioUrl : null) } : response.data.office; setRows(old => edit === 'new' ? [...old,record] : old.map(r => r.id === record.id ? record : r)); setEdit(null); setNotice(`${faqMode ? 'FAQ' : 'Office'} saved.`) } catch (err) { setDialogError(errorMessage(err)) } finally { setBusy(false) }
   }
   async function toggle(row: FAQ) {
     setBusy(true); setError(''); setNotice('')
     try {
       const { data } = row.status
         ? await api.patch<{ faq: FAQ }>(`/admin/faqs/${row.id}`, { status: false })
-        : await api.post<{ faq: FAQ }>(`/admin/faqs/${row.id}/publish`)
+        : await api.post<{ faq: FAQ }>(`/admin/faqs/${row.id}/publish`, undefined, faqAudioRequest)
       setRows(old => old.map(r => r.id === row.id ? data.faq : r))
       setNotice(row.status ? 'FAQ unpublished.' : 'FAQ published and audio generated.')
     } catch (err) {
