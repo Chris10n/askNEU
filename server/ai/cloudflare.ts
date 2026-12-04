@@ -1,4 +1,12 @@
+import { synthesizeLocalSpeech } from './localSpeech.js'
+
 const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4/accounts'
+
+class CloudflareAudioError extends Error {
+  constructor(readonly status: number) {
+    super(`Cloudflare AI request failed with status ${status}`)
+  }
+}
 
 function getCloudflareUrl(model: string) {
   const accountId = process.env.CF_ACCOUNT_ID
@@ -77,10 +85,14 @@ async function runCloudflareBinary(
     })
 
     if (!response.ok) {
-      throw new Error(`Cloudflare AI request failed with status ${response.status}`)
+      throw new CloudflareAudioError(response.status)
     }
 
-    return Buffer.from(await response.arrayBuffer())
+    const audio = Buffer.from(await response.arrayBuffer())
+    if (!response.headers.get('content-type')?.startsWith('audio/') || !audio.length) {
+      throw new CloudflareAudioError(502)
+    }
+    return audio
   } finally {
     clearTimeout(timeout)
   }
@@ -182,6 +194,13 @@ export async function pickFaq(system: string, user: string) {
   throw new Error('FAQ picker returned an invalid response')
 }
 
+function canUseSpeechFallback(error: unknown) {
+  if (error instanceof CloudflareAudioError) {
+    return error.status === 408 || error.status === 429 || error.status >= 500
+  }
+  return error instanceof Error && (error.name === 'AbortError' || error instanceof TypeError)
+}
+
 export async function synthesizeSpeech(text: string) {
   if (!text.trim()) {
     throw new Error('Cannot synthesize empty text')
@@ -192,9 +211,16 @@ export async function synthesizeSpeech(text: string) {
     const audio = await runCloudflareBinary('@cf/deepgram/aura-2-en', input, 10000)
     return { audio, voice: 'aura-2-en-luna' }
   } catch (error) {
-    if (!(error instanceof Error) || error.name !== 'AbortError') throw error
-    console.warn('Aura 2 timed out while generating FAQ audio. Trying Aura 1.')
+    if (!canUseSpeechFallback(error)) throw error
+    console.warn('Aura 2 unavailable for FAQ audio:', String(error))
+  }
+
+  try {
     const audio = await runCloudflareBinary('@cf/deepgram/aura-1', input, 10000)
     return { audio, voice: 'aura-1-luna' }
+  } catch (error) {
+    if (!canUseSpeechFallback(error)) throw error
+    console.warn('Generating FAQ audio locally after Aura 1 failed:', String(error))
+    return { audio: await synthesizeLocalSpeech(text), voice: 'espeak-ng-en-us' }
   }
 }
