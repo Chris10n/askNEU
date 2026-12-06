@@ -5,13 +5,11 @@
 
 #include "esp_err.h"
 
-// Longest answer sentence the kiosk will render on one screen.
-#define ASK_TEXT_MAX 192
 // Longest audio URL the backend can hand back.
 #define ASK_URL_MAX 192
 
 typedef struct {
-    char text[ASK_TEXT_MAX];
+    char *text; // Caller frees the full answer after the UI copies it.
     char audio_url[ASK_URL_MAX];
 } ask_answer_t;
 

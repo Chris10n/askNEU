@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "esp_err.h"
@@ -20,11 +21,11 @@ void ui_set_status(ui_status_t status);
 // or a short message before a restart.
 void ui_show_card(const char *text);
 
-// Slides a card that is taller than the screen from top to bottom over
-// `duration_ms`, so the reading pace follows the spoken clip. Pass 0 to slide
-// at a reading pace instead. Returns the time it will take, 0 when the text
-// already fits. Safe to call from any task.
-uint32_t ui_answer_scroll_start(uint32_t duration_ms);
+// Answer controls and narration. Safe to call from the audio worker.
+void ui_show_answer(const char *text, bool has_audio);
+void ui_answer_loading_audio(void);
+void ui_answer_scroll_start(uint32_t duration_ms);
+void ui_answer_review(bool playback_failed);
 
 // Setup mode card: which access point to join and which app code to enter.
 void ui_show_setup(const char *ssid, const char *pop);

@@ -171,6 +171,9 @@ static uint32_t mp3_duration_ms(const uint8_t *data, size_t len)
                                            : bitrate_mpeg2[bitrate_index]) *
                            1000;
         uint32_t sample_rate = mpeg1 ? rate_mpeg1[rate_index] : rate_mpeg2[rate_index];
+        if (version == 0) {
+            sample_rate /= 2;
+        }
         uint32_t samples_per_frame = mpeg1 ? 1152 : 576;
         size_t frame_bytes = (size_t)(samples_per_frame / 8) * bitrate / sample_rate + padding;
 

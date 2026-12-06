@@ -20,8 +20,8 @@
 
 static const char *TAG = "askneu_ask";
 
-// The mock answer is ~300 bytes of JSON; 2 KB leaves room for a real one.
-#define RESPONSE_MAX 2048
+// Bound the JSON download separately from the displayed answer length.
+#define RESPONSE_MAX 16384
 
 static esp_err_t write_all(esp_http_client_handle_t client, const uint8_t *data, size_t len)
 {
@@ -78,7 +78,7 @@ static void parse_answer(const char *json, ask_answer_t *out)
     const cJSON *text = cJSON_GetObjectItemCaseSensitive(root, "text");
 
     if (cJSON_IsString(text) && text->valuestring != NULL) {
-        strlcpy(out->text, text->valuestring, sizeof(out->text));
+        out->text = strdup(text->valuestring);
     }
 
     const cJSON *urls = cJSON_GetObjectItemCaseSensitive(root, "audio_urls");
