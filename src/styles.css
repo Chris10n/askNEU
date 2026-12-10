@@ -137,6 +137,8 @@ input[aria-invalid="true"] { border-color: var(--maroon); }
 .sidebar-bottom { width: 100%; text-align: center; margin-top: auto; padding: 0 7px; color: #361704; }
 .sidebar-bottom small { font-size: 10px; font-weight: 600; overflow-wrap: anywhere; margin: 0 0 6px; }
 .sidebar-bottom button { font-size: 10px; min-height: 30px; padding: 4px 7px; }
+.sidebar-tv { display: block; margin: 0 0 8px; font-size: 10px; font-weight: 600; text-decoration: none; }
+.sidebar-tv:hover { text-decoration: underline; }
 .workspace { min-width: 0; }
 .content { padding: 48px clamp(20px, 5.5vw, 90px); max-width: 1480px; margin: 0 auto; }
 .management { margin: 0 auto; }

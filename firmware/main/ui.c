@@ -40,6 +40,7 @@ static const char *TAG = "askneu_ui";
 static lv_obj_t *s_title;
 static lv_obj_t *s_hint;
 static lv_obj_t *s_button;
+static lv_obj_t *s_talk_label;
 static lv_obj_t *s_answer_box;
 static lv_obj_t *s_answer;
 static lv_obj_t *s_answer_heading;
@@ -126,33 +127,36 @@ static lv_obj_t *make_label(lv_obj_t *parent, const char *text, uint32_t color, 
 
 static void on_talk_button(lv_event_t *event)
 {
-    lv_event_code_t code = lv_event_get_code(event);
-
-    if (code == LV_EVENT_PRESSED) {
-        ESP_LOGI(TAG, "touch down");
-
-        if (audio_clip_begin() != ESP_OK) {
-            s_capturing = false;
-            hint_set("one moment...", COLOR_MUTED);
-            return;
-        }
-
-        s_capturing = true;
-        hint_set("listening...", COLOR_OK);
+    if (lv_event_get_code(event) != LV_EVENT_PRESSED) {
         return;
     }
 
-    if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
-        ESP_LOGI(TAG, "touch up");
+    // The button is disabled while the backend is thinking; ignore stray taps
+    // in case the disabled state does not swallow the event on this LVGL build.
+    if (lv_obj_has_state(s_button, LV_STATE_DISABLED)) {
+        return;
+    }
 
-        if (!s_capturing) {
-            return;
-        }
-
+    if (s_capturing) {
+        // Second tap: stop recording and hand the clip to the worker.
+        ESP_LOGI(TAG, "tap to stop");
         s_capturing = false;
+        lv_label_set_text(s_talk_label, "TAP TO\nASK");
         hint_set("thinking...", COLOR_MUTED);
         audio_clip_end();
+        return;
     }
+
+    ESP_LOGI(TAG, "tap to talk");
+
+    if (audio_clip_begin() != ESP_OK) {
+        hint_set("one moment...", COLOR_MUTED);
+        return;
+    }
+
+    s_capturing = true;
+    lv_label_set_text(s_talk_label, "TAP TO\nSTOP");
+    hint_set("listening... tap to stop", COLOR_OK);
 }
 
 static lv_obj_t *create_talk_button(lv_obj_t *parent)
@@ -169,9 +173,10 @@ static lv_obj_t *create_talk_button(lv_obj_t *parent)
     lv_obj_set_scrollable(button, false);
     lv_obj_align(button, LV_ALIGN_CENTER, 0, 22);
 
-    lv_obj_t *label = make_label(button, "HOLD TO\nASK", COLOR_TEXT, &lv_font_montserrat_20);
+    lv_obj_t *label = make_label(button, "TAP TO\nASK", COLOR_TEXT, &lv_font_montserrat_20);
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_center(label);
+    s_talk_label = label;
 
     lv_obj_add_event_cb(button, on_talk_button, LV_EVENT_ALL, NULL);
 
@@ -207,7 +212,7 @@ static void build_idle_screen(void)
 
     s_button = create_talk_button(screen);
 
-    s_hint = make_label(screen, "Hold the button while you speak", COLOR_MUTED, LV_FONT_DEFAULT);
+    s_hint = make_label(screen, "Tap the button and ask", COLOR_MUTED, LV_FONT_DEFAULT);
     lv_obj_align(s_hint, LV_ALIGN_BOTTOM_MID, 0, -10);
 
     // The answer sits in a fixed box that scrolls, so a staff answer longer
@@ -252,10 +257,17 @@ void ui_set_status(ui_status_t status)
         return;
     }
 
+    // Capture also ends by itself at the 8 s cap. Whatever the reason, the
+    // button must stop advertising STOP once the turn has moved on.
+    s_capturing = false;
+    if (s_talk_label != NULL) {
+        lv_label_set_text(s_talk_label, "TAP TO\nASK");
+    }
+
     switch (status) {
     case UI_STATUS_IDLE:
         show_idle_widgets();
-        hint_set("Hold the button while you speak", COLOR_MUTED);
+        hint_set("Tap the button and ask", COLOR_MUTED);
         break;
     case UI_STATUS_THINKING:
         show_idle_widgets();
@@ -264,7 +276,7 @@ void ui_set_status(ui_status_t status)
         break;
     case UI_STATUS_TOO_SHORT:
         show_idle_widgets();
-        hint_set("Hold the button while you speak", COLOR_MUTED);
+        hint_set("Tap the button and ask", COLOR_MUTED);
         break;
     case UI_STATUS_ERROR:
         show_idle_widgets();

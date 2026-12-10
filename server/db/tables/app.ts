@@ -74,6 +74,33 @@ export const askEvents = pgTable('ask_events', {
   index('ask_events_faq_id_idx').on(t.faqId),
 ])
 
+// WHAT THE CONNECTED TV SHOWS
+//
+// The kiosk is the only writer: it announces "thinking" when a question is on
+// its way and "idle" when the turn fails before reaching the backend, and the
+// ask route stores the finished answer. The TV screen remembers nothing, so a
+// reload or a new browser always shows the last turn.
+export const tvStates = pgEnum('tv_state', [
+  'idle',
+  'thinking',
+  'answer',
+  'referral',
+])
+
+export const tvMessages = pgTable('tv_messages', {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  state: tvStates().notNull(),
+  question: text(),
+  answer: text(),
+  officeName: varchar('office_name', { length: 255 }),
+  officeRoom: varchar('office_room', { length: 100 }),
+  officeHours: varchar('office_hours', { length: 255 }),
+  audioUrl: text('audio_url'),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+}, (t) => [index('tv_messages_created_at_idx').on(t.createdAt)])
+
 // AUDIO METADATA FOR PUBLISHED FAQ ANSWERS
 export const faqAudio = pgTable('faq_audio', {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),

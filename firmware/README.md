@@ -1,10 +1,11 @@
 # AskNEU kiosk firmware
 
-Firmware for the ESP32-S3-BOX-3 kiosk. A student holds the screen, asks a
-question, and gets the staff-approved answer as text plus spoken audio.
+Firmware for the ESP32-S3-BOX-3 kiosk. A student taps the screen, asks a
+question, and gets the staff-approved answer as text plus spoken audio. The same
+answer appears on the connected TV (see `/tv` in the root README).
 
 ```
-hold screen ──► record 16 kHz mono WAV (up to 8 s)
+tap to talk ──► record 16 kHz mono WAV (up to 8 s)
              ──► POST /api/ask  (X-Device-Token)
              ──► answer text on screen
              ──► download the answer clip (MP3 or WAV)
@@ -80,9 +81,10 @@ python -m esptool -p COM3 erase_region 0x9000 0x6000
 
 ## Operating the kiosk
 
-* **Talk**: press and hold the red button, speak, release.
-* **Too short**: a tap under 300 ms records nothing and shows "hold the screen
-  while you ask" instead of asking the backend.
+* **Talk**: tap the red button once to start listening, speak, then tap it again
+  to send. Capture stops by itself at 8 s.
+* **Too short**: a tap that records under 300 ms records nothing and shows "tap
+  the button and ask" instead of asking the backend.
 * **Long answers**: an answer taller than the screen slides up from the top over
   the length of the spoken clip, so the reading pace follows the voice. Dragging
   the text also scrolls it by hand.

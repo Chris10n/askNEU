@@ -7,6 +7,7 @@ import { authRoutes } from './routes/auth.js'
 import { healthRoutes } from './routes/health.js'
 import { mockAudioRoutes } from './routes/mockAudio.js'
 import { staffAccountsRoutes } from './routes/staffAccounts.js'
+import { tvRoutes } from './routes/tv.js'
 
 const app = new Hono()
 
@@ -21,6 +22,7 @@ app.onError((err, c) => {
 
 app.route('/api', healthRoutes)
 app.route('/api', askRoutes)
+app.route('/api', tvRoutes)
 app.route('/api', mockAudioRoutes)
 app.route('/api/auth', authRoutes)
 app.route('/api', staffAccountsRoutes)

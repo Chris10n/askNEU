@@ -1,7 +1,8 @@
 ﻿# AskNEU
 
-> A university information kiosk. A student asks a question out loud, and AskNEU answers
-> with a staff-written FAQ answer — on screen and read aloud.
+> A university information kiosk. A student taps the mic on the ESP32-S3-BOX-3, asks a
+> question out loud, and AskNEU answers with a staff-written FAQ answer — read aloud at the
+> kiosk and shown big on the connected TV.
 
 The rule that shapes the whole system:
 
@@ -14,20 +15,40 @@ rejects any ID that is not in the published list.
 
 ```mermaid
 flowchart LR
-    Student["Student holds the screen and asks"] --> ESP32["ESP32-S3-BOX-3<br/>records 16 kHz WAV"]
+    Student["Student taps the mic and asks"] --> ESP32["ESP32-S3-BOX-3<br/>records 16 kHz WAV"]
+    ESP32 -->|"POST /api/tv/state<br/>thinking / idle"| TV["TV display<br/>/tv"]
     ESP32 -->|"POST /api/ask<br/>X-Device-Token"| API["Hono API on Vercel"]
     API --> STT["Whisper<br/>speech to text"]
     STT --> Pick["Model picks a published FAQ<br/>or returns nothing"]
     Pick --> DB[("Neon PostgreSQL")]
     DB --> Answer["Staff-written answer<br/>+ pre-generated MP3"]
     Answer -->|"JSON + Blob URL"| ESP32
+    Answer -->|"tv_messages row"| TV
     ESP32 --> Screen["Answer on screen"]
     ESP32 --> Speaker["Answer through the speaker"]
+    TV -->|"GET /api/tv/latest<br/>polls every 1.2 s"| API
 ```
 
 Three outcomes come back from `/api/ask`: `answer` (high confidence), `hedged` (lower
 confidence, answered anyway) and `route` (nothing fits — the student is sent to an office).
 A technical failure shows BUSY on the kiosk instead of guessing.
+
+## The TV display
+
+The ESP32 is the only thing the student touches. The TV is a second screen on the same turn:
+open `https://<domain>/tv` in the TV browser (or a stick) and leave it there.
+
+1. The student taps the mic, speaks, and taps again to send. The firmware posts
+   `thinking`, and the TV switches from the last answer to **Finding your answer…**.
+2. The ask route stores the finished turn in `tv_messages`. The TV polls
+   `GET /api/tv/latest` every 1.2 s and renders the answer, the office details and the time.
+3. If the turn fails before reaching the backend, the kiosk posts `idle` so the TV does not
+   keep waiting on a question that was never sent.
+
+The page needs no login and holds no state, so reloading it always shows the last turn. If the
+kiosk loses power mid-question, the TV returns to its idle screen after 45 s instead of sitting
+on "Finding your answer…" forever. Because the answer is written by the server, the TV can only
+ever show text the kiosk was actually given — never a second, model-written answer.
 
 ## Stack
 
@@ -129,6 +150,8 @@ Kiosk routes require `X-Device-Token`. Admin routes require a staff session cook
 | --- | --- | --- |
 | `POST` | `/api/ask` | Kiosk question: WAV body → answer JSON + audio URL |
 | `GET` | `/api/faq` | Published FAQ list for the kiosk browse screen |
+| `POST` | `/api/tv/state` | Kiosk announces `thinking` or `idle` to the TV |
+| `GET` | `/api/tv/latest` | Last turn for the TV display (public, read-only) |
 | `GET` | `/api/health` | API health |
 | `GET` | `/api/health/db` | Database connectivity |
 | `POST` | `/api/auth/sign-in/email` | Staff sign in |
@@ -154,6 +177,7 @@ referral when the picker declines to choose one.
 {
   "outcome": "answer",
   "text": "Enrollment runs June 1 to 15 at the Registrar, room 204.",
+  "question": "When is enrollment?",
   "office": { "name": "Registrar", "room": "204", "hours": "8:00-17:00" },
   "audio_urls": ["https://.../faq/1/clip.mp3"],
   "faq_id": 1,

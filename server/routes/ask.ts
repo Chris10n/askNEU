@@ -1,7 +1,7 @@
 import { and, eq, ne } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { createHash } from 'node:crypto'
-import type { AskEvent, AskFaq, AskOffice } from '../askService.js'
+import type { AskEvent, AskFaq, AskOffice, AskResult } from '../askService.js'
 import { processAsk } from '../askService.js'
 import { db } from '../db/index.js'
 import {
@@ -12,6 +12,7 @@ import {
 } from '../db/tables/app.js'
 import { pickFaq, transcribeAudio } from '../ai/cloudflare.js'
 import { requireDeviceToken, type DeviceEnv } from '../middleware/device.js'
+import { publishTv } from './tv.js'
 
 export const askRoutes = new Hono<DeviceEnv>()
 
@@ -95,8 +96,41 @@ askRoutes.post('/ask', async (c) => {
     },
   )
 
+  await publishTurn(result)
+
   return c.json(result.body, result.status)
 })
+
+// Mirrors the finished turn onto the TV. The device never sends the answer, so
+// what the TV prints is exactly the body the kiosk was given. Failures are the
+// device's business: it clears the screen itself when a turn never completes.
+async function publishTurn(result: AskResult) {
+  const body = result.body
+  const text = (key: string) =>
+    typeof body[key] === 'string' ? (body[key] as string) : null
+
+  if (result.status === 200 && (body.outcome === 'answer' || body.outcome === 'hedged')) {
+    const urls = Array.isArray(body.audio_urls) ? body.audio_urls : []
+
+    await publishTv({
+      state: 'answer',
+      question: text('question'),
+      answer: text('text'),
+      office: (body.office as { name: string; room: string; hours: string } | null) ?? null,
+      audioUrl: typeof urls[0] === 'string' ? urls[0] : null,
+    })
+
+    return
+  }
+  if (result.status === 200 && body.outcome === 'route') {
+    await publishTv({
+      state: 'referral',
+      question: text('question'),
+      answer: text('text'),
+      office: (body.office as { name: string; room: string; hours: string } | null) ?? null,
+    })
+  }
+}
 
 askRoutes.get('/faq', async (c) => {
   try {

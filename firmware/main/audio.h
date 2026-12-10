@@ -10,9 +10,10 @@
 #define AUDIO_MAX_SECONDS 8
 #define AUDIO_MAX_BYTES (AUDIO_SAMPLE_RATE * 2 * AUDIO_MAX_SECONDS)
 
-// Runs one turn once the user releases the talk button. Called from the audio
-// worker task with a pointer to the recorded PCM (valid only for the duration of
-// the call), so the handler may block on the network.
+// Runs one turn once the student taps the button a second time to stop
+// recording. Called from the audio worker task with a pointer to the recorded
+// PCM (valid only for the duration of the call), so the handler may block on
+// the network.
 typedef void (*audio_clip_handler_t)(const uint8_t *pcm, size_t bytes);
 
 esp_err_t audio_init(void);

@@ -191,3 +191,45 @@ esp_err_t ask_send(const uint8_t *pcm, size_t pcm_bytes, uint32_t duration_ms, a
 
     return ask_send_once(pcm, pcm_bytes, duration_ms, out);
 }
+
+// Short JSON POST with no body to read back. Called after capture has stopped,
+// so it never delays the microphone; the TV mirror is cosmetic, so this never
+// retries and a slow TV endpoint only costs a few hundred milliseconds.
+esp_err_t ask_notify_state(const char *state)
+{
+    if (state == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    esp_http_client_config_t config = {
+        .url = CONFIG_ASKNEU_API_BASE_URL "/api/tv/state",
+        .method = HTTP_METHOD_POST,
+        .timeout_ms = 3000,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+    };
+
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+
+    if (client == NULL) {
+        return ESP_FAIL;
+    }
+
+    char body[32];
+    int len = snprintf(body, sizeof(body), "{\"state\":\"%s\"}", state);
+
+    esp_http_client_set_header(client, "Content-Type", "application/json");
+    esp_http_client_set_header(client, "X-Device-Token", CONFIG_ASKNEU_DEVICE_TOKEN);
+    esp_http_client_set_post_field(client, body, len);
+
+    esp_err_t err = esp_http_client_perform(client);
+    int status = esp_http_client_get_status_code(client);
+
+    esp_http_client_cleanup(client);
+
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "TV state \"%s\" failed: %s", state, esp_err_to_name(err));
+        return err;
+    }
+
+    return status == 200 ? ESP_OK : ESP_FAIL;
+}

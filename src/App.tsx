@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { api, errorMessage, useSession, type FAQ, type Office, type User } from './api'
 import { AccountRecovery, AccountSettings, StaffDirectory } from './StaffSettings'
+import TvScreen from './TvScreen'
 import logo from './assets/askneu-logo.png'
 
 function Modal({ title, children, close, busy = false, destructive = false }: {
@@ -85,6 +86,7 @@ function Shell() {
         {user.role === 'admin' && <NavLink to="/staff-accounts"><span aria-hidden="true" className="nav-icon">♙</span>Staff accounts</NavLink>}
       </nav>
       <div className="sidebar-bottom">
+        <a className="sidebar-tv" href="/tv" target="_blank" rel="noreferrer">TV display ↗</a>
         <small title={user.email}>{user.name || 'Staff'}</small>
         <button onClick={logout} disabled={busy}>{busy ? 'Signing out…' : 'Sign out'}</button>
       </div>
@@ -299,6 +301,8 @@ function StaffApp() {
 
 export default function App() {
   return <Routes>
+    {/* Public: the lobby TV has no login, it only renders the last kiosk turn. */}
+    <Route path="/tv" element={<TvScreen/>}/>
     <Route path="/forgot-password" element={<AccountRecovery key="forgot" mode="forgot"/>}/>
     <Route path="/reset-password" element={<AccountRecovery key="reset" mode="reset"/>}/>
     <Route path="/accept-invitation" element={<AccountRecovery key="invite" mode="invite"/>}/>

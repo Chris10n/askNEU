@@ -51,15 +51,18 @@ static void on_clip(const uint8_t *pcm, size_t bytes)
     }
 
     ui_set_status(UI_STATUS_THINKING);
+    ask_notify_state("thinking");
 
     if (ask_send(pcm, bytes, duration_ms, &answer) != ESP_OK) {
         ui_set_status(UI_STATUS_ERROR);
+        ask_notify_state("idle");
         return;
     }
 
     if (answer.text == NULL || answer.text[0] == '\0') {
         free(answer.text);
         ui_set_status(UI_STATUS_ERROR);
+        ask_notify_state("idle");
         return;
     }
 

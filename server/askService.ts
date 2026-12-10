@@ -63,9 +63,11 @@ export type AskResult = {
   body: Record<string, unknown>
 }
 
-function routeResponse(office: AskOffice | null) {
+function routeResponse(office: AskOffice | null, question: string) {
   return {
     outcome: 'route' as const,
+    // Echoed so the TV can print what the student asked, not just the referral.
+    question: question || null,
     text: referralText(office),
     office: office
       ? { name: office.name, room: office.room, hours: office.hours }
@@ -131,7 +133,7 @@ export async function processAsk(
 
       return {
         status: 200,
-        body: { ...routeResponse(null), latency_ms: latency() },
+        body: { ...routeResponse(null, ''), latency_ms: latency() },
       }
     }
 
@@ -171,7 +173,7 @@ export async function processAsk(
 
       return {
         status: 200,
-        body: { ...routeResponse(office), latency_ms: latency() },
+        body: { ...routeResponse(office, transcript), latency_ms: latency() },
       }
     }
 
@@ -192,6 +194,7 @@ export async function processAsk(
       body: {
         outcome,
         text: selected.answer,
+        question: selected.question,
         office: selected.office,
         audio_urls: audioMatchesAnswer(selected.audioHash, selected.answer)
           ? [selected.audioUrl]
