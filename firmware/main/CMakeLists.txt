@@ -6,6 +6,7 @@ idf_component_register(
         "main.c"
         "audio.c"
         "ask.c"
+        "askneu_logo.c"
         "button.c"
         "conversation.c"
         "prov_qr.c"

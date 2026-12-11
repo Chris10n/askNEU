@@ -90,7 +90,6 @@ static lv_obj_t *s_sound_label;
 static bool s_sound_on = true;
 static lv_obj_t *s_shape_mid;
 static lv_obj_t *s_orb;
-static lv_obj_t *s_tap;
 static lv_obj_t *s_mic;
 static lv_obj_t *s_wave_l;
 static lv_obj_t *s_wave_r;
@@ -450,7 +449,6 @@ static void orb_apply(orb_mode_t mode)
     lv_obj_set_hidden(s_pulse_b, true);
     lv_obj_set_hidden(s_spinner, true);
     lv_obj_set_hidden(s_countdown, true);
-    lv_obj_set_hidden(s_tap, true);
     lv_obj_set_hidden(s_mic, true);
     wave_visible(false);
     bars_visible(false);
@@ -500,7 +498,7 @@ static void orb_apply(orb_mode_t mode)
     default:
         set_core(COLOR_RED, COLOR_MAROON, LV_OPA_COVER, 0xFFFFFF, LV_OPA_COVER);
         start_breathe(80, 96, 1800, LV_OPA_40);
-        lv_obj_set_hidden(s_tap, false);
+        lv_obj_set_hidden(s_mic, false);
         break;
     }
 }
@@ -509,26 +507,9 @@ static void orb_apply(orb_mode_t mode)
 /* Idle screen                                                               */
 /* ------------------------------------------------------------------------- */
 
-// One speech bubble of the AskNEU logo, drawn with objects so the header
-// needs no image asset on this small screen.
-static lv_obj_t *make_bubble(lv_obj_t *parent, int32_t w, int32_t h, int32_t x, int32_t y,
-                             uint32_t color, const char *text)
-{
-    lv_obj_t *bubble = make_obj(parent);
-
-    lv_obj_set_size(bubble, w, h);
-    lv_obj_set_style_radius(bubble, 5, 0);
-    lv_obj_set_style_bg_color(bubble, lv_color_hex(color), 0);
-    lv_obj_set_style_bg_opa(bubble, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(bubble, 1, 0);
-    lv_obj_set_style_border_color(bubble, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_align(bubble, LV_ALIGN_TOP_LEFT, x, y);
-
-    lv_obj_t *label = make_label(bubble, text, 0xFFFFFF, &lv_font_montserrat_14);
-    lv_obj_center(label);
-
-    return bubble;
-}
+// The real AskNEU logo, pre-rendered to a 48x48 LVGL image (askneu_logo.c,
+// generated from src/assets/askneu-logo.png).
+extern const lv_image_dsc_t askneu_logo;
 
 static void build_header(lv_obj_t *screen)
 {
@@ -536,9 +517,11 @@ static void build_header(lv_obj_t *screen)
     lv_obj_set_size(s_header, BSP_LCD_H_RES, 40);
     lv_obj_align(s_header, LV_ALIGN_TOP_MID, 0, 0);
 
-    // Mini AskNEU logo: green "Ask" bubble behind the maroon "NEU?" bubble.
-    make_bubble(s_header, 32, 18, 18, 3, COLOR_LOGO_GREEN, "Ask");
-    make_bubble(s_header, 38, 18, 8, 15, COLOR_LOGO_MAROON, "NEU?");
+    // AskNEU logo image, top-left like the TV header.
+    lv_obj_t *logo = lv_image_create(s_header);
+    lv_image_set_src(logo, &askneu_logo);
+    lv_obj_set_size(logo, 44, 44);
+    lv_obj_align(logo, LV_ALIGN_TOP_LEFT, 6, 0);
 
     // University wordmark straight on the top wave, like the TV header.
     lv_obj_t *university = make_label(s_header, "NEW ERA\nUNIVERSITY", 0xFFFFFF,
@@ -614,46 +597,6 @@ static void build_orb(lv_obj_t *stage)
         lv_obj_set_style_bg_opa(s_bars[i], LV_OPA_90, 0);
         lv_obj_set_user_data(s_bars[i], (void *)(intptr_t)x);
         lv_obj_align(s_bars[i], LV_ALIGN_CENTER, x, 0);
-    }
-
-    // Idle face: a smiling face drawn from a ring and three arcs, shown
-    // instead of the voice bars until the student starts speaking.
-    s_tap = make_decor(s_core);
-    lv_obj_set_size(s_tap, CORE_SIZE, CORE_SIZE);
-    lv_obj_center(s_tap);
-
-    lv_obj_t *face = make_ring(s_tap, 34, 0xFFFFFF, LV_OPA_COVER, 2);
-    lv_obj_center(face);
-
-    // Happy closed eyes (top semicircles) and a smile (bottom semicircle).
-    static const struct {
-        int32_t size;
-        int32_t x;
-        int32_t y;
-        int32_t width;
-        int32_t from;
-        int32_t to;
-    } face_arcs[] = {
-        {10, -8, -5, 2, 180, 360},
-        {10, 8, -5, 2, 180, 360},
-        {18, 0, 4, 3, 15, 165},
-    };
-
-    for (size_t i = 0; i < sizeof(face_arcs) / sizeof(face_arcs[0]); i++) {
-        lv_obj_t *arc = lv_arc_create(s_tap);
-        lv_obj_set_size(arc, face_arcs[i].size, face_arcs[i].size);
-        lv_obj_remove_style(arc, NULL, LV_PART_KNOB);
-        lv_obj_set_style_bg_opa(arc, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_border_width(arc, 0, 0);
-        lv_obj_set_style_pad_all(arc, 0, 0);
-        lv_obj_set_style_arc_opa(arc, LV_OPA_TRANSP, LV_PART_MAIN);
-        lv_obj_set_style_arc_width(arc, face_arcs[i].width, LV_PART_INDICATOR);
-        lv_obj_set_style_arc_color(arc, lv_color_hex(0xFFFFFF), LV_PART_INDICATOR);
-        lv_obj_set_style_arc_opa(arc, LV_OPA_COVER, LV_PART_INDICATOR);
-        lv_obj_set_clickable(arc, false);
-        lv_arc_set_bg_angles(arc, 0, 360);
-        lv_arc_set_angles(arc, face_arcs[i].from, face_arcs[i].to);
-        lv_obj_align(arc, LV_ALIGN_CENTER, face_arcs[i].x, face_arcs[i].y);
     }
 
     // Listening mic glyph: capsule, cradle arc, stem and base, shown in the
