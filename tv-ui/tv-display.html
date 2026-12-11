@@ -26,13 +26,15 @@
 
 <style>
 :root {
-  --maroon: #781b2b;
-  --deep: #4e1020;
-  --red: #a52d32;
-  --cream: #fffaf6;
+  --maroon-dark: #6b0f1a;
+  --maroon: #8b1524;
+  --maroon-light: #b93b47;
+  --deep: #3d0910;
+  --red: #a8322d;
+  --cream: #fdf7f7;
   --blush: #f7e8e4;
-  --muted: #8a6870;
-  --green: #42a66a;
+  --muted: #5a4a4c;
+  --green: #22c55e;
 }
 
 * { box-sizing: border-box; }
@@ -43,12 +45,7 @@ body {
   overflow: hidden;
   color: var(--deep);
   font-family: "Segoe UI", Arial, sans-serif;
-  background:
-    radial-gradient(ellipse at 80% 35%,
-      rgba(255,255,255,.98) 0 18%,
-      transparent 55%),
-    linear-gradient(135deg,
-      #fffaf8, #f9efed 54%, #f2e3e1);
+  background: radial-gradient(circle at 80% 20%, #ffffff 0%, var(--cream) 60%, #f7e9ea 100%);
 }
 
 .screen {
@@ -62,35 +59,24 @@ body {
   isolation: isolate;
 }
 
-.screen::before,
-.screen::after {
-  content: "";
+.wave-top {
   position: absolute;
+  top: 0;
+  left: 0;
+  width: 48vw;
+  height: 22vh;
   z-index: -1;
   pointer-events: none;
 }
 
-.screen::before {
-  width: 60vw;
-  height: 40vh;
-  left: -9vw;
-  top: -22vh;
-  background: linear-gradient(
-    120deg, var(--deep), var(--maroon), #c65b3c
-  );
-  border-radius: 0 0 65% 12%;
-  transform: rotate(-5deg);
-}
-
-.screen::after {
-  width: 50vw;
-  height: 24vh;
-  right: -12vw;
-  bottom: -15vh;
-  background: linear-gradient(
-    130deg, #e7a04a, #a52d32, var(--deep)
-  );
-  border-radius: 70% 0 0 0;
+.wave-bottom {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 36vw;
+  height: 14vh;
+  z-index: -1;
+  pointer-events: none;
 }
 
 header {
@@ -107,23 +93,11 @@ header {
   gap: 18px;
 }
 
-/* White badge keeps the logo's maroon bubble crisp on the maroon shape. */
-.logo-badge {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 22%;
-  background: rgba(255,255,255,.96);
-  box-shadow: 0 10px 28px rgba(78,16,32,.28);
-}
-
-.brand img {
-  width: clamp(84px, 8vw, 132px);
-  height: clamp(84px, 8vw, 132px);
-  object-fit: contain;
+.logo-svg {
+  width: clamp(64px, 5.6vw, 88px);
+  height: auto;
   display: block;
-  /* The PNG has transparent margins; scale so the bubbles fill the badge. */
-  transform: scale(1.16);
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,.18));
 }
 
 .university {
@@ -158,14 +132,14 @@ header {
 }
 
 .status-pill.processing {
-  border-color: rgba(245,179,1,.55);
-  background: rgba(255,248,220,.92);
-  color: #8a6400;
+  border-color: rgba(244,180,0,.4);
+  background: #ffffff;
+  color: #8a5a00;
 }
 
 .status-pill.processing .status-dot {
-  background: #f5b301;
-  box-shadow: 0 0 0 5px rgba(245,179,1,.18);
+  background: #f4b400;
+  box-shadow: 0 0 0 4px rgba(244,180,0,.22);
   animation: dotpulse 1.2s ease-in-out infinite;
 }
 
@@ -179,9 +153,6 @@ main {
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: none;
-}
-
-main::-webkit-scrollbar { display: none; }
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -189,6 +160,8 @@ main::-webkit-scrollbar { display: none; }
   text-align: center;
   padding: 10px 0 20px;
 }
+
+main::-webkit-scrollbar { display: none; }
 
 .eyebrow {
   color: var(--muted);
@@ -200,19 +173,20 @@ main::-webkit-scrollbar { display: none; }
 
 h1 {
   margin: 0;
-  font-size: clamp(44px, 5.3vw, 86px);
-  line-height: 1.04;
-  letter-spacing: -.055em;
+  font-size: clamp(38px, 4.2vw, 64px);
+  line-height: 1.08;
+  letter-spacing: -.02em;
+  font-weight: 800;
   color: var(--deep);
 }
 
-h1 span { color: #a73532; }
+h1 span { color: var(--maroon); }
 
 .subtitle {
-  margin: 14px 0 30px;
-  color: #77545d;
-  font-size: clamp(18px, 1.65vw, 28px);
-  font-weight: 550;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: clamp(17px, 1.6vw, 25px);
+  font-weight: 500;
 }
 
 .listening-area {
@@ -220,77 +194,13 @@ h1 span { color: #a73532; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 330px;
-}
-
-.voice-orb {
-  width: clamp(150px, 17vw, 260px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  position: relative;
-  background: radial-gradient(
-    circle at 35% 25%,
-    #a9363b, var(--maroon) 58%, #54101f
-  );
-  border: 9px solid white;
-  box-shadow:
-    0 0 0 12px rgba(120,27,43,.07),
-    0 18px 45px rgba(91,22,39,.2);
-}
-
-.voice-orb::before,
-.voice-orb::after {
-  content: "";
-  position: absolute;
-  inset: -26px;
-  border: 2px solid rgba(165,45,50,.15);
-  border-radius: 50%;
-  animation: pulse 2.5s ease-out infinite;
-}
-
-.voice-orb::after {
-  animation-delay: 1.25s;
-}
-
-.mic-icon {
-  width: 32%;
-  height: 42%;
-  color: white;
-}
-
-.sound-bars {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 58px;
-  margin-top: 26px;
-}
-
-.sound-bars i {
-  display: block;
-  width: 8px;
-  height: 22px;
-  border-radius: 99px;
-  background: #d78d91;
-  animation: wave 1s ease-in-out infinite;
-}
-
-.sound-bars i:nth-child(2n) {
-  animation-delay: .15s;
-  height: 38px;
-}
-
-.sound-bars i:nth-child(3n) {
-  animation-delay: .3s;
-  height: 52px;
 }
 
 .listen-label {
-  margin: 8px 0 5px;
-  font-size: clamp(25px, 2.2vw, 36px);
-  font-weight: 800;
+  margin: 0 0 6px;
+  color: #3d0910;
+  font-size: clamp(25px, 2.4vw, 40px);
+  font-weight: 700;
 }
 
 .listen-help {
@@ -299,87 +209,51 @@ h1 span { color: #a73532; }
 }
 
 /* PROCESSING — shown before any information is released */
-.processing-card {
+.processing-view {
   display: none;
-  width: min(100%, 660px);
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: clamp(32px, 4vw, 56px) clamp(24px, 4vw, 64px);
-  background: rgba(255,255,255,.94);
-  border: 1px solid rgba(120,27,43,.12);
-  border-radius: 30px;
-  box-shadow: 0 24px 60px rgba(80,20,35,.13);
 }
 
-.processing-card .spinner {
-  width: clamp(128px, 13vw, 184px);
-  height: clamp(128px, 13vw, 184px);
+.dot-loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 1.4vw, 20px);
+  height: clamp(28px, 2.4vw, 38px);
+  margin: clamp(30px, 3.6vw, 56px) 0 clamp(26px, 3vw, 44px);
 }
 
-.processing-card .spinner-rotor {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: spin 2.6s linear infinite;
+.dot-loader .dot {
+  width: clamp(18px, 1.8vw, 28px);
+  height: clamp(18px, 1.8vw, 28px);
+  border-radius: 50%;
+  background: var(--maroon);
+  animation: pulseDot 1.4s infinite ease-in-out both;
 }
 
-@keyframes spin { to { transform: rotate(360deg); } }
+.dot-loader .dot:nth-child(1) { animation-delay: -0.32s; opacity: 0.65; }
+.dot-loader .dot:nth-child(2) { animation-delay: -0.16s; opacity: 0.85; }
+.dot-loader .dot:nth-child(3) { animation-delay: 0s; opacity: 1; }
 
-.processing-card h2 {
-  margin: clamp(18px, 2vw, 28px) 0 0;
-  color: var(--maroon);
-  font-size: clamp(27px, 2.6vw, 44px);
-  font-weight: 800;
-  letter-spacing: -.02em;
+@keyframes pulseDot {
+  0%, 80%, 100% { transform: scale(0.7); opacity: 0.45; }
+  40% { transform: scale(1.1); opacity: 1; }
+}
+
+.processing-title {
+  margin: 0;
+  color: #3d0910;
+  font-size: clamp(25px, 2.4vw, 40px);
+  font-weight: 700;
 }
 
 .processing-sub {
   margin: clamp(8px, 1vw, 14px) 0 0;
-  color: #563c43;
-  font-size: clamp(16px, 1.45vw, 24px);
-}
-
-.processing-progress {
-  position: relative;
-  width: min(72%, 300px);
-  height: 9px;
-  margin-top: clamp(20px, 2.2vw, 32px);
-  border-radius: 999px;
-  background: #f3e3e4;
-  overflow: hidden;
-}
-
-.processing-progress i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -45%;
-  width: 45%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(120,27,43,.25), var(--maroon) 70%, var(--red));
-  animation: progress-slide 1.5s ease-in-out infinite;
-}
-
-@keyframes progress-slide {
-  0% { left: -45%; }
-  100% { left: 100%; }
-}
-
-.processing-caption {
-  margin: clamp(16px, 1.8vw, 26px) 0 0;
   color: var(--muted);
-  font-size: clamp(14px, 1.2vw, 20px);
+  font-size: clamp(16px, 1.3vw, 22px);
 }
-
-.processing-question {
-  margin: clamp(12px, 1.4vw, 20px) 0 0;
-  max-width: 52ch;
-  color: #77545d;
-  font-size: clamp(14px, 1.25vw, 21px);
-  font-style: italic;
-  line-height: 1.45;
-}
-
 .answer-card {
   display: none;
   width: min(100%, 1120px);
@@ -471,8 +345,8 @@ h1 span { color: #a73532; }
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
   border: 1px solid rgba(120,27,43,.1);
-  border-radius: 24px;
-  background: rgba(255,255,255,.77);
+  border-radius: 999px;
+  background: rgba(255,255,255,.92);
   box-shadow: 0 12px 35px rgba(80,20,35,.06);
 }
 
@@ -537,11 +411,7 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .voice-orb::before,
-  .voice-orb::after,
-  .sound-bars i,
-  .processing-card .spinner-rotor,
-  .processing-progress i,
+  .dot-loader .dot,
   .status-pill.processing .status-dot { animation: none; }
 }
 
@@ -556,7 +426,7 @@ footer {
   header { min-height: 72px; }
 
   .brand { gap: 8px; }
-  .brand img { width: 64px; height: 64px; }
+  .logo-svg { width: 56px; }
   .university { font-size: 10px; }
 
   .status-pill {
@@ -592,11 +462,37 @@ footer {
 <body>
 <div class="screen">
 
+<svg class="wave-top" viewBox="0 0 600 220" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="topGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6b0f1a" />
+      <stop offset="100%" stop-color="#a8322d" />
+    </linearGradient>
+  </defs>
+  <path d="M0,0 L600,0 C480,140 240,180 0,210 Z" fill="url(#topGrad)" />
+</svg>
+
+<svg class="wave-bottom" viewBox="0 0 450 150" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="botGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c95b2b" />
+      <stop offset="100%" stop-color="#7a111d" />
+    </linearGradient>
+  </defs>
+  <path d="M0,150 C140,120 260,30 450,0 L450,150 Z" fill="url(#botGrad)" />
+</svg>
+
 <header>
   <div class="brand">
-    <span class="logo-badge">
-      <img src="askneu-logo.png" alt="AskNEU Logo">
-    </span>
+    <svg class="logo-svg" viewBox="0 0 100 100" fill="none" role="img" aria-label="AskNEU Logo">
+      <rect x="26" y="10" width="64" height="40" rx="8" fill="#187a2e" stroke="#ffffff" stroke-width="3" />
+      <path d="M74 50 L88 62 L88 46 Z" fill="#187a2e" />
+      <text x="58" y="37" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="22" font-weight="700">Ask</text>
+      <rect x="8" y="38" width="66" height="42" rx="8" fill="#7d190c" stroke="#ffffff" stroke-width="3" />
+      <path d="M22 80 L8 92 L8 74 Z" fill="#7d190c" />
+      <text x="34" y="66" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="21" font-weight="700">NEU</text>
+      <text x="61" y="65" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="22" font-weight="700">?</text>
+    </svg>
     <div class="university">
       NEW ERA<br>UNIVERSITY
     </div>
@@ -609,8 +505,6 @@ footer {
 </header>
 
 <main>
-  <p class="eyebrow">Welcome to New Era University</p>
-
   <h1>Welcome to <span>AskNEU</span></h1>
 
   <p class="subtitle">Your Smart Campus Assistant</p>
@@ -618,22 +512,8 @@ footer {
   <!-- LISTENING SCREEN -->
   <section class="listening-area" id="listeningView">
 
-    <div class="voice-orb">
-      <svg class="mic-icon" viewBox="0 0 64 88"
-        fill="none" xmlns="http://www.w3.org/2000/svg">
-
-        <rect x="21" y="3" width="22" height="49"
-          rx="11" stroke="currentColor" stroke-width="5"/>
-
-        <path d="M10 39V43C10 59 20 69 32 69C44 69 54 59 54 43V39M32 69V83M20 83H44"
-          stroke="currentColor" stroke-width="5"
-          stroke-linecap="round"/>
-      </svg>
-    </div>
-
-    <div class="sound-bars">
-      <i></i><i></i><i></i><i></i>
-      <i></i><i></i><i></i>
+    <div class="dot-loader" aria-hidden="true">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
     </div>
 
     <div class="listen-label" id="listenLabel">
@@ -647,20 +527,12 @@ footer {
   </section>
 
   <!-- PROCESSING — shown before any information is released -->
-  <section class="processing-card" id="processingView" aria-label="Processing your question">
-    <svg class="spinner" viewBox="0 0 120 120" aria-hidden="true">
-      <g class="spinner-rotor">
-        <g id="spinnerDots"></g>
-        <circle cx="60" cy="60" r="44" fill="none" stroke="#781b2b" stroke-width="10"
-          stroke-linecap="round" pathLength="100" stroke-dasharray="38 62"
-          transform="rotate(-90 60 60)"/>
-      </g>
-    </svg>
-    <h2>Processing Answer...</h2>
-    <p class="processing-sub">Searching the university database for your question</p>
-    <div class="processing-progress" aria-hidden="true"><i></i></div>
-    <p class="processing-caption">Please hold on while we retrieve the information.</p>
-    <p class="processing-question" id="processingQuestion" hidden></p>
+  <section class="processing-view" id="processingView" aria-label="Processing answer">
+    <div class="dot-loader" aria-hidden="true">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    </div>
+    <h2 class="processing-title">Processing answer...</h2>
+    <p class="processing-sub">Please wait a moment.</p>
   </section>
 
   <!-- ANSWER DISPLAY -->
@@ -700,11 +572,11 @@ footer {
     </div>
 
     <div class="topic">
-      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h2"/><path d="M13 7h2"/><path d="M9 11h2"/><path d="M13 11h2"/><path d="M10 21v-3h4v3"/></svg></span> Office Directory
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><line x1="9" y1="6" x2="15" y2="6"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="9" y1="14" x2="15" y2="14"/></svg></span> Office Directory
     </div>
 
     <div class="topic">
-      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 9 12 4 2 9l10 5 10-5z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/><path d="M22 9v5"/></svg></span> Enrollment
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></span> Enrollment
     </div>
 
     <div class="topic">
@@ -715,10 +587,7 @@ footer {
 </main>
 
 <footer>
-  NEW ERA UNIVERSITY &nbsp; • &nbsp;
-  LEARN &nbsp; • &nbsp;
-  GROW &nbsp; • &nbsp;
-  ACHIEVE
+  NEW ERA UNIVERSITY
 </footer>
 
 </div>
@@ -736,26 +605,11 @@ const processingView =
 const statusPill =
   document.getElementById("statusPill");
 
-// Dotted trail for the processing spinner (fades toward the solid arc).
-(function buildSpinnerDots() {
-  const group = document.getElementById("spinnerDots");
-  const NS = "http://www.w3.org/2000/svg";
-  for (let i = 0; i < 30; i++) {
-    const frac = i / 29;
-    const angle = ((-90 - frac * 220) * Math.PI) / 180;
-    const dot = document.createElementNS(NS, "circle");
-    dot.setAttribute("cx", 60 + Math.cos(angle) * 44);
-    dot.setAttribute("cy", 60 + Math.sin(angle) * 44);
-    dot.setAttribute("r", 2 + frac * 1.5);
-    dot.setAttribute("fill", "#a52d32");
-    dot.setAttribute("opacity", 0.14 + frac * 0.74);
-    group.appendChild(dot);
-  }
-})();
-
-// Show the processing card — call this while an answer is being looked up,
-// before any information is released.
+// Show the processing view — call this while an answer is being looked up,
+// before any information is released. The question argument is accepted for
+// parity with earlier demos but not displayed, matching the TV design.
 function setProcessing(question) {
+  void question;
 
   answerView.style.display = "none";
   listeningView.style.display = "none";
@@ -763,11 +617,7 @@ function setProcessing(question) {
 
   statusPill.classList.add("processing");
   document.getElementById("statusText")
-    .textContent = "PROCESSING ANSWER...";
-
-  const questionEl = document.getElementById("processingQuestion");
-  questionEl.hidden = !question;
-  questionEl.textContent = question ? `“${question}”` : "";
+    .textContent = "PROCESSING...";
 }
 
 // Return to listening screen

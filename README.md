@@ -41,11 +41,12 @@ The ESP32 is the microphone and the TV is the display and the voice. Open
 
 The TV screen (`src/TvScreen.tsx`, `src/tv.css`) uses the maroon/cream AskNEU
 design: AskNEU logo and New Era University wordmark in the header, a live
-status pill, a pulsing voice orb with sound bars on the listening screen, the
-info categories (FAQs, Office Directory, Enrollment, Campus Information), a
-"Processing Answer..." card with a dotted-ring spinner shown while an answer
-is being looked up (before any information is released), and a large answer
-card for finished turns. It scales with the viewport, so the
+status pill, pulsing dots on the listening screen (no mic orb — the devkit
+mic is the input), the
+info categories (FAQs, Office Directory, Enrollment, Campus Information) in
+a pill bar pinned at the bottom, pulsing dots with "Processing answer..."
+shown while an answer is being looked up (before any information is
+released), and a large answer card for finished turns. It scales with the viewport, so the
 same page works on a lobby panel and a 1080p/4K TV. A standalone copy of the
 design for quick preview lives at `tv-ui/tv-display.html` (open it directly,
 then call `AskNEUDisplay.showAnswer({...})` / `AskNEUDisplay.setListening()`

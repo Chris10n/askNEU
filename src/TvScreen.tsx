@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './tv.css'
-import logo from './assets/askneu-logo.png'
 
 // The TV half of the kiosk. The ESP32 is the microphone: it sends the question
 // and nothing else. This screen polls the last turn, renders the answer large
@@ -86,9 +85,17 @@ const BuildingIcon = () => (
 
 const GraduationCapIcon = () => (
   <SvgIcon>
-    <path d="M22 9 12 4 2 9l10 5 10-5z" />
-    <path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5" />
-    <path d="M22 9v5" />
+    <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+    <path d="M6 12v5c3 3 9 3 12 0v-5" />
+  </SvgIcon>
+)
+
+const DocumentIcon = () => (
+  <SvgIcon>
+    <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
+    <line x1="9" y1="6" x2="15" y2="6" />
+    <line x1="9" y1="10" x2="15" y2="10" />
+    <line x1="9" y1="14" x2="15" y2="14" />
   </SvgIcon>
 )
 
@@ -131,48 +138,30 @@ function AnswerGlyph({ icon, referral }: { icon?: string; referral?: boolean }) 
   return <InfoIcon />
 }
 
-// Dotted ring with a thick maroon arc chasing a fading dot trail — the
-// "processing" spinner shown before any answer information is released.
-function SpinnerRing() {
-  const dots = Array.from({ length: 30 }, (_, i) => {
-    const frac = i / 29
-    // Start at the top and travel counter-clockwise (the long way around to
-    // the arc's tail) so the dots grow darker toward the solid arc.
-    const angle = ((-90 - frac * 220) * Math.PI) / 180
-    return {
-      cx: 60 + Math.cos(angle) * 44,
-      cy: 60 + Math.sin(angle) * 44,
-      r: 2 + frac * 1.5,
-      opacity: 0.14 + frac * 0.74,
-    }
-  })
-
+// AskNEU speech-bubble logo as inline SVG, so it stays crisp on a 4K TV.
+function LogoSvg() {
   return (
-    <svg className="tv-spinner" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-      <g className="tv-spinner-rotor">
-        {dots.map((dot, i) => (
-          <circle key={i} cx={dot.cx} cy={dot.cy} r={dot.r} fill="#a52d32" opacity={dot.opacity} />
-        ))}
-        <circle
-          cx="60"
-          cy="60"
-          r="44"
-          fill="none"
-          stroke="#781b2b"
-          strokeWidth="10"
-          strokeLinecap="round"
-          pathLength={100}
-          strokeDasharray="38 62"
-          transform="rotate(-90 60 60)"
-        />
-      </g>
+    <svg className="tv-logo-svg" viewBox="0 0 100 100" fill="none" role="img" aria-label="AskNEU Logo">
+      <rect x="26" y="10" width="64" height="40" rx="8" fill="#187a2e" stroke="#ffffff" strokeWidth="3" />
+      <path d="M74 50 L88 62 L88 46 Z" fill="#187a2e" />
+      <text x="58" y="37" textAnchor="middle" fill="#ffffff" fontFamily="sans-serif" fontSize="22" fontWeight="700">
+        Ask
+      </text>
+      <rect x="8" y="38" width="66" height="42" rx="8" fill="#7d190c" stroke="#ffffff" strokeWidth="3" />
+      <path d="M22 80 L8 92 L8 74 Z" fill="#7d190c" />
+      <text x="34" y="66" textAnchor="middle" fill="#ffffff" fontFamily="sans-serif" fontSize="21" fontWeight="700">
+        NEU
+      </text>
+      <text x="61" y="65" textAnchor="middle" fill="#ffffff" fontFamily="sans-serif" fontSize="22" fontWeight="700">
+        ?
+      </text>
     </svg>
   )
 }
 
 const TOPICS: Array<{ icon: ReactNode; label: string }> = [
   { icon: <HelpIcon />, label: 'FAQs' },
-  { icon: <BuildingIcon />, label: 'Office Directory' },
+  { icon: <DocumentIcon />, label: 'Office Directory' },
   { icon: <GraduationCapIcon />, label: 'Enrollment' },
   { icon: <PinIcon />, label: 'Campus Information' },
 ]
@@ -323,7 +312,7 @@ export default function TvScreen() {
 
     void poll()
     const timer = window.setInterval(() => void poll(), POLL_MS)
-    const clock = window.setInterval(() => setNow(Date.now()), 5000)
+    const clock = window.setInterval(() => setNow(Date.now()), 1000)
 
     return () => {
       active = false
@@ -386,7 +375,7 @@ export default function TvScreen() {
     : override
       ? (override.type || 'AskNEU Response').toUpperCase()
       : state === 'thinking'
-        ? 'PROCESSING ANSWER...'
+        ? 'PROCESSING...'
         : state === 'answer'
           ? 'ANSWER DISPLAY'
           : state === 'referral'
@@ -425,11 +414,29 @@ export default function TvScreen() {
     <div className="tv">
       <audio ref={audioRef} preload="auto" hidden />
 
+      <svg className="tv-wave-top" viewBox="0 0 600 220" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="tvTopGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#6b0f1a" />
+            <stop offset="100%" stopColor="#a8322d" />
+          </linearGradient>
+        </defs>
+        <path d="M0,0 L600,0 C480,140 240,180 0,210 Z" fill="url(#tvTopGrad)" />
+      </svg>
+
+      <svg className="tv-wave-bottom" viewBox="0 0 450 150" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="tvBotGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#c95b2b" />
+            <stop offset="100%" stopColor="#7a111d" />
+          </linearGradient>
+        </defs>
+        <path d="M0,150 C140,120 260,30 450,0 L450,150 Z" fill="url(#tvBotGrad)" />
+      </svg>
+
       <header className="tv-head">
         <div className="tv-brand">
-          <span className="tv-logo-badge">
-            <img className="tv-logo" src={logo} alt="AskNEU Logo" />
-          </span>
+          <LogoSvg />
           <div className="tv-university">
             NEW ERA
             <br />
@@ -470,57 +477,41 @@ export default function TvScreen() {
       <main className="tv-stage" aria-live="polite">
         {(state === 'none' || state === 'idle') && (
           <>
-            <p className="tv-eyebrow">Welcome to New Era University</p>
             <h1 className="tv-title">
               Welcome to <span>AskNEU</span>
             </h1>
             <p className="tv-subtitle">Your Smart Campus Assistant</p>
 
-            <div className="tv-listening">
-              <div className="tv-orb" aria-hidden="true">
-                <svg className="tv-mic-icon" viewBox="0 0 64 88" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <rect x="21" y="3" width="22" height="49" rx="11" stroke="currentColor" strokeWidth="5" />
-                  <path
-                    d="M10 39V43C10 59 20 69 32 69C44 69 54 59 54 43V39M32 69V83M20 83H44"
-                    stroke="currentColor"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
-              <div className="tv-bars" aria-hidden="true">
-                {Array.from({ length: 7 }, (_, i) => (
-                  <i key={i} />
-                ))}
-              </div>
-              <p className="tv-listen-label">Listening…</p>
-              <p className="tv-listen-help">
-                Tap the mic on the AskNEU device and ask your question — your answer will appear here.
-              </p>
+            <div className="tv-dots-loader" aria-hidden="true">
+              <i />
+              <i />
+              <i />
             </div>
 
-            <ul className="tv-topics">
-              {TOPICS.map((topic) => (
-                <li className="tv-topic" key={topic.label}>
-                  <span className="tv-topic-ico" aria-hidden="true">{topic.icon}</span>
-                  {topic.label}
-                </li>
-              ))}
-            </ul>
+            <p className="tv-listen-label">Listening...</p>
+            <p className="tv-listen-help">
+              Tap the mic on the AskNEU device and ask your question — your answer will appear here.
+            </p>
+
           </>
         )}
 
         {state === 'thinking' && (
-          <div className="tv-processing" role="status" aria-label="Processing your question">
-            <SpinnerRing />
-            <h1>Processing Answer...</h1>
-            <p className="tv-processing-sub">Searching the university database for your question</p>
-            <div className="tv-progress" aria-hidden="true">
+          <>
+            <h1 className="tv-title">
+              Welcome to <span>AskNEU</span>
+            </h1>
+            <p className="tv-subtitle">Your Smart Campus Assistant</p>
+
+            <div className="tv-dots-loader" role="status" aria-label="Processing answer">
+              <i />
+              <i />
               <i />
             </div>
-            <p className="tv-processing-caption">Please hold on while we retrieve the information.</p>
-            {message?.question && <p className="tv-processing-question">&ldquo;{message.question}&rdquo;</p>}
-          </div>
+
+            <h2 className="tv-processing-title">Processing answer...</h2>
+            <p className="tv-processing-sub">Please wait a moment.</p>
+          </>
         )}
 
         {(state === 'answer' || state === 'referral') && (
@@ -560,17 +551,27 @@ export default function TvScreen() {
       </main>
 
       <footer className="tv-foot">
-        <span className="tv-foot-brand">
-          NEW ERA UNIVERSITY &nbsp;•&nbsp; LEARN &nbsp;•&nbsp; GROW &nbsp;•&nbsp; ACHIEVE
-        </span>
-        <span className="tv-foot-meta">
-          <span>
-            {soundOn
-              ? 'Answers come from published university FAQs'
-              : 'Tap “Enable sound” once so the TV can speak each answer'}
+        {(state === 'none' || state === 'idle' || state === 'thinking') && (
+          <ul className="tv-topics">
+            {TOPICS.map((topic) => (
+              <li className="tv-topic" key={topic.label}>
+                <span className="tv-topic-ico" aria-hidden="true">{topic.icon}</span>
+                {topic.label}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="tv-foot-row">
+          <span className="tv-foot-brand">NEW ERA UNIVERSITY</span>
+          <span className="tv-foot-meta">
+            <span>
+              {soundOn
+                ? 'Answers come from published university FAQs'
+                : 'Tap “Enable sound” once so the TV can speak each answer'}
+            </span>
+            <span className="tv-clock">{formatTime(new Date(now))}</span>
           </span>
-          <span className="tv-clock">{formatTime(new Date(now))}</span>
-        </span>
+        </div>
       </footer>
     </div>
   )
