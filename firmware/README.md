@@ -83,7 +83,7 @@ PCM, embedded at link time) and plays after the chime by default
 (no spoken cue) or `ASKNEU_CUE_VOICE` to drop the chime. A spoken cue is slower:
 the microphones only open after it finishes.
 
-The bundled file is Microsoft Zira at rate 3, trimmed to 1.06 s and normalised
+The bundled file is Microsoft Zira at rate 1, trimmed to 1.32 s and normalised
 to about -1.4 dBFS. Replace it and rebuild to change the wording; keep it
 16 kHz mono 16-bit PCM, otherwise the firmware logs a warning and skips it.
 

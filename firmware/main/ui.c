@@ -21,17 +21,17 @@
 
 static const char *TAG = "askneu_ui";
 
-// Deep navy stage, teal light, NEU gold. Two font sizes only (14 and 20), so
+// Dark blue stage, teal light, NEU gold. Two font sizes only (14 and 20), so
 // hierarchy comes from colour, spacing and letter case instead of weight.
-#define COLOR_BG_TOP 0x060A14
-#define COLOR_BG_BOTTOM 0x0F1A33
+#define COLOR_BG_TOP 0x071224
+#define COLOR_BG_BOTTOM 0x0E2E63
 #define COLOR_TEXT 0xEAF2FF
 #define COLOR_MUTED 0x8794B4
 #define COLOR_TEAL 0x2EE6C5
 #define COLOR_BLUE 0x3A7BFF
 #define COLOR_GOLD 0xF2C14E
 #define COLOR_ERROR 0xFF7A5C
-#define COLOR_PANEL 0x111A2E
+#define COLOR_PANEL 0x0E1B33
 #define COLOR_RAIL 0x28324A
 #define COLOR_DISABLED 0x232C40
 #define COLOR_ON_GOLD 0x1A1205

@@ -43,7 +43,7 @@ choice ASKNEU_LISTEN_CUE
     config ASKNEU_CUE_CHIME_VOICE
         bool "Chime, then a spoken \"Listening.\""
         help
-            About 1.7 s before the microphones open. Clearer in a noisy room,
+            About 2.0 s before the microphones open. Clearer in a noisy room,
             but the first words are lost if someone speaks on the tap.
 
     config ASKNEU_CUE_VOICE
