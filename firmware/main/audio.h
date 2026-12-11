@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -23,6 +24,11 @@ typedef void (*audio_clip_handler_t)(const uint8_t *pcm, size_t bytes);
 typedef void (*audio_begin_handler_t)(void);
 
 esp_err_t audio_init(void);
+
+// Runtime mute for the listening cues, toggled by the header bell button.
+// Defaults to enabled; the UI layer persists the choice in NVS. Capture
+// timing is unchanged when muted — the cue is simply silent.
+void audio_set_cues_enabled(bool enabled);
 
 void audio_set_clip_handler(audio_clip_handler_t handler);
 
