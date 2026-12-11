@@ -138,6 +138,21 @@ npm run staff:grant-admin -- school-admin@example.edu
 
 Use an existing school-owned staff account for the admin grant, or create it with `seed:staff` first. Have the school admin sign in and change the temporary password in **Account settings**. Once the school has confirmed access, it can permanently delete the previous account from **Staff accounts**.
 
+### Locked out of a staff account
+
+There is no default or stored plaintext password. If **Forgot password?** cannot send mail
+(for example `RESEND_API_KEY` is not configured), reset the password directly with the same
+hasher Better Auth uses. The new password comes from the environment, never the command line:
+
+```powershell
+$env:DATABASE_URL = "postgresql://..."   # the environment that serves the console
+$env:STAFF_PASSWORD = "new-password-at-least-8-chars"
+npm run staff:reset-password -- staff@example.edu
+```
+
+The script updates the `credential` account for that email and signs out every existing
+session. It refuses to run if the account or its email/password credential does not exist.
+
 - **School admins** can create a one-time link to share privately, or email invitations once email is configured. They can cancel or replace pending invitations, grant admin access, and permanently delete other accounts. They can invite a replacement administrator as staff and promote them after registration.
 - **Staff** can change their password and use the console to manage kiosk content. **Forgot password?** on the sign-in screen emails a reset link to an active staff account.
 - Invitations expire after 48 hours and password reset links after 30 minutes. Each link can be used once.
