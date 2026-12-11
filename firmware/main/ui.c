@@ -835,14 +835,16 @@ static void build_idle_screen(void)
     // Sound toggle pill in the footer bar (left of the clock): mutes the
     // listening cues; the choice persists in NVS across reboots.
     lv_obj_t *sound_pill = make_obj(s_footer_bar);
-    lv_obj_set_size(sound_pill, 92, 18);
+    lv_obj_set_size(sound_pill, 84, 18);
     lv_obj_set_style_radius(sound_pill, 9, 0);
     lv_obj_set_style_bg_color(sound_pill, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_bg_opa(sound_pill, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(sound_pill, 1, 0);
     lv_obj_set_style_border_color(sound_pill, lv_color_hex(COLOR_BORDER), 0);
     lv_obj_set_style_border_opa(sound_pill, LV_OPA_COVER, 0);
-    lv_obj_align(sound_pill, LV_ALIGN_RIGHT_MID, -78, 0);
+    // Sit immediately right of the footer wordmark (aligned to the label
+    // itself, so it can never cover "NEW ERA UNIVERSITY" or the clock).
+    lv_obj_align_to(sound_pill, s_footer, LV_ALIGN_OUT_RIGHT_MID, 6, 0);
     lv_obj_add_event_cb(sound_pill, on_sound_button, LV_EVENT_CLICKED, NULL);
 
     s_sound_label = make_label(sound_pill, s_sound_on ? "Sound On" : "Sound Off",
