@@ -67,7 +67,6 @@ static esp_codec_dev_handle_t s_microphone;
 static uint8_t *s_clip;
 static size_t s_clip_len;
 static volatile bool s_recording;
-static bool s_cues_enabled = true;
 static TaskHandle_t s_worker;
 static audio_clip_handler_t s_clip_handler;
 static audio_begin_handler_t s_begin_handler;
@@ -347,17 +346,13 @@ static void play_listen_prompt(void)
     ESP_LOGD(TAG, "start cue");
 
 #if CONFIG_ASKNEU_CUE_CHIME || CONFIG_ASKNEU_CUE_CHIME_VOICE
-    if (s_cues_enabled) {
-        use_cue(CUE_START);
-        play_pcm(s_cue, s_cue_frames, AUDIO_SAMPLE_RATE);
-    }
+    use_cue(CUE_START);
+    play_pcm(s_cue, s_cue_frames, AUDIO_SAMPLE_RATE);
 #endif
 
 #if CONFIG_ASKNEU_CUE_VOICE || CONFIG_ASKNEU_CUE_CHIME_VOICE
-    if (s_cues_enabled) {
-        vTaskDelay(pdMS_TO_TICKS(CUE_PAUSE_MS));
-        play_voice();
-    }
+    vTaskDelay(pdMS_TO_TICKS(CUE_PAUSE_MS));
+    play_voice();
 #endif
 
     // Let the speaker settle so the microphones do not record the tail.
@@ -366,17 +361,8 @@ static void play_listen_prompt(void)
 
 // The mirror image of the start cue, played once capture is over. The mics are
 // already closed, so there is no echo to guard against.
-void audio_set_cues_enabled(bool enabled)
-{
-    s_cues_enabled = enabled;
-}
-
 void audio_play_stop_cue(void)
 {
-    if (!s_cues_enabled) {
-        return;
-    }
-
     ESP_LOGD(TAG, "stop cue");
     use_cue(CUE_STOP);
     play_pcm(s_cue, s_cue_frames, AUDIO_SAMPLE_RATE);
