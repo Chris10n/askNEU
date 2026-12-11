@@ -93,7 +93,12 @@ static lv_obj_t *s_orb;
 static lv_obj_t *s_mic;
 static lv_obj_t *s_wave_l;
 static lv_obj_t *s_wave_r;
-static lv_obj_t *s_wave_bars[10];
+static lv_obj_t *s_wave_bars[14];
+static lv_obj_t *s_wordmark;
+static lv_obj_t *s_header_clock;
+static lv_obj_t *s_header_divider;
+static lv_obj_t *s_glow;
+static lv_obj_t *s_wave_bottom;
 static lv_obj_t *s_breathe;
 static lv_obj_t *s_pulse_a;
 static lv_obj_t *s_pulse_b;
@@ -270,7 +275,7 @@ static void anim_stop_all(void)
         lv_anim_delete(s_bars[i], bar_anim_cb);
     }
 
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 14; i++) {
         if (s_wave_bars[i] != NULL) {
             lv_anim_delete(s_wave_bars[i], bar_anim_cb);
         }
@@ -374,16 +379,16 @@ static void start_bars(void)
 // (short at the edges, tall in the middle) breathing at staggered rates.
 static void start_wave_bars(void)
 {
-    static const int32_t lo[5] = {4, 8, 12, 8, 4};
-    static const int32_t hi[5] = {10, 20, 30, 20, 10};
-    static const uint32_t duration[5] = {380, 460, 340, 460, 380};
+    static const int32_t lo[7] = {2, 4, 7, 11, 7, 4, 2};
+    static const int32_t hi[7] = {6, 12, 20, 30, 20, 12, 6};
+    static const uint32_t duration[7] = {360, 420, 320, 460, 320, 420, 360};
 
     for (int side = 0; side < 2; side++) {
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 7; i++) {
             lv_anim_t anim;
 
             lv_anim_init(&anim);
-            lv_anim_set_var(&anim, s_wave_bars[side * 5 + i]);
+            lv_anim_set_var(&anim, s_wave_bars[side * 7 + i]);
             lv_anim_set_values(&anim, lo[i], hi[i]);
             lv_anim_set_duration(&anim, duration[i]);
             lv_anim_set_reverse_duration(&anim, duration[i]);
@@ -470,6 +475,30 @@ static void orb_apply(orb_mode_t mode)
     if (s_caption != NULL) {
         lv_obj_set_hidden(s_caption, listening);
     }
+    if (s_hint != NULL) {
+        lv_obj_set_hidden(s_hint, listening);
+    }
+
+    // Header/footer chrome swaps with the stage: listening matches the
+    // reference (pill + divider + clock top-right, wordmark and footer bar
+    // gone, bottom wave shown); every other state restores the footer bar.
+    if (s_wordmark != NULL) {
+        lv_obj_set_hidden(s_wordmark, listening);
+    }
+    if (s_header_clock != NULL) {
+        lv_obj_set_hidden(s_header_clock, !listening);
+        lv_obj_set_hidden(s_header_divider, !listening);
+    }
+    if (s_footer_bar != NULL) {
+        lv_obj_set_hidden(s_footer_bar, listening);
+    }
+    if (s_wave_bottom != NULL) {
+        lv_obj_set_hidden(s_wave_bottom, !listening);
+    }
+    if (s_glow != NULL) {
+        lv_obj_set_hidden(s_glow, !listening);
+    }
+    lv_obj_align(s_pill, LV_ALIGN_TOP_RIGHT, listening ? -76 : -8, 8);
 
     switch (mode) {
     case ORB_LISTENING:
@@ -524,10 +553,11 @@ static void build_header(lv_obj_t *screen)
     lv_obj_align(logo, LV_ALIGN_TOP_LEFT, 6, 0);
 
     // University wordmark straight on the top wave, like the TV header.
-    lv_obj_t *university = make_label(s_header, "NEW ERA\nUNIVERSITY", 0xFFFFFF,
-                                      &lv_font_montserrat_14);
-    lv_obj_set_style_text_letter_space(university, 1, 0);
-    lv_obj_align(university, LV_ALIGN_TOP_LEFT, 52, 5);
+    // Hidden while listening, where the reference shows only the logo.
+    s_wordmark = make_label(s_header, "NEW ERA\nUNIVERSITY", 0xFFFFFF,
+                            &lv_font_montserrat_14);
+    lv_obj_set_style_text_letter_space(s_wordmark, 1, 0);
+    lv_obj_align(s_wordmark, LV_ALIGN_TOP_LEFT, 52, 5);
 
     // Status pill matching the TV: dot + short state word.
     s_pill = make_obj(s_header);
@@ -545,6 +575,19 @@ static void build_header(lv_obj_t *screen)
 
     s_pill_label = make_label(s_pill, "READY", COLOR_GREEN_DARK, &lv_font_montserrat_14);
     lv_obj_align(s_pill_label, LV_ALIGN_LEFT_MID, 24, 0);
+
+    // Header clock + divider, shown only while listening (right of the pill,
+    // like the reference). The footer clock keeps the idle screen's time.
+    s_header_divider = make_decor(s_header);
+    lv_obj_set_size(s_header_divider, 1, 16);
+    lv_obj_set_style_bg_color(s_header_divider, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_opa(s_header_divider, LV_OPA_70, 0);
+    lv_obj_align(s_header_divider, LV_ALIGN_TOP_RIGHT, -70, 12);
+    lv_obj_set_hidden(s_header_divider, true);
+
+    s_header_clock = make_label(s_header, "--:--", 0xFFFFFF, &lv_font_montserrat_14);
+    lv_obj_align(s_header_clock, LV_ALIGN_TOP_RIGHT, -10, 12);
+    lv_obj_set_hidden(s_header_clock, true);
 }
 
 static void build_orb(lv_obj_t *stage)
@@ -570,6 +613,11 @@ static void build_orb(lv_obj_t *stage)
 
     s_breathe = make_ring(s_orb, 88, COLOR_MAROON, LV_OPA_40, 2);
     lv_obj_center(s_breathe);
+
+    // Warm glow ring around the glass, lit only while listening.
+    s_glow = make_ring(s_orb, 86, 0xFFC98A, LV_OPA_COVER, 3);
+    lv_obj_center(s_glow);
+    lv_obj_set_hidden(s_glow, true);
 
     lv_obj_t *glass = make_circle(s_orb, 80, COLOR_MAROON, LV_OPA_20);
     lv_obj_set_style_bg_grad_color(glass, lv_color_hex(COLOR_RED), 0);
@@ -645,8 +693,8 @@ static void build_orb(lv_obj_t *stage)
     // Sound-wave bars flanking the orb, visible only while listening.
     for (int side = 0; side < 2; side++) {
         lv_obj_t *wave = make_decor(s_orb);
-        lv_obj_set_size(wave, 44, 36);
-        lv_obj_align(wave, LV_ALIGN_CENTER, side == 0 ? -78 : 78, 0);
+        lv_obj_set_size(wave, 52, 36);
+        lv_obj_align(wave, LV_ALIGN_CENTER, side == 0 ? -80 : 80, 0);
 
         if (side == 0) {
             s_wave_l = wave;
@@ -654,8 +702,8 @@ static void build_orb(lv_obj_t *stage)
             s_wave_r = wave;
         }
 
-        for (int i = 0; i < 5; i++) {
-            int32_t x = (i - 2) * 9;
+        for (int i = 0; i < 7; i++) {
+            int32_t x = (i - 3) * 7;
             lv_obj_t *bar = make_decor(wave);
 
             lv_obj_set_size(bar, 3, 10);
@@ -664,7 +712,7 @@ static void build_orb(lv_obj_t *stage)
             lv_obj_set_style_bg_opa(bar, LV_OPA_80, 0);
             lv_obj_set_user_data(bar, (void *)(intptr_t)x);
             lv_obj_align(bar, LV_ALIGN_CENTER, x, 0);
-            s_wave_bars[side * 5 + i] = bar;
+            s_wave_bars[side * 7 + i] = bar;
         }
 
         lv_obj_set_hidden(wave, true);
@@ -694,7 +742,7 @@ static void clock_timer_cb(lv_timer_t *timer)
 {
     (void)timer;
 
-    if (s_clock == NULL) {
+    if (s_clock == NULL && s_header_clock == NULL) {
         return;
     }
 
@@ -704,7 +752,12 @@ static void clock_timer_cb(lv_timer_t *timer)
 
     localtime_r(&now, &tmv);
     strftime(buf, sizeof(buf), "%I:%M %p", &tmv);
-    lv_label_set_text(s_clock, buf);
+    if (s_clock != NULL) {
+        lv_label_set_text(s_clock, buf);
+    }
+    if (s_header_clock != NULL) {
+        lv_label_set_text(s_header_clock, buf);
+    }
 }
 
 static void build_idle_screen(void)
@@ -721,7 +774,7 @@ static void build_idle_screen(void)
     // Corner shapes from the TV design, clipped by the screen edges. Built
     // first so everything else draws on top of them.
     lv_obj_t *shape_tl = make_decor(screen);
-    lv_obj_set_size(shape_tl, 360, 170);
+    lv_obj_set_size(shape_tl, 480, 170);
     lv_obj_set_pos(shape_tl, -110, -115);
     lv_obj_set_style_radius(shape_tl, 85, 0);
     lv_obj_set_style_bg_color(shape_tl, lv_color_hex(COLOR_RED), 0);
@@ -737,6 +790,18 @@ static void build_idle_screen(void)
     lv_obj_set_style_bg_grad_color(shape_br, lv_color_hex(COLOR_MAROON), 0);
     lv_obj_set_style_bg_grad_dir(shape_br, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_bg_opa(shape_br, LV_OPA_COVER, 0);
+
+    // Bottom wave band, shown only while listening (the footer bar gives
+    // way to it, like the reference's deep red lower wave).
+    s_wave_bottom = make_decor(screen);
+    lv_obj_set_size(s_wave_bottom, 380, 110);
+    lv_obj_set_pos(s_wave_bottom, -30, 185);
+    lv_obj_set_style_radius(s_wave_bottom, 55, 0);
+    lv_obj_set_style_bg_color(s_wave_bottom, lv_color_hex(COLOR_RED), 0);
+    lv_obj_set_style_bg_grad_color(s_wave_bottom, lv_color_hex(COLOR_MAROON), 0);
+    lv_obj_set_style_bg_grad_dir(s_wave_bottom, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_opa(s_wave_bottom, LV_OPA_COVER, 0);
+    lv_obj_set_hidden(s_wave_bottom, true);
 
     // A darker wave band across the left middle, behind the stage card.
     s_shape_mid = make_decor(screen);
