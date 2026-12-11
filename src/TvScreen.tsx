@@ -58,6 +58,15 @@ export default function TvScreen() {
     soundOnRef.current = soundOn
   }, [soundOn])
 
+  // A TV tab should be identifiable in a sea of staff console tabs.
+  useEffect(() => {
+    const previous = document.title
+    document.title = 'AskNEU · TV'
+    return () => {
+      document.title = previous
+    }
+  }, [])
+
   const speak = useCallback((text: string) => {
     if (!('speechSynthesis' in window)) return
 
