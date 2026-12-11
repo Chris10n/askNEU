@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import './tv.css'
 
-// The TV half of the kiosk. The ESP32 is the only thing that talks; this screen
-// just polls the last turn and renders it big enough to read from across a
-// lobby. It holds no state worth losing, so a reload is always safe.
+// The TV half of the kiosk. The ESP32 is the microphone: it sends the question
+// and nothing else. This screen polls the last turn, renders the answer large
+// enough to read across a lobby, and speaks the answer through the TV speaker.
+// It holds no state worth losing, so a reload is always safe.
 
 type TvState = 'idle' | 'thinking' | 'answer' | 'referral'
 
@@ -21,6 +22,15 @@ const POLL_MS = 1200
 // A kiosk that dies mid-question must not leave the TV on "Finding your
 // answer…" forever.
 const STATE_TTL_MS = 45_000
+const SOUND_KEY = 'askneu.tv.sound'
+
+function readSoundPreference() {
+  try {
+    return window.localStorage.getItem(SOUND_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
 
 // Staff answers vary from one line to a paragraph. Scaling the headline to the
 // text keeps a short answer dramatic and a long one fully on screen, with no
@@ -38,7 +48,47 @@ export default function TvScreen() {
   const [message, setMessage] = useState<TvMessage | null>(null)
   const [online, setOnline] = useState(true)
   const [now, setNow] = useState(() => Date.now())
+  const [soundOn, setSoundOn] = useState(readSoundPreference)
+  const [soundBlocked, setSoundBlocked] = useState(false)
   const lastId = useRef<number | null>(null)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const soundOnRef = useRef(soundOn)
+
+  useEffect(() => {
+    soundOnRef.current = soundOn
+  }, [soundOn])
+
+  const speak = useCallback((text: string) => {
+    if (!('speechSynthesis' in window)) return
+
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = 'en-US'
+    utterance.rate = 0.95
+    window.speechSynthesis.speak(utterance)
+  }, [])
+
+  const playMessage = useCallback((turn: TvMessage) => {
+    if (!soundOnRef.current) return
+
+    const audio = audioRef.current
+
+    if (turn.audioUrl && audio) {
+      audio.pause()
+      if (audio.src !== turn.audioUrl) {
+        audio.src = turn.audioUrl
+      }
+      audio.currentTime = 0
+      void audio
+        .play()
+        .then(() => setSoundBlocked(false))
+        .catch(() => setSoundBlocked(true))
+      return
+    }
+
+    // Referrals have no pre-generated clip, so the TV's own voice reads them.
+    if (turn.answer) speak(turn.answer)
+  }, [speak])
 
   useEffect(() => {
     let active = true
@@ -64,10 +114,25 @@ export default function TvScreen() {
         setOnline(true)
 
         // Only repaint on a new turn: identical polls must not restart the
-        // waiting animation or scroll the answer back to the top.
+        // waiting animation or replay the answer.
         if (data.message && data.message.id !== lastId.current) {
+          const firstPoll = lastId.current === null
           lastId.current = data.message.id
           setMessage(data.message)
+
+          if (firstPoll) {
+            return
+          }
+
+          if (data.message.state === 'thinking') {
+            audioRef.current?.pause()
+            window.speechSynthesis?.cancel()
+            return
+          }
+
+          if (data.message.state === 'answer' || data.message.state === 'referral') {
+            playMessage(data.message)
+          }
         }
       } catch (error) {
         if (active && !(error instanceof DOMException && error.name === 'AbortError')) {
@@ -86,24 +151,71 @@ export default function TvScreen() {
       window.clearInterval(clock)
       controller.abort()
     }
-  }, [])
+  }, [playMessage])
+
+  function toggleSound() {
+    const next = !soundOn
+
+    setSoundOn(next)
+    soundOnRef.current = next
+    setSoundBlocked(false)
+    try {
+      window.localStorage.setItem(SOUND_KEY, next ? 'on' : 'off')
+    } catch {
+      // Private browsing can refuse storage; the button still works this visit.
+    }
+
+    if (!next) {
+      audioRef.current?.pause()
+      window.speechSynthesis?.cancel()
+      return
+    }
+
+    // The click itself is the gesture browsers require before audio may play.
+    if (message) {
+      if (message.audioUrl && audioRef.current) {
+        audioRef.current.src = message.audioUrl
+        audioRef.current.currentTime = 0
+        void audioRef.current
+          .play()
+          .then(() => setSoundBlocked(false))
+          .catch(() => setSoundBlocked(true))
+      } else if (message.answer) {
+        speak(message.answer)
+      }
+    }
+  }
 
   const age = message ? now - Date.parse(message.createdAt) : 0
   const expired =
     message !== null && message.state === 'thinking' && age > STATE_TTL_MS
   const state: TvState | 'none' = !message || expired ? 'none' : message.state
+  const soundLabel = !soundOn ? 'Enable sound' : soundBlocked ? 'Tap for sound' : 'Sound on'
 
   return (
     <div className="tv">
+      <audio ref={audioRef} preload="auto" hidden />
+
       <header className="tv-head">
         <div className="tv-brand">
           <span className="tv-name">AskNEU</span>
           <span className="tv-tagline">New Era University · Campus guide</span>
         </div>
-        <span className={online ? 'tv-live' : 'tv-live offline'} role="status">
-          <span className="tv-signal" aria-hidden="true" />
-          {online ? 'Live' : 'Reconnecting…'}
-        </span>
+        <div className="tv-status">
+          <button
+            type="button"
+            className={soundBlocked ? 'tv-sound blocked' : 'tv-sound'}
+            onClick={toggleSound}
+            aria-pressed={soundOn}
+            title={soundOn ? 'Mute the TV voice' : 'Allow the TV to speak answers'}
+          >
+            {soundLabel}
+          </button>
+          <span className={online ? 'tv-live' : 'tv-live offline'} role="status">
+            <span className="tv-signal" aria-hidden="true" />
+            {online ? 'Live' : 'Reconnecting…'}
+          </span>
+        </div>
       </header>
 
       <main className="tv-stage" aria-live="polite">
@@ -159,7 +271,11 @@ export default function TvScreen() {
       </main>
 
       <footer className="tv-foot">
-        <span>Answers come from published university FAQs</span>
+        <span>
+          {soundOn
+            ? 'Answers come from published university FAQs'
+            : 'Tap “Enable sound” once so the TV can speak each answer'}
+        </span>
         {message && !expired && state !== 'idle' && (
           <time dateTime={message.createdAt}>
             Updated{' '}

@@ -65,6 +65,41 @@
   text-transform: uppercase;
 }
 
+.tv-status {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.2vw, 24px);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.tv-sound {
+  appearance: none;
+  border: 1px solid var(--tv-line);
+  border-radius: 999px;
+  padding: 0.5em 1.1em;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--tv-gold);
+  font: inherit;
+  font-size: clamp(12px, 0.95vw, 17px);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.tv-sound:hover,
+.tv-sound:focus-visible {
+  background: rgba(255, 255, 255, 0.12);
+  outline: 2px solid var(--tv-gold);
+  outline-offset: 3px;
+}
+
+.tv-sound.blocked {
+  border-color: var(--tv-gold);
+  color: var(--tv-ink);
+  background: rgba(249, 223, 133, 0.14);
+}
+
 .tv-live {
   display: inline-flex;
   align-items: center;

@@ -1,8 +1,8 @@
 ﻿# AskNEU
 
 > A university information kiosk. A student taps the mic on the ESP32-S3-BOX-3, asks a
-> question out loud, and AskNEU answers with a staff-written FAQ answer — read aloud at the
-> kiosk and shown big on the connected TV.
+> question out loud, and AskNEU answers with a staff-written FAQ answer — shown big and read
+> aloud on the connected TV.
 
 The rule that shapes the whole system:
 
@@ -22,10 +22,11 @@ flowchart LR
     STT --> Pick["Model picks a published FAQ<br/>or returns nothing"]
     Pick --> DB[("Neon PostgreSQL")]
     DB --> Answer["Staff-written answer<br/>+ pre-generated MP3"]
-    Answer -->|"JSON + Blob URL"| ESP32
-    Answer -->|"tv_messages row"| TV
-    ESP32 --> Screen["Answer on screen"]
-    ESP32 --> Speaker["Answer through the speaker"]
+    Answer -->|"JSON status"| ESP32
+    Answer -->|"tv_messages row + MP3 URL"| TV
+    ESP32 --> Cue["Devkit speaker:<br/>listening cues only"]
+    TV --> Screen["Answer on the TV"]
+    TV --> Speaker["Answer through the TV speaker"]
     TV -->|"GET /api/tv/latest<br/>polls every 1.2 s"| API
 ```
 
@@ -35,15 +36,22 @@ A technical failure shows BUSY on the kiosk instead of guessing.
 
 ## The TV display
 
-The ESP32 is the only thing the student touches. The TV is a second screen on the same turn:
-open `https://<domain>/tv` in the TV browser (or a stick) and leave it there.
+The ESP32 is the microphone and the TV is the display and the voice. Open
+`https://<domain>/tv` in the TV browser (or a stick) and leave it there.
 
 1. The student taps the mic, speaks, and taps again to send. The firmware posts
    `thinking`, and the TV switches from the last answer to **Finding your answer…**.
 2. The ask route stores the finished turn in `tv_messages`. The TV polls
    `GET /api/tv/latest` every 1.2 s and renders the answer, the office details and the time.
-3. If the turn fails before reaching the backend, the kiosk posts `idle` so the TV does not
+3. The TV plays the pre-generated MP3 through its own speaker. Referrals without a clip fall
+   back to the browser's speech synthesis. The devkit never plays the answer; its speaker is
+   used only for the short listening cues.
+4. If the turn fails before reaching the backend, the kiosk posts `idle` so the TV does not
    keep waiting on a question that was never sent.
+
+Browsers block autoplay until the page has seen a click, so tap **Enable sound** once on the
+TV (or press it with the remote). The choice is remembered in `localStorage`; the page still
+shows every answer even when the TV is muted.
 
 The page needs no login and holds no state, so reloading it always shows the last turn. If the
 kiosk loses power mid-question, the TV returns to its idle screen after 45 s instead of sitting
@@ -163,7 +171,7 @@ Kiosk routes require `X-Device-Token`. Admin routes require a staff session cook
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/ask` | Kiosk question: WAV body → answer JSON + audio URL |
+| `POST` | `/api/ask` | Kiosk question: WAV body → answer JSON, also mirrored to the TV |
 | `GET` | `/api/faq` | Published FAQ list for the kiosk browse screen |
 | `POST` | `/api/tv/state` | Kiosk announces `thinking` or `idle` to the TV |
 | `GET` | `/api/tv/latest` | Last turn for the TV display (public, read-only) |
