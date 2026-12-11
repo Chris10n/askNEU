@@ -434,7 +434,9 @@
   gap: 8px;
 }
 
-.tv-fallback-offices li {
+.tv-fallback-offices button {
+  appearance: none;
+  font: inherit;
   padding: 7px 14px;
   border: 1px solid rgba(185, 122, 26, 0.4);
   border-radius: 999px;
@@ -442,6 +444,42 @@
   color: #6b4e00;
   font-size: clamp(13px, 1.05vw, 17px);
   font-weight: 700;
+  cursor: pointer;
+}
+
+.tv-fallback-offices button:hover,
+.tv-fallback-offices button:focus-visible {
+  background: #fdf0d5;
+  outline: 2px solid rgba(185, 122, 26, 0.55);
+  outline-offset: 2px;
+}
+
+.tv-fallback-office-name {
+  margin: 18px 0 6px;
+  color: var(--deep);
+  font-size: clamp(20px, 1.8vw, 30px);
+  font-weight: 800;
+}
+
+.tv-fallback-back {
+  appearance: none;
+  margin-top: 16px;
+  padding: 10px 20px;
+  border: 1px solid rgba(120, 27, 43, 0.3);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--maroon);
+  font: inherit;
+  font-size: clamp(13px, 1.05vw, 17px);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tv-fallback-back:hover,
+.tv-fallback-back:focus-visible {
+  background: var(--blush);
+  outline: 2px solid rgba(120, 27, 43, 0.45);
+  outline-offset: 2px;
 }
 
 .tv-fallback-reset {

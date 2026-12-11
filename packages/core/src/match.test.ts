@@ -1,0 +1,109 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { matchFaqs, type MatchableFaq, type MatchableOffice } from './match.js'
+
+const faqs: MatchableFaq[] = [
+  {
+    id: 4,
+    question: 'Where is the University Clinic located?',
+    answer: 'The University (College) Clinic is located at Room M235 on the 2nd Floor of the Main Building.',
+    office: { name: 'University Clinic' },
+  },
+  {
+    id: 7,
+    question: 'Where is the Cashier in the Main Building?',
+    answer: 'The Cashier is located on the 2nd Floor, Room 202 (M201-M202) of the Main Building.',
+    office: { name: 'Cashier' },
+  },
+  {
+    id: 8,
+    question: 'What are the payment options available?',
+    answer: 'You may head over to the Payment of Fees page to explore the payment options.',
+    office: { name: 'Cashier' },
+  },
+  {
+    id: 9,
+    question: 'What are the general steps to enroll in school?',
+    answer: 'STEP 1: Medical clearance at the College Clinic. STEP 3: Pay at the Cashier.',
+    office: null,
+  },
+  {
+    id: 12,
+    question: 'Where is the Restroom?',
+    answer: 'The restrooms are located at the very far end of the building.',
+    office: null,
+  },
+]
+
+const offices: MatchableOffice[] = [
+  { id: 1, name: 'University Clinic', room: 'M235, 2nd Floor', building: 'Main Building', hours: 'Not specified' },
+  { id: 4, name: 'Cashier', room: '202 (M201-M202), 2nd Floor', building: 'Main Building', hours: 'Not specified' },
+]
+
+test('a bare keyword still resolves to its FAQ', () => {
+  const result = matchFaqs('clinic', faqs, offices)
+  assert.equal(result.kind, 'faq')
+  if (result.kind === 'faq') assert.equal(result.faq.id, 4)
+})
+
+test('a one-letter typo still resolves', () => {
+  const result = matchFaqs('where is the clinik', faqs, offices)
+  assert.equal(result.kind, 'faq')
+  if (result.kind === 'faq') assert.equal(result.faq.id, 4)
+})
+
+test('registrar resolves to the enrollment steps', () => {
+  const result = matchFaqs('registrar', faqs, offices)
+  assert.equal(result.kind, 'faq')
+  if (result.kind === 'faq') assert.equal(result.faq.id, 9)
+})
+
+test('a bare generic location word lists location FAQs instead of picking one', () => {
+  for (const text of ['building', 'main building', 'where is the building']) {
+    const result = matchFaqs(text, faqs, offices)
+    assert.equal(result.kind, 'list', text)
+    if (result.kind === 'list') {
+      assert.ok(result.faqs.some((faq) => faq.id === 4), text)
+      assert.ok(result.faqs.some((faq) => faq.id === 7), text)
+    }
+  }
+})
+
+test('a tied keyword lists the tied topics', () => {
+  const result = matchFaqs('cashier', faqs, offices)
+  assert.equal(result.kind, 'list')
+  if (result.kind === 'list') {
+    assert.deepEqual(result.faqs.map((faq) => faq.id).sort(), [7, 8])
+  }
+})
+
+test('synonyms resolve: cr means restroom, payment means the payment FAQ', () => {
+  const cr = matchFaqs('where is the cr', faqs, offices)
+  assert.equal(cr.kind, 'faq')
+  if (cr.kind === 'faq') assert.equal(cr.faq.id, 12)
+
+  const payment = matchFaqs('payment options available', faqs, offices)
+  assert.equal(payment.kind, 'faq')
+  if (payment.kind === 'faq') assert.equal(payment.faq.id, 8)
+
+  // "pay tuition" only says the cashier concept, which two FAQs cover.
+  const tuition = matchFaqs('how do i pay tuition', faqs, offices)
+  assert.equal(tuition.kind, 'list')
+  if (tuition.kind === 'list') {
+    assert.deepEqual(tuition.faqs.map((faq) => faq.id).sort(), [7, 8])
+  }
+})
+
+test('a full question still wins outright', () => {
+  const result = matchFaqs('Where is the Cashier in the Main Building?', faqs, offices)
+  assert.equal(result.kind, 'faq')
+  if (result.kind === 'faq') {
+    assert.equal(result.faq.id, 7)
+    assert.equal(result.confidence, 'high')
+  }
+})
+
+test('unrelated words match nothing', () => {
+  assert.deepEqual(matchFaqs('cafeteria menu', faqs, offices), { kind: 'none' })
+  assert.deepEqual(matchFaqs('', faqs, offices), { kind: 'none' })
+})

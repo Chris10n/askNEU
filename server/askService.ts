@@ -9,6 +9,7 @@ import {
   parsePickResult,
   SYSTEM_PROMPT,
 } from '../packages/core/src/pick.js'
+import { formatMatchList, matchFaqs } from '../packages/core/src/match.js'
 
 export type AskOutcome = 'answer' | 'hedged' | 'route' | 'busy'
 export type AskStatus = 200 | 400 | 413 | 503
@@ -49,7 +50,9 @@ export type AskDeps = {
   listFaqs: () => Promise<AskFaq[]>
   listOffices: () => Promise<AskOffice[]>
   transcribe: (audio: ArrayBuffer) => Promise<string>
-  pick: (system: string, user: string) => Promise<unknown>
+  // Optional hosted-model picker. When omitted (the production default),
+  // matching is purely local keyword/synonym scoring — see pick stage below.
+  pick?: (system: string, user: string) => Promise<unknown>
   record: (event: AskEvent) => Promise<void>
 }
 
@@ -142,6 +145,86 @@ export async function processAsk(
 
     stage = 'pick'
     const modelStartedAt = Date.now()
+
+    // Default path (no hosted picker wired): local keyword/synonym matching
+    // against the published FAQs. Short words like "clinic" or "building"
+    // resolve to an answer or a short topic list instead of a blind
+    // no-match, and nothing leaves the server for this step.
+    if (!deps.pick) {
+      const match = matchFaqs(transcript, faqs, offices)
+      modelMs = Date.now() - modelStartedAt
+
+      if (match.kind === 'faq') {
+        const outcome = match.confidence === 'high' ? 'answer' : 'hedged'
+
+        await deps.record({
+          outcome,
+          faqId: match.faq.id,
+          confidence: match.confidence,
+          modelId: null,
+          sttMs,
+          modelMs,
+          totalMs: elapsed(),
+        })
+
+        return {
+          status: 200,
+          body: {
+            outcome,
+            text: match.faq.answer,
+            question: match.faq.question,
+            office: match.faq.office,
+            audio_urls: audioMatchesAnswer(match.faq.audioHash, match.faq.answer)
+              ? [match.faq.audioUrl]
+              : [],
+            faq_id: match.faq.id,
+            updated_at: match.faq.updatedAt.toISOString().slice(0, 10),
+            latency_ms: latency(),
+          },
+        }
+      }
+
+      if (match.kind === 'list') {
+        await deps.record({
+          outcome: 'hedged',
+          faqId: null,
+          confidence: 'low',
+          modelId: null,
+          sttMs,
+          modelMs,
+          totalMs: elapsed(),
+        })
+
+        return {
+          status: 200,
+          body: {
+            outcome: 'hedged',
+            text: formatMatchList(match.faqs),
+            question: transcript,
+            office: null,
+            audio_urls: [],
+          },
+        }
+      }
+
+      const office = match.kind === 'office' ? match.office : null
+
+      await deps.record({
+        outcome: 'route',
+        faqId: null,
+        confidence: null,
+        modelId: null,
+        sttMs,
+        modelMs,
+        totalMs: elapsed(),
+      })
+
+      return {
+        status: 200,
+        body: { ...routeResponse(office, transcript), latency_ms: latency() },
+      }
+    }
+
     const modelOutput = await deps.pick(
       SYSTEM_PROMPT,
       buildUserMessage(
@@ -225,4 +308,18 @@ export async function processAsk(
 
     return { status: 503, body: { error: 'Ask service unavailable' } }
   }
+}
+
+// Text-in twin of processAsk for local/simulated kiosks and tests: the
+// caller already has transcribed text, so the injected transcribe step just
+// returns it. The placeholder buffer is 1 s of silence, which satisfies the
+// upload limits without pretending to be a recording.
+export async function processAskText(
+  input: { text: string; startedAt: number },
+  deps: AskDeps,
+): Promise<AskResult> {
+  return processAsk(
+    { audio: new ArrayBuffer(32_000), durationMs: 1000, startedAt: input.startedAt },
+    { ...deps, transcribe: async () => input.text },
+  )
 }

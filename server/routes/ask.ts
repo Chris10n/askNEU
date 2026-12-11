@@ -1,8 +1,8 @@
 import { and, eq, ne } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { createHash } from 'node:crypto'
-import type { AskEvent, AskFaq, AskOffice, AskResult } from '../askService.js'
-import { processAsk } from '../askService.js'
+import type { AskDeps, AskEvent, AskFaq, AskOffice, AskResult } from '../askService.js'
+import { processAsk, processAskText } from '../askService.js'
 import { db } from '../db/index.js'
 import {
   askEvents,
@@ -17,6 +17,7 @@ import { publishTv } from './tv.js'
 export const askRoutes = new Hono<DeviceEnv>()
 
 askRoutes.use('/ask', requireDeviceToken)
+askRoutes.use('/ask-text', requireDeviceToken)
 askRoutes.use('/faq', requireDeviceToken)
 
 async function listFaqs(): Promise<AskFaq[]> {
@@ -80,6 +81,18 @@ async function record(event: AskEvent) {
   }
 }
 
+// Local keyword matching is the default; the hosted picker is wired only
+// when ASKNEU_AI_PICKER=1 is set in the environment.
+function askDeps(): AskDeps {
+  return {
+    listFaqs,
+    listOffices,
+    transcribe: transcribeAudio,
+    ...(process.env.ASKNEU_AI_PICKER === '1' ? { pick: pickFaq } : {}),
+    record,
+  }
+}
+
 askRoutes.post('/ask', async (c) => {
   const result = await processAsk(
     {
@@ -87,14 +100,26 @@ askRoutes.post('/ask', async (c) => {
       durationMs: Number(c.req.header('x-duration-ms')),
       startedAt: Date.now(),
     },
-    {
-      listFaqs,
-      listOffices,
-      transcribe: transcribeAudio,
-      pick: pickFaq,
-      record,
-    },
+    askDeps(),
   )
+
+  await publishTurn(result)
+
+  return c.json(result.body, result.status)
+})
+
+// Text-in twin of /ask for local kiosks and simulators that already have a
+// transcript: same matching, same TV mirror, no audio upload. published
+// turn flow is identical, so the TV behaves exactly as for a voice ask.
+askRoutes.post('/ask-text', async (c) => {
+  const body = (await c.req.json().catch(() => null)) as { text?: unknown } | null
+  const text = typeof body?.text === 'string' ? body.text : ''
+
+  if (!text.trim()) {
+    return c.json({ error: 'text is required' }, 400)
+  }
+
+  const result = await processAskText({ text, startedAt: Date.now() }, askDeps())
 
   await publishTurn(result)
 

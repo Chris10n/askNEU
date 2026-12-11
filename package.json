@@ -8,7 +8,7 @@
     "dev:frontend": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test packages/core/src/pick.test.ts packages/core/src/answer.test.ts server/askService.test.ts",
+    "test": "tsx --test packages/core/src/pick.test.ts packages/core/src/answer.test.ts packages/core/src/match.test.ts server/askService.test.ts",
     "test:core": "npm test",
     "seed:staff": "tsx scripts/seed-staff.ts",
     "seed:faqs": "tsx scripts/seed-faqs.ts",

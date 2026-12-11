@@ -188,3 +188,28 @@ test('reports busy when the picker fails', async () => {
   assert.equal(result.status, 503)
   assert.equal(events[0].outcome, 'busy')
 })
+
+test('without a picker, the local matcher answers a bare keyword', async () => {
+  const { deps, events } = harness({ transcribe: async () => 'cashier' })
+  delete deps.pick
+
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'answer')
+  assert.equal(result.body.faq_id, 6)
+  assert.equal(events[0].modelId, null)
+})
+
+test('without a picker, a bare location word lists matching topics', async () => {
+  const { deps } = harness({ transcribe: async () => 'building' })
+  delete deps.pick
+
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'hedged')
+  assert.match(String(result.body.text), /related topics/)
+  assert.equal(result.body.question, 'building')
+  assert.deepEqual(result.body.audio_urls, [])
+})
