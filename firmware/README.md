@@ -51,9 +51,41 @@ task stays free, and every `ui_*` function takes the LVGL lock itself.
 | `ASKNEU_WIFI_SSID` / `ASKNEU_WIFI_PASSWORD` | Seed network, used once on a fresh board |
 | `ASKNEU_API_BASE_URL` | Origin only, no trailing slash. `http://` on the LAN, `https://` in production |
 | `ASKNEU_DEVICE_TOKEN` | Sent as `X-Device-Token`, must match the server's `DEVICE_TOKEN` |
+| `ASKNEU_NTP_SERVERS` | Comma-separated SNTP servers, tried in order. A regional pool (`ph.pool.ntp.org`) is first |
+| `ASKNEU_CUE_*` | Start-of-recording cue: chime + spoken "Listening." (default), chime only, or voice only |
 
 The real values live in `firmware/sdkconfig`, which is gitignored. Never put
 the token or the Wi-Fi password in `sdkconfig.defaults`.
+
+To set the token without opening menuconfig (the file is written as UTF-8, no
+BOM, and the value is never echoed back):
+
+```powershell
+.\tools\set-device-token.ps1 -Token "<paste the token>"
+```
+
+The same value must be set as `DEVICE_TOKEN` on the server. If the two differ,
+`/api/ask` answers `401` and the screen says `No answer right now`.
+
+### Start cue
+
+`audio.c` synthesises two glassy two-note swells into one 15 KB buffer on the
+audio worker: **A4 -> C#5** before the microphones open, and **C#5 -> A4** as
+soon as a real clip ends (a stray tap gets no chime). Each note is a cosine
+swell with a soft octave shimmer, 45 ms attack and 140 ms release, so the small
+speaker neither clicks nor distorts. The ascending cue plays **before** the
+microphones open, so it is never part of the uploaded clip; the countdown rail
+waits for `audio_listen_prompt_ms()` and then covers exactly the 8 s window.
+
+The spoken "Listening." lives in `main/listening.wav` (16 kHz, mono, 16-bit
+PCM, embedded at link time) and plays after the chime by default
+(`ASKNEU_CUE_CHIME_VOICE`). Choose `ASKNEU_CUE_CHIME` for the fastest response
+(no spoken cue) or `ASKNEU_CUE_VOICE` to drop the chime. A spoken cue is slower:
+the microphones only open after it finishes.
+
+The bundled file is Microsoft Zira at rate 3, trimmed to 1.06 s and normalised
+to about -1.4 dBFS. Replace it and rebuild to change the wording; keep it
+16 kHz mono 16-bit PCM, otherwise the firmware logs a warning and skips it.
 
 ## Build and flash
 
@@ -84,6 +116,10 @@ python -m esptool -p COM3 erase_region 0x9000 0x6000
 * **Talk**: tap the orb once to start listening, speak, then tap it again to
   send. While the microphones are open the ring pulses, the voice bars move,
   and the thin rail under the caption shows how much of the 8 s cap is left.
+  The microphones open after the start cue (chime, then the spoken
+  "Listening."), so wait for the voice before speaking. The second tap closes
+  the microphones, plays the falling cue, and flips the orb to the thinking
+  state.
 * **Too short**: a tap that records under 300 ms records nothing and shows
   "that was too quick - ask again" instead of asking the backend.
 * **Long answers**: an answer taller than the screen slides up from the top over
@@ -125,7 +161,8 @@ fatal: the answer is still shown on screen.
 | No sound | speaker volume, `audio_stream_begin` sample rate, MP3 decode log |
 | Mic hears nothing | `MIC_GAIN_DB` (42 dB) and `captured ... rms=` in the log |
 | No Wi-Fi | setup mode card; `joining "..."` and retry logs |
-| HTTPS fails, HTTP works | clock: `clock set to ... UTC` must appear before the first request |
+| HTTPS fails (`certificate verify failed`) | clock: look for `clock starts at the firmware build time` and the first `clock set to ... UTC` |
+| NTP never answers | UDP 123 is often blocked on campus/hotspot networks; change `ASKNEU_NTP_SERVERS` to `time.google.com` or the campus NTP server |
 | Setup AP not visible | `setup mode: join "PROV_AskNEU"` in the log, phone on 2.4 GHz |
 | QR scans but the app fails | `QR is stale` in the log: re-run `tools/make_prov_qr.py` |
 

@@ -50,7 +50,11 @@ static void on_clip(const uint8_t *pcm, size_t bytes)
         return;
     }
 
+    // The orb stops listening the moment the clip is complete. The descending
+    // cue is the tap's acknowledgement, and it also gives the speaker time to
+    // settle before the next start cue or answer.
     ui_set_status(UI_STATUS_THINKING);
+    audio_play_stop_cue();
     ask_notify_state("thinking");
 
     if (ask_send(pcm, bytes, duration_ms, &answer) != ESP_OK) {

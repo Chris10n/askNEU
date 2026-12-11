@@ -328,6 +328,9 @@ static void start_countdown(void)
     lv_anim_init(&anim);
     lv_anim_set_var(&anim, s_count_fill);
     lv_anim_set_values(&anim, 1, COUNT_WIDTH);
+    // The cue plays before the microphones open, so the rail waits for it and
+    // then covers exactly the 8 s that are actually captured.
+    lv_anim_set_delay(&anim, audio_listen_prompt_ms());
     lv_anim_set_duration(&anim, AUDIO_MAX_SECONDS * 1000);
     lv_anim_set_path_cb(&anim, lv_anim_path_linear);
     lv_anim_set_exec_cb(&anim, count_anim_cb);

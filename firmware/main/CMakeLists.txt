@@ -17,4 +17,10 @@ idf_component_register(
         "wifi_creds.c"
         "wifi_setup.c"
     INCLUDE_DIRS "."
+    EMBED_FILES "listening.wav"
 )
+
+# Stamped once per configure so the clock can start at a time inside the HTTPS
+# certificate validity window before NTP answers (see time_sync.c).
+string(TIMESTAMP ASKNEU_BUILD_EPOCH "%s" UTC)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE ASKNEU_BUILD_EPOCH=${ASKNEU_BUILD_EPOCH})

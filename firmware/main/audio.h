@@ -21,8 +21,18 @@ esp_err_t audio_init(void);
 void audio_set_clip_handler(audio_clip_handler_t handler);
 
 // Starts capturing into the internal clip buffer. Returns immediately; a worker
-// task records until audio_clip_end() or AUDIO_MAX_SECONDS.
+// task plays the start cue and then records until audio_clip_end() or
+// AUDIO_MAX_SECONDS.
 esp_err_t audio_clip_begin(void);
+
+// How long audio_clip_begin() spends on the start cue (chime, optional spoken
+// "Listening.", and the echo guard) before the microphones open. The UI adds it
+// to the 8 s countdown so the rail matches the time actually being recorded.
+uint32_t audio_listen_prompt_ms(void);
+
+// The descending cue that answers the tap which ends a real recording. Blocks
+// for about 0.4 s, so call it on the audio worker, after capture has stopped.
+void audio_play_stop_cue(void);
 
 // Stops capture. The worker then hands the clip to the registered handler.
 void audio_clip_end(void);

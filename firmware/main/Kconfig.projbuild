@@ -26,4 +26,39 @@ config ASKNEU_DEVICE_TOKEN
         Shared secret the backend checks on every kiosk request. Set it in
         sdkconfig (gitignored), never in sdkconfig.defaults.
 
+choice ASKNEU_LISTEN_CUE
+    prompt "Start-of-recording cue"
+    default ASKNEU_CUE_CHIME_VOICE
+    help
+        Played on the audio worker after the tap and before the microphones
+        open, so the cue is never captured as part of the question. The UI adds
+        its length to the 8 s countdown.
+
+    config ASKNEU_CUE_CHIME
+        bool "Two-tone chime only (fastest)"
+        help
+            Glassy A4 -> C#5 swell, about 465 ms. The microphones open right
+            after it, so the student can start speaking almost immediately.
+
+    config ASKNEU_CUE_CHIME_VOICE
+        bool "Chime, then a spoken \"Listening.\""
+        help
+            About 1.7 s before the microphones open. Clearer in a noisy room,
+            but the first words are lost if someone speaks on the tap.
+
+    config ASKNEU_CUE_VOICE
+        bool "Spoken \"Listening.\" only"
+        help
+            About 1.2 s before the microphones open.
+endchoice
+
+config ASKNEU_NTP_SERVERS
+    string "SNTP servers (comma separated, tried in order)"
+    default "ph.pool.ntp.org,time.google.com,pool.ntp.org"
+    help
+        The first server that answers sets the clock. A regional pool is first
+        because UDP 123 to a foreign pool can be slow or blocked. The clock
+        starts at the firmware build time, so HTTPS works even if every server
+        is unreachable, and is corrected as soon as one replies.
+
 endmenu
