@@ -17,6 +17,11 @@ esp_err_t ui_start(void);
 // Safe to call from any task: the LVGL lock is taken internally.
 void ui_set_status(ui_status_t status);
 
+// The microphones are actually open (start cue finished). Switches the
+// "Get ready..." waiting screen to "Listening..." and starts the countdown
+// rail. Called from the audio worker via the conversation begin handler.
+void ui_set_capturing(void);
+
 // Replaces the talk button with a wrapped text card: answers, setup details,
 // or a short message before a restart.
 void ui_show_card(const char *text);

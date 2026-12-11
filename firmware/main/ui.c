@@ -356,9 +356,10 @@ static void start_countdown(void)
     lv_anim_init(&anim);
     lv_anim_set_var(&anim, s_count_fill);
     lv_anim_set_values(&anim, 1, COUNT_WIDTH);
-    // The cue plays before the microphones open, so the rail waits for it and
-    // then covers exactly the 8 s that are actually captured.
-    lv_anim_set_delay(&anim, audio_listen_prompt_ms());
+    // The countdown rail starts when capture actually starts
+    // (ui_set_capturing, called by the audio begin handler after the cue),
+    // so it covers exactly the 8 s that are captured — no prompt delay.
+    lv_anim_set_delay(&anim, 0);
     lv_anim_set_duration(&anim, AUDIO_MAX_SECONDS * 1000);
     lv_anim_set_path_cb(&anim, lv_anim_path_linear);
     lv_anim_set_exec_cb(&anim, count_anim_cb);
@@ -937,10 +938,33 @@ static void on_talk_button(lv_event_t *event)
     }
 
     s_capturing = true;
-    orb_apply(ORB_LISTENING);
-    label_set(s_caption, "Listening...", COLOR_TEXT);
-    hint_set("Tap to stop", COLOR_MUTED);
-    pill_set("LISTENING", COLOR_RED, COLOR_RED_TINT, COLOR_MAROON);
+    // The start cue (about 2 s of chime + spoken prompt) plays before the
+    // microphones open. Say "Get ready..." until the audio worker signals
+    // capture really began (ui_set_capturing) — showing "Listening..."
+    // immediately made students speak into a closed mic and lose the first
+    // words of their question.
+    orb_apply(ORB_IDLE);
+    label_set(s_caption, "Get ready...", COLOR_TEXT);
+    hint_set("Wait for the cue...", COLOR_MUTED);
+    pill_set("GET READY", COLOR_AMBER, COLOR_AMBER_TINT, COLOR_AMBER_DARK);
+}
+
+// Called by the conversation layer (audio begin handler) when the cue is
+// done and the microphones are actually open. Safe from any task.
+void ui_set_capturing(void)
+{
+    if (!bsp_display_lock(0)) {
+        return;
+    }
+
+    if (s_capturing) {
+        orb_apply(ORB_LISTENING);
+        label_set(s_caption, "Listening...", COLOR_TEXT);
+        hint_set("Tap to stop", COLOR_MUTED);
+        pill_set("LISTENING", COLOR_RED, COLOR_RED_TINT, COLOR_MAROON);
+    }
+
+    bsp_display_unlock();
 }
 
 /* ------------------------------------------------------------------------- */

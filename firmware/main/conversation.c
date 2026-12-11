@@ -32,6 +32,9 @@ void conversation_choose_action(conversation_action_t action)
 // and again in on_clip as a backup in case the first post was lost.
 static void on_capture_begin(void)
 {
+    // Mics are open now: the devkit may finally say "Listening..." (it showed
+    // "Get ready..." during the cue), and the TV switches to Processing.
+    ui_set_capturing();
     ask_notify_state("thinking");
 }
 
