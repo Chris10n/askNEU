@@ -88,8 +88,13 @@ static lv_obj_t *s_footer_bar;
 static lv_obj_t *s_clock;
 static lv_obj_t *s_sound_label;
 static bool s_sound_on = true;
+static lv_obj_t *s_shape_mid;
 static lv_obj_t *s_orb;
 static lv_obj_t *s_tap;
+static lv_obj_t *s_mic;
+static lv_obj_t *s_wave_l;
+static lv_obj_t *s_wave_r;
+static lv_obj_t *s_wave_bars[10];
 static lv_obj_t *s_breathe;
 static lv_obj_t *s_pulse_a;
 static lv_obj_t *s_pulse_b;
@@ -266,6 +271,12 @@ static void anim_stop_all(void)
         lv_anim_delete(s_bars[i], bar_anim_cb);
     }
 
+    for (int i = 0; i < 10; i++) {
+        if (s_wave_bars[i] != NULL) {
+            lv_anim_delete(s_wave_bars[i], bar_anim_cb);
+        }
+    }
+
     lv_obj_set_style_border_opa(s_pulse_a, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_opa(s_pulse_b, LV_OPA_TRANSP, 0);
     lv_obj_set_width(s_count_fill, 1);
@@ -360,6 +371,38 @@ static void start_bars(void)
     }
 }
 
+// Sound-wave bars flanking the orb while listening: a symmetric envelope
+// (short at the edges, tall in the middle) breathing at staggered rates.
+static void start_wave_bars(void)
+{
+    static const int32_t lo[5] = {4, 8, 12, 8, 4};
+    static const int32_t hi[5] = {10, 20, 30, 20, 10};
+    static const uint32_t duration[5] = {380, 460, 340, 460, 380};
+
+    for (int side = 0; side < 2; side++) {
+        for (int i = 0; i < 5; i++) {
+            lv_anim_t anim;
+
+            lv_anim_init(&anim);
+            lv_anim_set_var(&anim, s_wave_bars[side * 5 + i]);
+            lv_anim_set_values(&anim, lo[i], hi[i]);
+            lv_anim_set_duration(&anim, duration[i]);
+            lv_anim_set_reverse_duration(&anim, duration[i]);
+            lv_anim_set_delay(&anim, (uint32_t)(side * 180 + i * 50));
+            lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
+            lv_anim_set_path_cb(&anim, lv_anim_path_ease_in_out);
+            lv_anim_set_exec_cb(&anim, bar_anim_cb);
+            lv_anim_start(&anim);
+        }
+    }
+}
+
+static void wave_visible(bool visible)
+{
+    lv_obj_set_hidden(s_wave_l, !visible);
+    lv_obj_set_hidden(s_wave_r, !visible);
+}
+
 static void start_countdown(void)
 {
     lv_obj_set_hidden(s_countdown, false);
@@ -400,13 +443,35 @@ static void bars_visible(bool visible)
 // Caller holds the lock. One place that decides what the orb looks like.
 static void orb_apply(orb_mode_t mode)
 {
+    const bool listening = mode == ORB_LISTENING;
+
     anim_stop_all();
     lv_obj_set_hidden(s_pulse_a, true);
     lv_obj_set_hidden(s_pulse_b, true);
     lv_obj_set_hidden(s_spinner, true);
     lv_obj_set_hidden(s_countdown, true);
     lv_obj_set_hidden(s_tap, true);
+    lv_obj_set_hidden(s_mic, true);
+    wave_visible(false);
     bars_visible(false);
+
+    // Listening drops the white card and the dark stage: the glowing orb
+    // sits free on the cream field with sound waves at its sides, like the
+    // reference design. Every other state restores the dark carded stage.
+    lv_obj_t *scr = lv_screen_active();
+    lv_obj_set_style_bg_color(scr, lv_color_hex(listening ? 0xFFFAF8 : COLOR_BG_TOP), 0);
+    lv_obj_set_style_bg_grad_color(scr, lv_color_hex(listening ? 0xF9EFED : COLOR_BG_BOTTOM), 0);
+    if (s_shape_mid != NULL) {
+        lv_obj_set_hidden(s_shape_mid, listening);
+    }
+    if (s_stage != NULL) {
+        lv_obj_set_style_bg_opa(s_stage, listening ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+        lv_obj_set_style_border_opa(s_stage, listening ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+        lv_obj_set_style_shadow_opa(s_stage, listening ? LV_OPA_TRANSP : LV_OPA_20, 0);
+    }
+    if (s_caption != NULL) {
+        lv_obj_set_hidden(s_caption, listening);
+    }
 
     switch (mode) {
     case ORB_LISTENING:
@@ -414,8 +479,9 @@ static void orb_apply(orb_mode_t mode)
         start_breathe(84, 100, 520, LV_OPA_60);
         start_pulse(s_pulse_a, 0);
         start_pulse(s_pulse_b, 750);
-        bars_visible(true);
-        start_bars();
+        lv_obj_set_hidden(s_mic, false);
+        wave_visible(true);
+        start_wave_bars();
         start_countdown();
         break;
     case ORB_THINKING:
@@ -590,6 +656,77 @@ static void build_orb(lv_obj_t *stage)
         lv_obj_align(arc, LV_ALIGN_CENTER, face_arcs[i].x, face_arcs[i].y);
     }
 
+    // Listening mic glyph: capsule, cradle arc, stem and base, shown in the
+    // core instead of the voice bars while recording.
+    s_mic = make_decor(s_core);
+    lv_obj_set_size(s_mic, CORE_SIZE, CORE_SIZE);
+    lv_obj_center(s_mic);
+    lv_obj_set_hidden(s_mic, true);
+
+    lv_obj_t *capsule = make_decor(s_mic);
+    lv_obj_set_size(capsule, 14, 22);
+    lv_obj_set_style_radius(capsule, 7, 0);
+    lv_obj_set_style_bg_color(capsule, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_opa(capsule, LV_OPA_COVER, 0);
+    lv_obj_align(capsule, LV_ALIGN_CENTER, 0, -6);
+
+    lv_obj_t *cradle = lv_arc_create(s_mic);
+    lv_obj_set_size(cradle, 26, 26);
+    lv_obj_remove_style(cradle, NULL, LV_PART_KNOB);
+    lv_obj_set_style_bg_opa(cradle, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(cradle, 0, 0);
+    lv_obj_set_style_pad_all(cradle, 0, 0);
+    lv_obj_set_style_arc_opa(cradle, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(cradle, 2, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(cradle, lv_color_hex(0xFFFFFF), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_opa(cradle, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_set_clickable(cradle, false);
+    lv_arc_set_bg_angles(cradle, 0, 360);
+    lv_arc_set_angles(cradle, 0, 180);
+    lv_obj_align(cradle, LV_ALIGN_CENTER, 0, -1);
+
+    lv_obj_t *stem = make_decor(s_mic);
+    lv_obj_set_size(stem, 3, 7);
+    lv_obj_set_style_radius(stem, 1, 0);
+    lv_obj_set_style_bg_color(stem, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_opa(stem, LV_OPA_COVER, 0);
+    lv_obj_align(stem, LV_ALIGN_CENTER, 0, 11);
+
+    lv_obj_t *base = make_decor(s_mic);
+    lv_obj_set_size(base, 12, 3);
+    lv_obj_set_style_radius(base, 1, 0);
+    lv_obj_set_style_bg_color(base, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_opa(base, LV_OPA_COVER, 0);
+    lv_obj_align(base, LV_ALIGN_CENTER, 0, 15);
+
+    // Sound-wave bars flanking the orb, visible only while listening.
+    for (int side = 0; side < 2; side++) {
+        lv_obj_t *wave = make_decor(s_orb);
+        lv_obj_set_size(wave, 44, 36);
+        lv_obj_align(wave, LV_ALIGN_CENTER, side == 0 ? -78 : 78, 0);
+
+        if (side == 0) {
+            s_wave_l = wave;
+        } else {
+            s_wave_r = wave;
+        }
+
+        for (int i = 0; i < 5; i++) {
+            int32_t x = (i - 2) * 9;
+            lv_obj_t *bar = make_decor(wave);
+
+            lv_obj_set_size(bar, 3, 10);
+            lv_obj_set_style_radius(bar, 1, 0);
+            lv_obj_set_style_bg_color(bar, lv_color_hex(COLOR_RED), 0);
+            lv_obj_set_style_bg_opa(bar, LV_OPA_80, 0);
+            lv_obj_set_user_data(bar, (void *)(intptr_t)x);
+            lv_obj_align(bar, LV_ALIGN_CENTER, x, 0);
+            s_wave_bars[side * 5 + i] = bar;
+        }
+
+        lv_obj_set_hidden(wave, true);
+    }
+
     // Thinking spinner: a 260 degree comet that rotates around the glass.
     s_spinner = lv_arc_create(s_orb);
     lv_obj_set_size(s_spinner, 104, 104);
@@ -659,12 +796,12 @@ static void build_idle_screen(void)
     lv_obj_set_style_bg_opa(shape_br, LV_OPA_COVER, 0);
 
     // A darker wave band across the left middle, behind the stage card.
-    lv_obj_t *shape_mid = make_decor(screen);
-    lv_obj_set_size(shape_mid, 320, 200);
-    lv_obj_set_pos(shape_mid, -170, 55);
-    lv_obj_set_style_radius(shape_mid, 100, 0);
-    lv_obj_set_style_bg_color(shape_mid, lv_color_hex(0x550B14), 0);
-    lv_obj_set_style_bg_opa(shape_mid, LV_OPA_COVER, 0);
+    s_shape_mid = make_decor(screen);
+    lv_obj_set_size(s_shape_mid, 320, 200);
+    lv_obj_set_pos(s_shape_mid, -170, 55);
+    lv_obj_set_style_radius(s_shape_mid, 100, 0);
+    lv_obj_set_style_bg_color(s_shape_mid, lv_color_hex(0x550B14), 0);
+    lv_obj_set_style_bg_opa(s_shape_mid, LV_OPA_COVER, 0);
 
     // Bottom footer bar: university name left, live clock right.
     s_footer_bar = make_obj(screen);
@@ -1070,7 +1207,7 @@ void ui_set_capturing(void)
         orb_apply(ORB_LISTENING);
         label_set(s_caption, "Listening...", COLOR_TEXT);
         hint_set("Tap to stop", COLOR_MUTED);
-        pill_set("LISTENING", COLOR_RED, COLOR_RED_TINT, COLOR_MAROON);
+        pill_set("LISTENING", COLOR_GREEN, 0x5A0D16, 0xFFFFFF);
     }
 
     bsp_display_unlock();
