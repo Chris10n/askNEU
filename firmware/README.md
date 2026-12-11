@@ -81,10 +81,11 @@ python -m esptool -p COM3 erase_region 0x9000 0x6000
 
 ## Operating the kiosk
 
-* **Talk**: tap the red button once to start listening, speak, then tap it again
-  to send. Capture stops by itself at 8 s.
-* **Too short**: a tap that records under 300 ms records nothing and shows "tap
-  the button and ask" instead of asking the backend.
+* **Talk**: tap the orb once to start listening, speak, then tap it again to
+  send. While the microphones are open the ring pulses, the voice bars move,
+  and the thin rail under the caption shows how much of the 8 s cap is left.
+* **Too short**: a tap that records under 300 ms records nothing and shows
+  "that was too quick - ask again" instead of asking the backend.
 * **Long answers**: an answer taller than the screen slides up from the top over
   the length of the spoken clip, so the reading pace follows the voice. Dragging
   the text also scrolls it by hand.
