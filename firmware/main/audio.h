@@ -37,8 +37,8 @@ void audio_play_stop_cue(void);
 // Stops capture. The worker then hands the clip to the registered handler.
 void audio_clip_end(void);
 
-// Streaming playback at an arbitrary rate, used for decoded MP3 clips whose
-// sample rate is decided at runtime.
+// Streaming playback at an arbitrary rate, used for the synthesized listening
+// cues whose sample rate is fixed at AUDIO_SAMPLE_RATE.
 esp_err_t audio_stream_begin(uint32_t sample_rate);
 esp_err_t audio_stream_write(const int16_t *pcm, size_t frames);
 void audio_stream_end(void);

@@ -28,8 +28,8 @@ static const char *TAG = "askneu_audio";
 // ES7210 tops out at 37.5 dB; the BSP audio example asks for 42 dB for the
 // same reason: the mics sit far from the talker and are very quiet at 0 dB.
 #define MIC_GAIN_DB 42.0f
-// The worker runs HTTP, cJSON and the MP3 decoder, so it needs more headroom
-// than a bare capture loop. Helix's own examples reserve 16 KB for decoding.
+// The worker runs HTTP and cJSON, so it needs more headroom than a bare
+// capture loop.
 #define TASK_STACK 16384
 #define TASK_PRIORITY 5
 

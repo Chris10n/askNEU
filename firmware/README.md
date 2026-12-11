@@ -1,16 +1,16 @@
 # AskNEU kiosk firmware
 
-Firmware for the ESP32-S3-BOX-3 kiosk. A student taps the screen, asks a
-question, and gets the staff-approved answer as text plus spoken audio. The same
-answer appears on the connected TV (see `/tv` in the root README).
+Firmware for the ESP32-S3-BOX-3 kiosk. The devkit is the microphone: a student
+taps the screen, asks a question, and the clip goes to the backend. The connected
+TV shows the staff-approved answer and speaks it through its own speaker (see
+`/tv` in the root README).
 
 ```
 tap to talk ──► record 16 kHz mono WAV (up to 8 s)
              ──► POST /api/ask  (X-Device-Token)
-             ──► answer text on screen
-             ──► download the answer clip (MP3 or WAV)
-             ──► play it through the speaker
-             ──► back to the idle screen after 3 s
+             ──► backend publishes answer + MP3 to the TV
+             ──► devkit plays only its short listening cues
+             ──► back to the idle screen
 ```
 
 Hardware reference: <https://github.com/espressif/esp-box/blob/master/docs/getting_started.md>
@@ -32,12 +32,11 @@ owns all pin mapping; this project never touches GPIOs directly except through
 | `prov_qr.c` / `.h` | generated QR bitmap + payload (see `tools/make_prov_qr.py`) |
 | `button.c` / `.h` | hardware buttons: 5 s on CONFIG forgets the network |
 | `time_sync.c` / `.h` | SNTP clock, required before any HTTPS request |
-| `ui.c` / `.h` | LVGL screens: idle, answer card, setup card, hints |
-| `audio.c` / `.h` | codec setup, capture worker, speaker streaming |
+| `ui.c` / `.h` | LVGL screens: idle, status card, setup card, hints |
+| `audio.c` / `.h` | codec setup, capture worker, listening cues |
 | `ask.c` / `.h` | the one HTTP request per question |
-| `player.c` / `.h` | download + WAV/MP3 playback |
 | `wav.c` / `.h` | RIFF header write/parse (host-testable, no ESP-IDF) |
-| `conversation.c` / `.h` | one turn: reject short clips, ask, show, play |
+| `conversation.c` / `.h` | one turn: reject short clips, ask, return to idle |
 
 The audio worker task is the only place that blocks on the network. The LVGL
 task stays free, and every `ui_*` function takes the LVGL lock itself.
@@ -122,9 +121,9 @@ python -m esptool -p COM3 erase_region 0x9000 0x6000
   state.
 * **Too short**: a tap that records under 300 ms records nothing and shows
   "that was too quick - ask again" instead of asking the backend.
-* **Long answers**: an answer taller than the screen slides up from the top over
-  the length of the spoken clip, so the reading pace follows the voice. Dragging
-  the text also scrolls it by hand.
+* **Answer**: the devkit returns to the idle screen as soon as the backend
+  accepts the clip. The answer text and the spoken reply appear on the TV, not
+  on the devkit.
 * **Change Wi-Fi**: hold the CONFIG (Boot) button for 5 s. The board forgets the
   network and restarts into setup mode.
 * **Setup mode**: the screen shows a QR code. Open the **ESP SoftAP
@@ -139,7 +138,8 @@ Setup mode starts by itself when the saved network cannot be joined within 30 s.
 ## Backend contract
 
 `POST {ASKNEU_API_BASE_URL}/api/ask` with a WAV body, `X-Device-Token` and
-`X-Duration-Ms`. The kiosk reads:
+`X-Duration-Ms`. The kiosk only needs `text` to confirm the turn succeeded; the
+answer text and `audio_urls[0]` are published to the TV by the same request.
 
 ```json
 {
@@ -150,15 +150,13 @@ Setup mode starts by itself when the saved network cannot be joined within 30 s.
 }
 ```
 
-Only `text` and the first `audio_urls` entry are required. Missing audio is not
-fatal: the answer is still shown on screen.
-
 ## Troubleshooting
 
 | Symptom | Look at |
 |---|---|
 | Blank screen | BSP display init; the log should say `screen ready (320x240)` |
-| No sound | speaker volume, `audio_stream_begin` sample rate, MP3 decode log |
+| No listening cue | speaker volume, `audio_stream_begin` sample rate, cue log |
+| TV has no voice | tap **Enable sound** once on `/tv`; check the TV browser's volume |
 | Mic hears nothing | `MIC_GAIN_DB` (42 dB) and `captured ... rms=` in the log |
 | No Wi-Fi | setup mode card; `joining "..."` and retry logs |
 | HTTPS fails (`certificate verify failed`) | clock: look for `clock starts at the firmware build time` and the first `clock set to ... UTC` |
