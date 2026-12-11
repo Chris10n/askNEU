@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './tv.css'
 import logo from './assets/askneu-logo.png'
 
@@ -46,11 +46,96 @@ const POLL_MS = 1200
 const STATE_TTL_MS = 45_000
 const SOUND_KEY = 'askneu.tv.sound'
 
-const TOPICS = [
-  { icon: '❔', label: 'FAQs' },
-  { icon: '▤', label: 'Office Directory' },
-  { icon: '🎓', label: 'Enrollment' },
-  { icon: 'ⓘ', label: 'Campus Information' },
+// Inline stroke icons (24px grid), drawn here so the TV screen has no icon
+// font or emoji to depend on — they stay crisp at any TV size.
+function SvgIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {children}
+    </svg>
+  )
+}
+
+const HelpIcon = () => (
+  <SvgIcon>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+    <path d="M12 17h.01" />
+  </SvgIcon>
+)
+
+const BuildingIcon = () => (
+  <SvgIcon>
+    <rect x="4" y="3" width="16" height="18" rx="1" />
+    <path d="M9 7h2" />
+    <path d="M13 7h2" />
+    <path d="M9 11h2" />
+    <path d="M13 11h2" />
+    <path d="M10 21v-3h4v3" />
+  </SvgIcon>
+)
+
+const GraduationCapIcon = () => (
+  <SvgIcon>
+    <path d="M22 9 12 4 2 9l10 5 10-5z" />
+    <path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5" />
+    <path d="M22 9v5" />
+  </SvgIcon>
+)
+
+const PinIcon = () => (
+  <SvgIcon>
+    <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z" />
+    <circle cx="12" cy="10" r="3" />
+  </SvgIcon>
+)
+
+const InfoIcon = () => (
+  <SvgIcon>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 16v-4" />
+    <path d="M12 8h.01" />
+  </SvgIcon>
+)
+
+const VolumeIcon = () => (
+  <SvgIcon>
+    <path d="M11 5 6 9H3v6h3l5 4V5z" />
+    <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+    <path d="M18.6 5.4a9 9 0 0 1 0 13.2" />
+  </SvgIcon>
+)
+
+const VolumeOffIcon = () => (
+  <SvgIcon>
+    <path d="M11 5 6 9H3v6h3l5 4V5z" />
+    <path d="m16 9 5 5" />
+    <path d="m21 9-5 5" />
+  </SvgIcon>
+)
+
+// Legacy standalone-page demos pass an emoji in `icon` ("📍"); map the known
+// ones to the matching SVG so nothing renders as a colour emoji on the TV.
+function AnswerGlyph({ icon, referral }: { icon?: string; referral?: boolean }) {
+  if (icon === '📍' || icon === 'pin') return <PinIcon />
+  if (icon === '🏢' || icon === 'building' || referral) return <BuildingIcon />
+  return <InfoIcon />
+}
+
+const TOPICS: Array<{ icon: ReactNode; label: string }> = [
+  { icon: <HelpIcon />, label: 'FAQs' },
+  { icon: <BuildingIcon />, label: 'Office Directory' },
+  { icon: <GraduationCapIcon />, label: 'Enrollment' },
+  { icon: <PinIcon />, label: 'Campus Information' },
 ]
 
 function readSoundPreference() {
@@ -269,19 +354,23 @@ export default function TvScreen() {
             ? 'OFFICE INFORMATION'
             : 'LISTENING FOR YOUR QUESTION'
 
+  // Seeded offices carry "Not specified" hours until staff fill them in;
+  // never read that placeholder out on the TV.
+  const officePlaceholders = (value: string) =>
+    !value.trim() || value.trim() === '—' || /not specified/i.test(value)
   const officeSteps = message?.office
     ? [
         `Go to the ${message.office.name}.`,
-        ...(message.office.room ? [`Room: ${message.office.room}.`] : []),
-        ...(message.office.hours ? [`Open hours: ${message.office.hours}.`] : []),
+        ...(!officePlaceholders(message.office.room)
+          ? [`Room: ${message.office.room}.`]
+          : []),
+        ...(!officePlaceholders(message.office.hours)
+          ? [`Open hours: ${message.office.hours}.`]
+          : []),
       ]
     : []
 
-  const answerIcon = override
-    ? override.icon || 'ℹ'
-    : state === 'referral'
-      ? '🏢'
-      : 'ℹ'
+  const answerIcon = override?.icon
   const answerType = override
     ? override.type || 'AskNEU Response'
     : state === 'referral'
@@ -317,7 +406,7 @@ export default function TvScreen() {
             aria-pressed={soundOn}
             title={soundOn ? 'Mute the TV voice' : 'Allow the TV to speak answers'}
           >
-            <span className="tv-sound-ico" aria-hidden="true">{soundOn ? '🔊' : '🔇'}</span>
+            <span className="tv-sound-ico" aria-hidden="true">{soundOn ? <VolumeIcon /> : <VolumeOffIcon />}</span>
             {soundLabel}
           </button>
           <div className="tv-pill" role="status">
@@ -409,7 +498,9 @@ export default function TvScreen() {
         {(state === 'answer' || state === 'referral') && (
           <article className={turnClass(answerText)}>
             <div className="tv-card-head">
-              <span className="tv-card-symbol" aria-hidden="true">{answerIcon}</span>
+              <span className="tv-card-symbol" aria-hidden="true">
+                <AnswerGlyph icon={answerIcon} referral={state === 'referral'} />
+              </span>
               <h2>{answerType}</h2>
               {message && !override && (
                 <time className="tv-card-time" dateTime={message.createdAt}>
@@ -418,7 +509,9 @@ export default function TvScreen() {
               )}
             </div>
             <div className="tv-card-body">
-              <div className="tv-card-icon" aria-hidden="true">{answerIcon}</div>
+              <div className="tv-card-icon" aria-hidden="true">
+                <AnswerGlyph icon={answerIcon} referral={state === 'referral'} />
+              </div>
               <div className="tv-card-content">
                 <h3>{answerTitle}</h3>
                 {answerText && <p className="tv-card-text">{answerText}</p>}

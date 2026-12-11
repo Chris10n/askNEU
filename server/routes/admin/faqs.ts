@@ -1,12 +1,12 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { and, eq, ne } from 'drizzle-orm'
-import { createHash } from 'node:crypto'
-import { put, del } from '@vercel/blob'
+import { del } from '@vercel/blob'
 import { db } from '../../db/index.js'
 import { faqAudio, faqEntries } from '../../db/tables/app.js'
 import { audioMatchesAnswer, needsAudioRegeneration } from '../../../packages/core/src/answer.js'
-import { SpeechQuotaError, synthesizeSpeech } from '../../ai/cloudflare.js'
+import { SpeechQuotaError } from '../../ai/cloudflare.js'
+import { ensureAudio } from '../../faqAudio.js'
 import { requireSession, type AuthEnv } from '../../middleware/session.js'
 
 export const createFaqInput = z.object({
@@ -38,50 +38,6 @@ async function getAudioUrl(id: number, answer: string) {
     .where(and(eq(faqAudio.faqId, id), eq(faqAudio.kind, 'answer'), ne(faqAudio.voice, 'espeak-ng-en-us')))
 
   return row && audioMatchesAnswer(row.textHash, answer) ? row.audioUrl : null
-}
-
-// Synthesises the answer once per distinct text. The Blob path contains the
-// hash, so an edited answer gets a new URL and the kiosk never plays stale audio.
-async function ensureAudio(id: number, answer: string, force = false) {
-  const textHash = createHash('sha256').update(answer).digest('hex')
-  const [existing] = await db
-    .select({ blobUrl: faqAudio.blobUrl, textHash: faqAudio.textHash, voice: faqAudio.voice })
-    .from(faqAudio)
-    .where(and(eq(faqAudio.faqId, id), eq(faqAudio.kind, 'answer')))
-
-  if (!force && existing?.textHash === textHash && existing.voice !== 'espeak-ng-en-us') {
-    return existing.blobUrl
-  }
-
-  const { audio, voice } = await synthesizeSpeech(answer)
-  const blob = await put(`faq/${id}/${textHash}-${voice}.mp3`, audio, {
-    access: 'public',
-    contentType: 'audio/mpeg',
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    cacheControlMaxAge: 31536000,
-  })
-
-  await db
-    .insert(faqAudio)
-    .values({
-      faqId: id,
-      kind: 'answer',
-      blobUrl: blob.url,
-      textHash,
-      voice,
-    })
-    .onConflictDoUpdate({
-      target: [faqAudio.faqId, faqAudio.kind],
-      set: {
-        blobUrl: blob.url,
-        textHash,
-        voice,
-        generatedAt: new Date(),
-      },
-    })
-
-  return blob.url
 }
 
 adminFaqsRoutes.get('/faqs', async (c) => {

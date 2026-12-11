@@ -1,0 +1,240 @@
+import { config } from 'dotenv'
+
+config({ path: '.env' })
+config({ path: '.env.local', override: true })
+
+// Seeds the published Main Building FAQ set (students + visitors) into the
+// staff console, together with the offices whose room is known.
+//
+//   npm run seed:faqs              insert missing offices/FAQs as drafts
+//   npm run seed:faqs -- --publish also generate audio and publish (needs
+//                                  CF_ACCOUNT_ID/CF_API_TOKEN/BLOB_READ_WRITE_TOKEN)
+//   npm run seed:faqs -- --dry-run print the plan, touch nothing
+//
+// Safe to re-run: offices are reused by name and FAQs by exact question, and
+// existing rows are never overwritten, so staff edits and office hours filled
+// in the console survive. Drafts stay unpublished until staff publish them
+// (or --publish is used), matching the staff-review flow in the console.
+//
+// The source lists the Clinic, Cashier location, Restroom and Announcements
+// under both audiences; they are seeded once (category
+// "For Students and Visitors") instead of twice — the kiosk picks by
+// question, and identical duplicates would only waste TTS quota.
+
+const STUDENTS = 'For Students'
+const VISITORS = 'For Visitors & New Applicants'
+const BOTH = 'For Students and Visitors'
+// Office hours are not in the source list. The column is required, so seeded
+// offices carry this placeholder until staff fill in the real hours in the
+// console (the TV screen skips it instead of reading it out).
+const HOURS_NOT_SPECIFIED = 'Not specified'
+
+type SeedOffice = { name: string; room: string; building: string; hours: string }
+type SeedFaq = { question: string; answer: string; category: string; office?: string }
+
+const OFFICES: SeedOffice[] = [
+  { name: 'University Clinic', room: 'M235, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Multimedia Office', room: '335, 3rd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'OSD Office', room: '430, 4th Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Cashier', room: '202 (M201–M202), 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'NEU Bookstore', room: '112', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Admissions Office', room: 'M106, 1st Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+]
+
+const FAQS: SeedFaq[] = [
+  {
+    question: 'Where is the University Clinic located?',
+    answer: 'The University (College) Clinic is located at Room M235 on the 2nd Floor of the Main Building.',
+    category: BOTH,
+    office: 'University Clinic',
+  },
+  {
+    question: 'Where is the Multimedia Office located?',
+    answer: 'The Multimedia Office is located at Room 335 on the 3rd Floor of the Main Building.',
+    category: STUDENTS,
+    office: 'Multimedia Office',
+  },
+  {
+    question: 'Where is the OSD Office located?',
+    answer: 'The OSD Office is located at Room 430 on the 4th Floor of the Main Building.',
+    category: STUDENTS,
+    office: 'OSD Office',
+  },
+  {
+    question: 'Where is the Cashier in the Main Building?',
+    answer: 'The Cashier is located on the 2nd Floor, Room 202 (M201–M202) of the Main Building.',
+    category: BOTH,
+    office: 'Cashier',
+  },
+  {
+    question: 'What are the payment options available?',
+    answer:
+      'You may head over to the Payment of Fees page to explore the different payment options accepted by NEU and learn more about the payment procedure to ensure a smooth transaction.',
+    category: STUDENTS,
+    office: 'Cashier',
+  },
+  {
+    question: 'What are the general steps to enroll in school?',
+    answer: [
+      "STEP 1: MEDICAL CONSULTATION (College Clinic - M235)",
+      '• Submit X-Ray Results and Physical Exam Results',
+      '• Consultation & Issuance of Medical Clearance',
+      '',
+      "STEP 2: DEAN'S ADVISING & ENCODING OF SUBJECTS (Respective Dean's Office)",
+      '• Interview, Allow Enrollment, Course Advising, and Encoding of Subjects',
+      '',
+      'STEP 3: PAYMENT OF FEES (Cashier - M201 to M202)',
+      '• Payment of Matriculation Fee (Tuition and Miscellaneous Fees)',
+      '• Issuance of Certificate of Matriculation (COM) and Official Receipt (OR)',
+      '  (Note: Permanent Student Number will be reflected in the COM)',
+      '',
+      'STEP 4: APPLICATION OF ID & INSTITUTIONAL ACCOUNTS (Online)',
+      '• Log in to your NEU Institutional Email (if you do not have one yet, request through the CSD Helpdesk via QR Code)',
+      '• Submit your picture and signature',
+    ].join('\n'),
+    category: STUDENTS,
+  },
+  {
+    question: 'Where can I buy school supplies?',
+    answer: 'Visit the Temporary NEU Bookstore at Room 112 to check available school supplies.',
+    category: STUDENTS,
+    office: 'NEU Bookstore',
+  },
+  {
+    question: 'Where can I ask about university announcements?',
+    answer: 'Check the official NEU communication channels and campus announcement boards for updates.',
+    category: BOTH,
+  },
+  {
+    question: 'Where is the Restroom?',
+    answer: 'The restrooms are located at the very far end of the building. All floors have restrooms available.',
+    category: BOTH,
+  },
+  {
+    question: 'What is the dress code for visitors entering the campus?',
+    answer:
+      'Visitors are expected to wear neat, modest attire. Sleeveless tops, shorts, and slippers are generally not allowed inside campus buildings.',
+    category: VISITORS,
+  },
+  {
+    question: 'What are the steps and requirements for Admission?',
+    answer: [
+      'STEP 1: ONLINE',
+      '• Submit requirements in digital form through the Admission Form:',
+      '  - Accomplished Photo Release Form',
+      '  - Proof of Identification (Birth Certificate, any Government-issued ID, 2x2 picture with white background)',
+      '  - For Freshmen: Senior High School Report Card (F-138) & Good Moral Certificate',
+      '  - For Transferees & Graduate School: Transcript of Records & Transfer Credential Certificate / Honorable Dismissal',
+      '',
+      'STEP 2: ADMISSION OFFICE - 1st Floor, Room M106',
+      '• Submission of Documents (Hardcopy)',
+      '• Validation of Submitted Documents',
+      '• Filling up and submission of the Photo Consent Form / Data Privacy Form',
+      '• Generation of General Student Personal Information Sheet (GSPIS)',
+    ].join('\n'),
+    category: VISITORS,
+    office: 'Admissions Office',
+  },
+]
+
+const args = process.argv.slice(2)
+const dryRun = args.includes('--dry-run')
+const publish = args.includes('--publish')
+
+// The staff console enforces the same limits (question <= 255, category
+// <= 100); fail loudly here instead of half-seeding.
+for (const faq of FAQS) {
+  if (!faq.question.trim() || faq.question.length > 255) {
+    throw new Error(`Seed FAQ question is empty or over 255 chars: ${faq.question}`)
+  }
+  if (!faq.answer.trim()) throw new Error(`Seed FAQ has an empty answer: ${faq.question}`)
+  if (faq.category.length > 100) throw new Error(`Seed FAQ category is over 100 chars: ${faq.category}`)
+  if (faq.office && !OFFICES.some((office) => office.name === faq.office)) {
+    throw new Error(`Seed FAQ references an unknown office: ${faq.office}`)
+  }
+}
+
+if (dryRun) {
+  console.log(`Dry run: would ensure ${OFFICES.length} offices and ${FAQS.length} FAQs${publish ? ' and publish them' : ''}.\n`)
+  for (const office of OFFICES) {
+    console.log(`  office  ${office.name} — ${office.room}, ${office.building} (hours: ${office.hours})`)
+  }
+  console.log('')
+  for (const faq of FAQS) {
+    console.log(`  FAQ     [${faq.category}] ${faq.question}${faq.office ? ` -> ${faq.office}` : ''}`)
+  }
+  process.exit(0)
+}
+
+const { db } = await import('../server/db/index.js')
+const { offices, faqEntries } = await import('../server/db/tables/app.js')
+const { eq } = await import('drizzle-orm')
+const { ensureAudio } = publish ? await import('../server/faqAudio.js') : { ensureAudio: null }
+
+const officeIds = new Map<string, number>()
+let officesCreated = 0
+
+for (const office of OFFICES) {
+  const [existing] = await db.select().from(offices).where(eq(offices.name, office.name))
+  if (existing) {
+    officeIds.set(office.name, existing.id)
+    continue
+  }
+  const [created] = await db.insert(offices).values(office).returning()
+  officeIds.set(office.name, created.id)
+  officesCreated++
+  console.log(`Created office #${created.id} ${office.name} (${office.room}, ${office.building})`)
+}
+
+let faqsCreated = 0
+let faqsSkipped = 0
+let faqsPublished = 0
+let faqsPublishFailed = 0
+
+for (const faq of FAQS) {
+  const [existing] = await db.select().from(faqEntries).where(eq(faqEntries.question, faq.question))
+  let row = existing ?? null
+
+  if (row) {
+    faqsSkipped++
+    console.log(`Skipped (exists) #${row.id} ${faq.question}`)
+  } else {
+    const [created] = await db
+      .insert(faqEntries)
+      .values({
+        question: faq.question,
+        answer: faq.answer,
+        category: faq.category,
+        officeId: faq.office ? officeIds.get(faq.office)! : null,
+        status: false,
+      })
+      .returning()
+    row = created
+    faqsCreated++
+    console.log(`Created draft #${row.id} [${faq.category}] ${faq.question}`)
+  }
+
+  if (publish && ensureAudio && !row.status) {
+    try {
+      await ensureAudio(row.id, row.answer)
+      await db.update(faqEntries).set({ status: true }).where(eq(faqEntries.id, row.id))
+      faqsPublished++
+      console.log(`Published #${row.id} (audio generated)`)
+    } catch (error) {
+      faqsPublishFailed++
+      console.error(
+        `Could not publish #${row.id} (${error instanceof Error ? error.message : error}); left as draft.`,
+      )
+    }
+  }
+}
+
+console.log(
+  `\nDone: ${officesCreated} offices created, ${faqsCreated} FAQs created (${faqsSkipped} already existed)` +
+    (publish ? `, ${faqsPublished} published, ${faqsPublishFailed} left as drafts.` : '.'),
+)
+if (!publish) {
+  console.log('FAQs are drafts. Review them in the staff console and press Publish (this generates the spoken audio),')
+  console.log('or re-run with --publish on a machine that has the Cloudflare/Vercel Blob env vars set.')
+  console.log('Reminder: fill in the real office hours for the seeded offices in Offices.')
+}

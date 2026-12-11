@@ -145,6 +145,23 @@ $env:STAFF_PASSWORD = "at-least-8-chars"
 npm run seed:staff
 ```
 
+Load the standard Main Building FAQs (students + visitors) and their offices
+into the staff console:
+
+```powershell
+npm run seed:faqs              # insert missing offices/FAQs as drafts
+npm run seed:faqs -- --dry-run # preview only, touch nothing
+npm run seed:faqs -- --publish # also generate audio and publish
+```
+
+The seed is idempotent (offices matched by name, FAQs by question; existing
+rows are never overwritten). Questions shared by students and visitors are
+seeded once under "For Students and Visitors". Seeded offices carry
+"Not specified" hours — fill in the real hours in **Offices**; the TV screen
+skips that placeholder. Publishing (in the console, or with `--publish`)
+generates the spoken MP3, so it needs the Cloudflare and Vercel Blob env
+vars set and counts against the daily Cloudflare speech quota.
+
 ### School account handover
 
 Apply the database migrations to the intended environment before deploying this version. Set the two email variables and use that environment's public URL for `BETTER_AUTH_URL` so staff links open the right console.

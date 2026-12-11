@@ -11,6 +11,7 @@
     "test": "tsx --test packages/core/src/pick.test.ts packages/core/src/answer.test.ts server/askService.test.ts",
     "test:core": "npm test",
     "seed:staff": "tsx scripts/seed-staff.ts",
+    "seed:faqs": "tsx scripts/seed-faqs.ts",
     "staff:grant-admin": "tsx scripts/grant-school-admin.ts",
     "staff:reset-password": "tsx scripts/reset-staff-password.ts",
     "faqs:list": "tsx scripts/list-faqs.ts",

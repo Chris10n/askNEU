@@ -387,7 +387,35 @@ h1 span { color: #a73532; }
   padding: 10px;
 }
 
-.topic .ico { font-size: 27px; }
+.topic .ico {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--maroon);
+}
+
+.topic .ico svg {
+  width: 27px;
+  height: 27px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.answer-head .symbol svg,
+.answer-icon svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.answer-head .symbol svg { width: 30px; height: 30px; }
+.answer-icon svg { width: 46%; height: 46%; }
+
+.answer-content p { white-space: pre-line; }
 
 footer {
   text-align: center;
@@ -519,13 +547,13 @@ footer {
   <section class="answer-card" id="answerView">
 
     <div class="answer-head">
-      <span class="symbol" id="answerSymbol">ℹ</span>
+      <span class="symbol" id="answerSymbol"></span>
       <h2 id="answerType">AskNEU Response</h2>
     </div>
 
     <div class="answer-body">
 
-      <div class="answer-icon" id="answerIcon">ℹ</div>
+      <div class="answer-icon" id="answerIcon"></div>
 
       <div class="answer-content">
 
@@ -548,19 +576,19 @@ footer {
   <section class="topics">
 
     <div class="topic">
-      <span class="ico">❔</span> FAQs
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span> FAQs
     </div>
 
     <div class="topic">
-      <span class="ico">▤</span> Office Directory
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h2"/><path d="M13 7h2"/><path d="M9 11h2"/><path d="M13 11h2"/><path d="M10 21v-3h4v3"/></svg></span> Office Directory
     </div>
 
     <div class="topic">
-      <span class="ico">🎓</span> Enrollment
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 9 12 4 2 9l10 5 10-5z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/><path d="M22 9v5"/></svg></span> Enrollment
     </div>
 
     <div class="topic">
-      <span class="ico">ⓘ</span> Campus Information
+      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span> Campus Information
     </div>
 
   </section>
@@ -599,6 +627,20 @@ function setListening() {
       "Ask your question using the AskNEU device.";
 }
 
+// SVG glyphs instead of emoji. Legacy demos passing an emoji ("📍", "🏢")
+// are mapped to the matching icon; anything else falls back to the info icon.
+const GLYPH_SVGS = {
+  pin: '<svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
+  building: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h2"/><path d="M13 7h2"/><path d="M9 11h2"/><path d="M13 11h2"/><path d="M10 21v-3h4v3"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>'
+};
+
+function glyphFor(icon) {
+  if (icon === "📍" || icon === "pin") return GLYPH_SVGS.pin;
+  if (icon === "🏢" || icon === "building") return GLYPH_SVGS.building;
+  return GLYPH_SVGS.info;
+}
+
 // Display answer from the backend or ESP32
 function showAnswer(data = {}) {
 
@@ -618,11 +660,9 @@ function showAnswer(data = {}) {
   document.getElementById("answerText")
     .textContent = data.text || "";
 
-  document.getElementById("answerSymbol")
-    .textContent = data.icon || "ℹ";
-
-  document.getElementById("answerIcon")
-    .textContent = data.icon || "ℹ";
+  const glyph = glyphFor(data.icon);
+  document.getElementById("answerSymbol").innerHTML = glyph;
+  document.getElementById("answerIcon").innerHTML = glyph;
 
   const steps =
     document.getElementById("answerSteps");
