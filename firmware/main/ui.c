@@ -86,7 +86,10 @@ static lv_obj_t *s_stage;
 static lv_obj_t *s_footer;
 static lv_obj_t *s_footer_bar;
 static lv_obj_t *s_clock;
-static lv_obj_t *s_sound_label;
+static lv_obj_t *s_bell_slash;
+static lv_obj_t *s_toast;
+static lv_obj_t *s_toast_label;
+static lv_timer_t *s_toast_timer;
 static bool s_sound_on = true;
 static lv_obj_t *s_shape_mid;
 static lv_obj_t *s_orb;
@@ -348,30 +351,6 @@ static void bars_static(void)
     for (int i = 0; i < BAR_COUNT; i++) {
         lv_obj_set_height(s_bars[i], idle[i]);
         lv_obj_align(s_bars[i], LV_ALIGN_CENTER, (i - BAR_COUNT / 2) * BAR_STEP, 0);
-    }
-}
-
-// Voice bars inside the core: each one breathes at a slightly different rate,
-// which reads as speech rather than a loading spinner.
-static void start_bars(void)
-{
-    static const int32_t lo[BAR_COUNT] = {6, 10, 7, 12, 8};
-    static const int32_t hi[BAR_COUNT] = {20, 28, 24, 30, 22};
-    static const uint32_t duration[BAR_COUNT] = {420, 520, 360, 480, 400};
-
-    for (int i = 0; i < BAR_COUNT; i++) {
-        lv_anim_t anim;
-
-        lv_anim_init(&anim);
-        lv_anim_set_var(&anim, s_bars[i]);
-        lv_anim_set_values(&anim, lo[i], hi[i]);
-        lv_anim_set_duration(&anim, duration[i]);
-        lv_anim_set_reverse_duration(&anim, duration[i]);
-        lv_anim_set_delay(&anim, (uint32_t)i * 60);
-        lv_anim_set_repeat_count(&anim, LV_ANIM_REPEAT_INFINITE);
-        lv_anim_set_path_cb(&anim, lv_anim_path_ease_in_out);
-        lv_anim_set_exec_cb(&anim, bar_anim_cb);
-        lv_anim_start(&anim);
     }
 }
 
@@ -813,7 +792,7 @@ static void build_idle_screen(void)
 
     // Bottom footer bar: university name left, live clock right.
     s_footer_bar = make_obj(screen);
-    lv_obj_set_size(s_footer_bar, BSP_LCD_H_RES, 22);
+    lv_obj_set_size(s_footer_bar, BSP_LCD_H_RES, 26);
     lv_obj_align(s_footer_bar, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_set_style_bg_color(s_footer_bar, lv_color_hex(0xFFF9F4), 0);
     lv_obj_set_style_bg_opa(s_footer_bar, LV_OPA_COVER, 0);
@@ -832,24 +811,58 @@ static void build_idle_screen(void)
     clock_timer_cb(NULL);
     lv_timer_create(clock_timer_cb, 1000, NULL);
 
-    // Sound toggle pill in the footer bar (left of the clock): mutes the
-    // listening cues; the choice persists in NVS across reboots.
-    lv_obj_t *sound_pill = make_obj(s_footer_bar);
-    lv_obj_set_size(sound_pill, 84, 18);
-    lv_obj_set_style_radius(sound_pill, 9, 0);
-    lv_obj_set_style_bg_color(sound_pill, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_set_style_bg_opa(sound_pill, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(sound_pill, 1, 0);
-    lv_obj_set_style_border_color(sound_pill, lv_color_hex(COLOR_BORDER), 0);
-    lv_obj_set_style_border_opa(sound_pill, LV_OPA_COVER, 0);
-    // Sit immediately right of the footer wordmark (aligned to the label
-    // itself, so it can never cover "NEW ERA UNIVERSITY" or the clock).
-    lv_obj_align_to(sound_pill, s_footer, LV_ALIGN_OUT_RIGHT_MID, 6, 0);
-    lv_obj_add_event_cb(sound_pill, on_sound_button, LV_EVENT_CLICKED, NULL);
+    // Icon-only sound bell button in the footer bar — no text beside it, so
+    // "NEW ERA UNIVERSITY" stays fully readable. Toggles the listening cues
+    // (persisted in NVS); the slash shows while muted, and a short English
+    // toast confirms the change (see on_sound_button).
+    lv_obj_t *bell = make_obj(s_footer_bar);
+    lv_obj_set_size(bell, 24, 24);
+    lv_obj_set_style_radius(bell, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(bell, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_opa(bell, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(bell, 1, 0);
+    lv_obj_set_style_border_color(bell, lv_color_hex(COLOR_BORDER), 0);
+    lv_obj_set_style_border_opa(bell, LV_OPA_COVER, 0);
+    lv_obj_align_to(bell, s_footer, LV_ALIGN_OUT_RIGHT_MID, 8, 0);
+    lv_obj_add_event_cb(bell, on_sound_button, LV_EVENT_CLICKED, NULL);
 
-    s_sound_label = make_label(sound_pill, s_sound_on ? "Sound On" : "Sound Off",
-                               COLOR_TEXT, &lv_font_montserrat_14);
-    lv_obj_center(s_sound_label);
+    lv_obj_t *knob = make_circle(bell, 4, COLOR_TEXT, LV_OPA_COVER);
+    lv_obj_align(knob, LV_ALIGN_CENTER, 0, -8);
+
+    lv_obj_t *dome = lv_arc_create(bell);
+    lv_obj_set_size(dome, 16, 16);
+    lv_obj_remove_style(dome, NULL, LV_PART_KNOB);
+    lv_obj_set_style_bg_opa(dome, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(dome, 0, 0);
+    lv_obj_set_style_pad_all(dome, 0, 0);
+    lv_obj_set_style_arc_opa(dome, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(dome, 2, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(dome, lv_color_hex(COLOR_TEXT), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_opa(dome, LV_OPA_COVER, LV_PART_INDICATOR);
+    lv_obj_set_clickable(dome, false);
+    lv_arc_set_bg_angles(dome, 0, 360);
+    lv_arc_set_angles(dome, 180, 360);
+    lv_obj_align(dome, LV_ALIGN_CENTER, 0, -3);
+
+    lv_obj_t *skirt = make_decor(bell);
+    lv_obj_set_size(skirt, 18, 2);
+    lv_obj_set_style_radius(skirt, 1, 0);
+    lv_obj_set_style_bg_color(skirt, lv_color_hex(COLOR_TEXT), 0);
+    lv_obj_set_style_bg_opa(skirt, LV_OPA_COVER, 0);
+    lv_obj_align(skirt, LV_ALIGN_CENTER, 0, 4);
+
+    lv_obj_t *clapper = make_circle(bell, 5, COLOR_TEXT, LV_OPA_COVER);
+    lv_obj_align(clapper, LV_ALIGN_CENTER, 0, 7);
+
+    static const lv_point_precise_t slash_points[] = {{0, 0}, {18, 18}};
+    s_bell_slash = lv_line_create(bell);
+    lv_line_set_points(s_bell_slash, slash_points, 2);
+    lv_obj_set_size(s_bell_slash, 18, 18);
+    lv_obj_set_style_line_width(s_bell_slash, 2, 0);
+    lv_obj_set_style_line_color(s_bell_slash, lv_color_hex(COLOR_RED), 0);
+    lv_obj_set_style_line_opa(s_bell_slash, LV_OPA_COVER, 0);
+    lv_obj_center(s_bell_slash);
+    lv_obj_set_hidden(s_bell_slash, s_sound_on);
 
     // White stage card holding the orb and the state captions.
     s_stage = make_obj(screen);
@@ -897,6 +910,19 @@ static void build_idle_screen(void)
 
     build_card(screen);
     build_setup_screen(screen);
+
+    // Sound toggle toast: dark pill bottom-center, created last so it draws
+    // above the stage card; shown for 1.8 s on each bell tap.
+    s_toast = make_obj(screen);
+    lv_obj_set_size(s_toast, 170, 26);
+    lv_obj_set_style_radius(s_toast, 13, 0);
+    lv_obj_set_style_bg_color(s_toast, lv_color_hex(0x111827), 0);
+    lv_obj_set_style_bg_opa(s_toast, LV_OPA_90, 0);
+    lv_obj_align(s_toast, LV_ALIGN_CENTER, 0, 72);
+    lv_obj_set_hidden(s_toast, true);
+
+    s_toast_label = make_label(s_toast, "", 0xFFFFFF, &lv_font_montserrat_14);
+    lv_obj_center(s_toast_label);
 
     orb_apply(ORB_IDLE);
 }
@@ -1154,12 +1180,44 @@ void ui_set_status(ui_status_t status)
 /* Talk button                                                               */
 /* ------------------------------------------------------------------------- */
 
+static void toast_hide_cb(lv_timer_t *timer)
+{
+    (void)timer;
+
+    if (s_toast != NULL) {
+        lv_obj_set_hidden(s_toast, true);
+    }
+    if (s_toast_timer != NULL) {
+        lv_timer_del(s_toast_timer);
+        s_toast_timer = NULL;
+    }
+}
+
+static void toast_show(const char *text)
+{
+    if (s_toast == NULL) {
+        return;
+    }
+
+    lv_label_set_text(s_toast_label, text);
+    lv_obj_set_hidden(s_toast, false);
+
+    if (s_toast_timer != NULL) {
+        lv_timer_del(s_toast_timer);
+    }
+    s_toast_timer = lv_timer_create(toast_hide_cb, 1800, NULL);
+    lv_timer_set_repeat_count(s_toast_timer, 1);
+}
+
 static void on_sound_button(lv_event_t *event)
 {
     (void)event;
     s_sound_on = !s_sound_on;
     audio_set_cues_enabled(s_sound_on);
-    lv_label_set_text(s_sound_label, s_sound_on ? "Sound On" : "Sound Off");
+    if (s_bell_slash != NULL) {
+        lv_obj_set_hidden(s_bell_slash, s_sound_on);
+    }
+    toast_show(s_sound_on ? "Sound enabled." : "Sound muted.");
 
     nvs_handle_t nvs;
 
