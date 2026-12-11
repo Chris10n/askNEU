@@ -131,6 +131,45 @@ function AnswerGlyph({ icon, referral }: { icon?: string; referral?: boolean }) 
   return <InfoIcon />
 }
 
+// Dotted ring with a thick maroon arc chasing a fading dot trail — the
+// "processing" spinner shown before any answer information is released.
+function SpinnerRing() {
+  const dots = Array.from({ length: 30 }, (_, i) => {
+    const frac = i / 29
+    // Start at the top and travel counter-clockwise (the long way around to
+    // the arc's tail) so the dots grow darker toward the solid arc.
+    const angle = ((-90 - frac * 220) * Math.PI) / 180
+    return {
+      cx: 60 + Math.cos(angle) * 44,
+      cy: 60 + Math.sin(angle) * 44,
+      r: 2 + frac * 1.5,
+      opacity: 0.14 + frac * 0.74,
+    }
+  })
+
+  return (
+    <svg className="tv-spinner" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+      <g className="tv-spinner-rotor">
+        {dots.map((dot, i) => (
+          <circle key={i} cx={dot.cx} cy={dot.cy} r={dot.r} fill="#a52d32" opacity={dot.opacity} />
+        ))}
+        <circle
+          cx="60"
+          cy="60"
+          r="44"
+          fill="none"
+          stroke="#781b2b"
+          strokeWidth="10"
+          strokeLinecap="round"
+          pathLength={100}
+          strokeDasharray="38 62"
+          transform="rotate(-90 60 60)"
+        />
+      </g>
+    </svg>
+  )
+}
+
 const TOPICS: Array<{ icon: ReactNode; label: string }> = [
   { icon: <HelpIcon />, label: 'FAQs' },
   { icon: <BuildingIcon />, label: 'Office Directory' },
@@ -347,7 +386,7 @@ export default function TvScreen() {
     : override
       ? (override.type || 'AskNEU Response').toUpperCase()
       : state === 'thinking'
-        ? 'FINDING YOUR ANSWER'
+        ? 'PROCESSING ANSWER...'
         : state === 'answer'
           ? 'ANSWER DISPLAY'
           : state === 'referral'
@@ -409,8 +448,20 @@ export default function TvScreen() {
             <span className="tv-sound-ico" aria-hidden="true">{soundOn ? <VolumeIcon /> : <VolumeOffIcon />}</span>
             {soundLabel}
           </button>
-          <div className="tv-pill" role="status">
-            <span className={online ? 'tv-dot' : 'tv-dot offline'} aria-hidden="true" />
+          <div
+            className={online && !override && state === 'thinking' ? 'tv-pill processing' : 'tv-pill'}
+            role="status"
+          >
+            <span
+              className={
+                !online
+                  ? 'tv-dot offline'
+                  : !override && state === 'thinking'
+                    ? 'tv-dot processing'
+                    : 'tv-dot'
+              }
+              aria-hidden="true"
+            />
             <span>{statusText}</span>
           </div>
         </div>
@@ -460,39 +511,16 @@ export default function TvScreen() {
         )}
 
         {state === 'thinking' && (
-          <>
-            <p className="tv-eyebrow">AskNEU is working</p>
-            <h1 className="tv-title">
-              Finding your <span>answer…</span>
-            </h1>
-            <p className="tv-subtitle">Checking the university&rsquo;s published information.</p>
-
-            <div className="tv-listening">
-              <div className="tv-orb thinking" aria-hidden="true">
-                <svg className="tv-mic-icon" viewBox="0 0 64 88" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <rect x="21" y="3" width="22" height="49" rx="11" stroke="currentColor" strokeWidth="5" />
-                  <path
-                    d="M10 39V43C10 59 20 69 32 69C44 69 54 59 54 43V39M32 69V83M20 83H44"
-                    stroke="currentColor"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
-              <div className="tv-bars fast" aria-hidden="true">
-                {Array.from({ length: 7 }, (_, i) => (
-                  <i key={i} />
-                ))}
-              </div>
-              <p className="tv-listen-label">Finding your answer…</p>
-              {message?.question && (
-                <p className="tv-listen-help">
-                  <span className="tv-asked-label">You asked</span>
-                  {message.question}
-                </p>
-              )}
+          <div className="tv-processing" role="status" aria-label="Processing your question">
+            <SpinnerRing />
+            <h1>Processing Answer...</h1>
+            <p className="tv-processing-sub">Searching the university database for your question</p>
+            <div className="tv-progress" aria-hidden="true">
+              <i />
             </div>
-          </>
+            <p className="tv-processing-caption">Please hold on while we retrieve the information.</p>
+            {message?.question && <p className="tv-processing-question">&ldquo;{message.question}&rdquo;</p>}
+          </div>
         )}
 
         {(state === 'answer' || state === 'referral') && (

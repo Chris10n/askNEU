@@ -141,6 +141,23 @@
   box-shadow: 0 0 0 5px rgba(165, 45, 50, 0.14);
 }
 
+.tv-pill.processing {
+  border-color: rgba(245, 179, 1, 0.55);
+  background: rgba(255, 248, 220, 0.92);
+  color: #8a6400;
+}
+
+.tv-dot.processing {
+  background: #f5b301;
+  box-shadow: 0 0 0 5px rgba(245, 179, 1, 0.18);
+  animation: tv-dot-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes tv-dot-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
 .tv-sound {
   appearance: none;
   display: inline-flex;
@@ -266,12 +283,6 @@
   animation-delay: 1.25s;
 }
 
-/* While thinking, the rings hurry a little. */
-.tv-orb.thinking::before,
-.tv-orb.thinking::after {
-  animation-duration: 1.4s;
-}
-
 .tv-mic-icon {
   width: 32%;
   height: 42%;
@@ -299,7 +310,6 @@
 .tv-bars i:nth-child(3n) { animation-delay: 0.3s; height: 52px; }
 .tv-bars i:nth-child(4n) { animation-delay: 0.45s; height: 30px; }
 .tv-bars i:nth-child(5n) { animation-delay: 0.6s; height: 44px; }
-.tv-bars.fast i { animation-duration: 0.55s; }
 
 .tv-listen-label {
   margin: clamp(6px, 0.8vw, 12px) 0 5px;
@@ -334,6 +344,95 @@
 @keyframes tv-wave {
   0%, 100% { transform: scaleY(0.55); opacity: 0.65; }
   50% { transform: scaleY(1); opacity: 1; }
+}
+
+/* ---------- processing (shown before any information is released) ---------- */
+
+.tv-processing {
+  width: min(100%, 660px);
+  margin: auto 0;
+  padding: clamp(32px, 4vw, 56px) clamp(24px, 4vw, 64px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(120, 27, 43, 0.12);
+  border-radius: clamp(22px, 2.4vw, 30px);
+  box-shadow: 0 24px 60px rgba(80, 20, 35, 0.13);
+  animation: tv-card-in 0.3s ease-out;
+}
+
+.tv-spinner {
+  width: clamp(128px, 13vw, 184px);
+  height: clamp(128px, 13vw, 184px);
+}
+
+.tv-spinner-rotor {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tv-spin 2.6s linear infinite;
+}
+
+@keyframes tv-spin {
+  to { transform: rotate(360deg); }
+}
+
+.tv-processing h1 {
+  margin: clamp(18px, 2vw, 28px) 0 0;
+  font-size: clamp(27px, 2.6vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--maroon);
+}
+
+.tv-processing-sub {
+  margin: clamp(8px, 1vw, 14px) 0 0;
+  color: #563c43;
+  font-size: clamp(16px, 1.45vw, 24px);
+  line-height: 1.4;
+}
+
+.tv-progress {
+  position: relative;
+  width: min(72%, 300px);
+  height: 9px;
+  margin-top: clamp(20px, 2.2vw, 32px);
+  border-radius: 999px;
+  background: #f3e3e4;
+  overflow: hidden;
+}
+
+.tv-progress i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -45%;
+  width: 45%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(120, 27, 43, 0.25), var(--maroon) 70%, var(--red));
+  animation: tv-progress-slide 1.5s ease-in-out infinite;
+}
+
+@keyframes tv-progress-slide {
+  0% { left: -45%; }
+  100% { left: 100%; }
+}
+
+.tv-processing-caption {
+  margin: clamp(16px, 1.8vw, 26px) 0 0;
+  color: var(--muted);
+  font-size: clamp(14px, 1.2vw, 20px);
+  line-height: 1.45;
+}
+
+.tv-processing-question {
+  margin: clamp(12px, 1.4vw, 20px) 0 0;
+  max-width: 52ch;
+  color: #77545d;
+  font-size: clamp(14px, 1.25vw, 21px);
+  font-style: italic;
+  line-height: 1.45;
 }
 
 /* ---------- topics strip (idle screen) ---------- */
@@ -614,7 +713,11 @@
   .tv-orb::after,
   .tv-bars i,
   .tv-sound.blocked,
-  .tv-card {
+  .tv-dot.processing,
+  .tv-spinner-rotor,
+  .tv-progress i,
+  .tv-card,
+  .tv-processing {
     animation: none;
   }
 }

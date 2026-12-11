@@ -15,6 +15,7 @@
               "The Main Building is on your left."],
       icon: "📍" })
     AskNEUDisplay.setListening()
+    AskNEUDisplay.setProcessing("Where is the University Clinic located?")
 -->
 <html lang="en">
 <head>
@@ -156,6 +157,23 @@ header {
   box-shadow: 0 0 0 5px rgba(66,166,106,.12);
 }
 
+.status-pill.processing {
+  border-color: rgba(245,179,1,.55);
+  background: rgba(255,248,220,.92);
+  color: #8a6400;
+}
+
+.status-pill.processing .status-dot {
+  background: #f5b301;
+  box-shadow: 0 0 0 5px rgba(245,179,1,.18);
+  animation: dotpulse 1.2s ease-in-out infinite;
+}
+
+@keyframes dotpulse {
+  0%,100% { opacity: 1; }
+  50% { opacity: .45; }
+}
+
 main {
   flex: 1;
   min-height: 0;
@@ -278,6 +296,88 @@ h1 span { color: #a73532; }
 .listen-help {
   color: var(--muted);
   font-size: clamp(15px, 1.2vw, 20px);
+}
+
+/* PROCESSING — shown before any information is released */
+.processing-card {
+  display: none;
+  width: min(100%, 660px);
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: clamp(32px, 4vw, 56px) clamp(24px, 4vw, 64px);
+  background: rgba(255,255,255,.94);
+  border: 1px solid rgba(120,27,43,.12);
+  border-radius: 30px;
+  box-shadow: 0 24px 60px rgba(80,20,35,.13);
+}
+
+.processing-card .spinner {
+  width: clamp(128px, 13vw, 184px);
+  height: clamp(128px, 13vw, 184px);
+}
+
+.processing-card .spinner-rotor {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 2.6s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.processing-card h2 {
+  margin: clamp(18px, 2vw, 28px) 0 0;
+  color: var(--maroon);
+  font-size: clamp(27px, 2.6vw, 44px);
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+
+.processing-sub {
+  margin: clamp(8px, 1vw, 14px) 0 0;
+  color: #563c43;
+  font-size: clamp(16px, 1.45vw, 24px);
+}
+
+.processing-progress {
+  position: relative;
+  width: min(72%, 300px);
+  height: 9px;
+  margin-top: clamp(20px, 2.2vw, 32px);
+  border-radius: 999px;
+  background: #f3e3e4;
+  overflow: hidden;
+}
+
+.processing-progress i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -45%;
+  width: 45%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(120,27,43,.25), var(--maroon) 70%, var(--red));
+  animation: progress-slide 1.5s ease-in-out infinite;
+}
+
+@keyframes progress-slide {
+  0% { left: -45%; }
+  100% { left: 100%; }
+}
+
+.processing-caption {
+  margin: clamp(16px, 1.8vw, 26px) 0 0;
+  color: var(--muted);
+  font-size: clamp(14px, 1.2vw, 20px);
+}
+
+.processing-question {
+  margin: clamp(12px, 1.4vw, 20px) 0 0;
+  max-width: 52ch;
+  color: #77545d;
+  font-size: clamp(14px, 1.25vw, 21px);
+  font-style: italic;
+  line-height: 1.45;
 }
 
 .answer-card {
@@ -439,7 +539,10 @@ footer {
 @media (prefers-reduced-motion: reduce) {
   .voice-orb::before,
   .voice-orb::after,
-  .sound-bars i { animation: none; }
+  .sound-bars i,
+  .processing-card .spinner-rotor,
+  .processing-progress i,
+  .status-pill.processing .status-dot { animation: none; }
 }
 
 @media (max-width: 760px) {
@@ -499,7 +602,7 @@ footer {
     </div>
   </div>
 
-  <div class="status-pill">
+  <div class="status-pill" id="statusPill">
     <span class="status-dot"></span>
     <span id="statusText">CAMPUS INFORMATION ASSISTANT</span>
   </div>
@@ -541,6 +644,23 @@ footer {
       Ask your question using the AskNEU device.
     </p>
 
+  </section>
+
+  <!-- PROCESSING — shown before any information is released -->
+  <section class="processing-card" id="processingView" aria-label="Processing your question">
+    <svg class="spinner" viewBox="0 0 120 120" aria-hidden="true">
+      <g class="spinner-rotor">
+        <g id="spinnerDots"></g>
+        <circle cx="60" cy="60" r="44" fill="none" stroke="#781b2b" stroke-width="10"
+          stroke-linecap="round" pathLength="100" stroke-dasharray="38 62"
+          transform="rotate(-90 60 60)"/>
+      </g>
+    </svg>
+    <h2>Processing Answer...</h2>
+    <p class="processing-sub">Searching the university database for your question</p>
+    <div class="processing-progress" aria-hidden="true"><i></i></div>
+    <p class="processing-caption">Please hold on while we retrieve the information.</p>
+    <p class="processing-question" id="processingQuestion" hidden></p>
   </section>
 
   <!-- ANSWER DISPLAY -->
@@ -610,11 +730,53 @@ const listeningView =
 const answerView =
   document.getElementById("answerView");
 
+const processingView =
+  document.getElementById("processingView");
+
+const statusPill =
+  document.getElementById("statusPill");
+
+// Dotted trail for the processing spinner (fades toward the solid arc).
+(function buildSpinnerDots() {
+  const group = document.getElementById("spinnerDots");
+  const NS = "http://www.w3.org/2000/svg";
+  for (let i = 0; i < 30; i++) {
+    const frac = i / 29;
+    const angle = ((-90 - frac * 220) * Math.PI) / 180;
+    const dot = document.createElementNS(NS, "circle");
+    dot.setAttribute("cx", 60 + Math.cos(angle) * 44);
+    dot.setAttribute("cy", 60 + Math.sin(angle) * 44);
+    dot.setAttribute("r", 2 + frac * 1.5);
+    dot.setAttribute("fill", "#a52d32");
+    dot.setAttribute("opacity", 0.14 + frac * 0.74);
+    group.appendChild(dot);
+  }
+})();
+
+// Show the processing card — call this while an answer is being looked up,
+// before any information is released.
+function setProcessing(question) {
+
+  answerView.style.display = "none";
+  listeningView.style.display = "none";
+  processingView.style.display = "flex";
+
+  statusPill.classList.add("processing");
+  document.getElementById("statusText")
+    .textContent = "PROCESSING ANSWER...";
+
+  const questionEl = document.getElementById("processingQuestion");
+  questionEl.hidden = !question;
+  questionEl.textContent = question ? `“${question}”` : "";
+}
+
 // Return to listening screen
 function setListening() {
 
   answerView.style.display = "none";
+  processingView.style.display = "none";
   listeningView.style.display = "flex";
+  statusPill.classList.remove("processing");
 
   document.getElementById("statusText")
     .textContent = "LISTENING FOR YOUR QUESTION";
@@ -645,7 +807,9 @@ function glyphFor(icon) {
 function showAnswer(data = {}) {
 
   listeningView.style.display = "none";
+  processingView.style.display = "none";
   answerView.style.display = "block";
+  statusPill.classList.remove("processing");
 
   document.getElementById("statusText")
     .textContent = "ANSWER DISPLAY";
@@ -687,6 +851,7 @@ function showAnswer(data = {}) {
 // Functions accessible to your application
 window.AskNEUDisplay = {
   setListening,
+  setProcessing,
   showAnswer
 };
 
