@@ -112,9 +112,13 @@ python -m esptool -p COM3 erase_region 0x9000 0x6000
 
 ## Operating the kiosk
 
-* **Talk**: tap the orb once to start listening, speak, then tap it again to
-  send. While the microphones are open the ring pulses, the voice bars move,
-  and the thin rail under the caption shows how much of the 8 s cap is left.
+* **Talk**: the idle screen is the cream/maroon "Tap to Ask" stage (mini
+  AskNEU logo bubbles, university badge, CONNECTED status pill, maroon orb
+  with a tap indicator). Tap the orb once to start listening, speak, then tap
+  it again to send. The pill follows the state (LISTENING / PROCESSING /
+  TOO SHORT / OFFLINE). While the microphones are open the ring pulses, the
+  voice bars move, and the thin rail under the caption shows how much of the
+  8 s cap is left.
   The microphones open after the start cue (chime, then the spoken
   "Listening."), so wait for the voice before speaking. The second tap closes
   the microphones, plays the falling cue, and flips the orb to the thinking
