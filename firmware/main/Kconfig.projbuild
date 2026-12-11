@@ -14,7 +14,7 @@ config ASKNEU_WIFI_PASSWORD
 
 config ASKNEU_API_BASE_URL
     string "Backend base URL"
-    default "https://ask-neu.vercel.app"
+    default "https://askneu-kiosk.vercel.app"
     help
         Origin only, no trailing slash. The firmware appends /api/ask.
         Point this at http://<lan-ip>:3000 when running the backend locally.
