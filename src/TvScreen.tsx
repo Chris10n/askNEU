@@ -253,6 +253,7 @@ export default function TvScreen() {
   // When the current turn first appeared on screen; drives the processing
   // timeout and the fallback auto-reset below.
   const shownAt = useRef<{ id: number; at: number } | null>(null)
+  const wasWelcome = useRef(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const soundOnRef = useRef(soundOn)
 
@@ -281,6 +282,11 @@ export default function TvScreen() {
     }
   }, [])
 
+  // The TV is the only speaker for answers: devkit audio is input + short
+  // cues. Prefer the server-generated MP3 (playMessage below); this is the
+  // fallback voice for referrals/lists that have no clip. Browsers require a
+  // prior user gesture (the Enable sound tap) before either may sound —
+  // blocked attempts surface as the pulsing "Tap for sound" button.
   const speak = useCallback((text: string) => {
     if (!('speechSynthesis' in window)) return
 
@@ -288,6 +294,21 @@ export default function TvScreen() {
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = 'en-US'
     utterance.rate = 0.95
+    utterance.pitch = 1
+    utterance.volume = 1
+    // Some TV engines stay silent on the implicit default voice; pick an
+    // explicit English voice when the engine offers one.
+    const voices = window.speechSynthesis.getVoices()
+    const voice =
+      voices.find((candidate) => candidate.lang?.toLowerCase() === 'en-us') ??
+      voices.find((candidate) => candidate.lang?.toLowerCase().startsWith('en')) ??
+      voices.find((candidate) => candidate.default)
+    if (voice) {
+      utterance.voice = voice
+    }
+    utterance.onerror = (event) => {
+      console.warn('AskNEU TV speech failed:', event.error)
+    }
     window.speechSynthesis.speak(utterance)
   }, [])
 
@@ -298,6 +319,7 @@ export default function TvScreen() {
 
     if (turn.audioUrl && audio) {
       audio.pause()
+      audio.volume = 1
       if (audio.src !== turn.audioUrl) {
         audio.src = turn.audioUrl
       }
@@ -499,6 +521,16 @@ export default function TvScreen() {
     online &&
     !override &&
     ((state === 'thinking' && !thinkingExpired) || showFallback)
+
+  // Returning to the welcome screen stops any TV voice still playing
+  // (fallback auto-reset, thinking expiry, or clearing an override).
+  useEffect(() => {
+    if (showWelcome && !wasWelcome.current) {
+      audioRef.current?.pause()
+      window.speechSynthesis?.cancel()
+    }
+    wasWelcome.current = showWelcome
+  }, [showWelcome])
 
   const statusText = !online
     ? 'RECONNECTING…'
