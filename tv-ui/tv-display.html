@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<!--
+  AskNEU TV Display — standalone preview page.
+
+  The live TV screen in production is the React route at /tv
+  (src/TvScreen.tsx + src/tv.css), fed by GET /api/tv/latest. This file is
+  the same design as a single self-contained page for quick preview/demo:
+  open it in any browser, then drive it from devtools, e.g.
+
+    AskNEUDisplay.showAnswer({ type: "School Direction",
+      title: "How do I get to the Main Building?",
+      text: "The Main Building is near the main entrance.",
+      steps: ["Enter through the Main Gate.",
+              "Walk straight along the pathway.",
+              "The Main Building is on your left."],
+      icon: "📍" })
+    AskNEUDisplay.setListening()
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AskNEU | TV Display</title>
+<link rel="icon" type="image/png" href="askneu-logo.png">
+
+<style>
+:root {
+  --maroon: #781b2b;
+  --deep: #4e1020;
+  --red: #a52d32;
+  --cream: #fffaf6;
+  --blush: #f7e8e4;
+  --muted: #8a6870;
+  --green: #42a66a;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow: hidden;
+  color: var(--deep);
+  font-family: "Segoe UI", Arial, sans-serif;
+  background:
+    radial-gradient(ellipse at 80% 35%,
+      rgba(255,255,255,.98) 0 18%,
+      transparent 55%),
+    linear-gradient(135deg,
+      #fffaf8, #f9efed 54%, #f2e3e1);
+}
+
+.screen {
+  position: relative;
+  width: 100vw;
+  min-height: 100vh;
+  padding: clamp(22px, 3vw, 48px)
+           clamp(28px, 5vw, 84px) 28px;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+}
+
+.screen::before,
+.screen::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.screen::before {
+  width: 60vw;
+  height: 40vh;
+  left: -9vw;
+  top: -22vh;
+  background: linear-gradient(
+    120deg, var(--deep), var(--maroon), #c65b3c
+  );
+  border-radius: 0 0 65% 12%;
+  transform: rotate(-5deg);
+}
+
+.screen::after {
+  width: 50vw;
+  height: 24vh;
+  right: -12vw;
+  bottom: -15vh;
+  background: linear-gradient(
+    130deg, #e7a04a, #a52d32, var(--deep)
+  );
+  border-radius: 70% 0 0 0;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 88px;
+  gap: 24px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+/* White badge keeps the logo's maroon bubble crisp on the maroon shape. */
+.logo-badge {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 22%;
+  background: rgba(255,255,255,.96);
+  box-shadow: 0 10px 28px rgba(78,16,32,.28);
+}
+
+.brand img {
+  width: clamp(84px, 8vw, 132px);
+  height: clamp(84px, 8vw, 132px);
+  object-fit: contain;
+  display: block;
+  /* The PNG has transparent margins; scale so the bubbles fill the badge. */
+  transform: scale(1.16);
+}
+
+.university {
+  color: #fff9f4;
+  font-family: Georgia, serif;
+  font-size: clamp(13px, 1.25vw, 20px);
+  line-height: 1.12;
+  letter-spacing: .08em;
+  text-shadow: 0 1px 3px var(--deep), 0 0 14px rgba(78,16,32,.6);
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border: 1px solid rgba(120,27,43,.22);
+  border-radius: 999px;
+  background: rgba(255,255,255,.72);
+  color: var(--maroon);
+  font-size: clamp(12px, 1vw, 16px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 5px rgba(66,166,106,.12);
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+main::-webkit-scrollbar { display: none; }
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 10px 0 20px;
+}
+
+.eyebrow {
+  color: var(--muted);
+  font-size: clamp(12px, 1vw, 17px);
+  font-weight: 800;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(44px, 5.3vw, 86px);
+  line-height: 1.04;
+  letter-spacing: -.055em;
+  color: var(--deep);
+}
+
+h1 span { color: #a73532; }
+
+.subtitle {
+  margin: 14px 0 30px;
+  color: #77545d;
+  font-size: clamp(18px, 1.65vw, 28px);
+  font-weight: 550;
+}
+
+.listening-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 330px;
+}
+
+.voice-orb {
+  width: clamp(150px, 17vw, 260px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: radial-gradient(
+    circle at 35% 25%,
+    #a9363b, var(--maroon) 58%, #54101f
+  );
+  border: 9px solid white;
+  box-shadow:
+    0 0 0 12px rgba(120,27,43,.07),
+    0 18px 45px rgba(91,22,39,.2);
+}
+
+.voice-orb::before,
+.voice-orb::after {
+  content: "";
+  position: absolute;
+  inset: -26px;
+  border: 2px solid rgba(165,45,50,.15);
+  border-radius: 50%;
+  animation: pulse 2.5s ease-out infinite;
+}
+
+.voice-orb::after {
+  animation-delay: 1.25s;
+}
+
+.mic-icon {
+  width: 32%;
+  height: 42%;
+  color: white;
+}
+
+.sound-bars {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 58px;
+  margin-top: 26px;
+}
+
+.sound-bars i {
+  display: block;
+  width: 8px;
+  height: 22px;
+  border-radius: 99px;
+  background: #d78d91;
+  animation: wave 1s ease-in-out infinite;
+}
+
+.sound-bars i:nth-child(2n) {
+  animation-delay: .15s;
+  height: 38px;
+}
+
+.sound-bars i:nth-child(3n) {
+  animation-delay: .3s;
+  height: 52px;
+}
+
+.listen-label {
+  margin: 8px 0 5px;
+  font-size: clamp(25px, 2.2vw, 36px);
+  font-weight: 800;
+}
+
+.listen-help {
+  color: var(--muted);
+  font-size: clamp(15px, 1.2vw, 20px);
+}
+
+.answer-card {
+  display: none;
+  width: min(100%, 1120px);
+  text-align: left;
+  overflow: hidden;
+  background: rgba(255,255,255,.91);
+  border: 1px solid rgba(120,27,43,.16);
+  border-radius: 28px;
+  box-shadow: 0 20px 55px rgba(80,20,35,.12);
+}
+
+.answer-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 30px;
+  color: white;
+  background: linear-gradient(
+    100deg, var(--deep), var(--maroon)
+  );
+}
+
+.answer-head .symbol { font-size: 30px; }
+.answer-head h2 { margin: 0; font-size: clamp(22px, 2vw, 32px); }
+
+.answer-body {
+  padding: clamp(24px, 3vw, 42px);
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  gap: 32px;
+  align-items: center;
+}
+
+.answer-icon {
+  width: 160px;
+  height: 160px;
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+  background: var(--blush);
+  color: var(--maroon);
+  font-size: 72px;
+}
+
+.answer-content h3 {
+  margin: 0 0 12px;
+  font-size: clamp(25px, 2.2vw, 36px);
+}
+
+.answer-content p {
+  margin: 0;
+  color: #563c43;
+  font-size: clamp(18px, 1.55vw, 25px);
+  line-height: 1.55;
+}
+
+.steps {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+
+.steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  color: #563c43;
+  font-size: clamp(17px, 1.4vw, 23px);
+  line-height: 1.4;
+}
+
+.steps b {
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: var(--maroon);
+}
+
+.topics {
+  width: min(100%, 1260px);
+  margin: 18px auto 0;
+  padding: 20px 28px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  border: 1px solid rgba(120,27,43,.1);
+  border-radius: 24px;
+  background: rgba(255,255,255,.77);
+  box-shadow: 0 12px 35px rgba(80,20,35,.06);
+}
+
+.topic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #64303d;
+  font-size: clamp(14px, 1.2vw, 19px);
+  font-weight: 750;
+  padding: 10px;
+}
+
+.topic .ico { font-size: 27px; }
+
+footer {
+  text-align: center;
+  color: #875c63;
+  font-size: clamp(11px, .9vw, 14px);
+  letter-spacing: .2em;
+  font-weight: 700;
+  padding-top: 18px;
+}
+
+@keyframes pulse {
+  0% { transform: scale(.88); opacity: .65; }
+  100% { transform: scale(1.18); opacity: 0; }
+}
+
+@keyframes wave {
+  0%,100% { transform: scaleY(.55); opacity: .65; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-orb::before,
+  .voice-orb::after,
+  .sound-bars i { animation: none; }
+}
+
+@media (max-width: 760px) {
+  body { overflow: auto; }
+
+  .screen {
+    min-height: 100vh;
+    padding: 16px;
+  }
+
+  header { min-height: 72px; }
+
+  .brand { gap: 8px; }
+  .brand img { width: 64px; height: 64px; }
+  .university { font-size: 10px; }
+
+  .status-pill {
+    padding: 8px 11px;
+    font-size: 10px;
+  }
+
+  main { padding: 32px 0 12px; }
+
+  .listening-area { min-height: 270px; }
+
+  .answer-body {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .answer-icon {
+    width: 90px;
+    height: 90px;
+    font-size: 42px;
+  }
+
+  .topics {
+    grid-template-columns: repeat(2, 1fr);
+    padding: 12px;
+  }
+
+  .topic { justify-content: flex-start; }
+}
+</style>
+</head>
+
+<body>
+<div class="screen">
+
+<header>
+  <div class="brand">
+    <span class="logo-badge">
+      <img src="askneu-logo.png" alt="AskNEU Logo">
+    </span>
+    <div class="university">
+      NEW ERA<br>UNIVERSITY
+    </div>
+  </div>
+
+  <div class="status-pill">
+    <span class="status-dot"></span>
+    <span id="statusText">CAMPUS INFORMATION ASSISTANT</span>
+  </div>
+</header>
+
+<main>
+  <p class="eyebrow">Welcome to New Era University</p>
+
+  <h1>Welcome to <span>AskNEU</span></h1>
+
+  <p class="subtitle">Your Smart Campus Assistant</p>
+
+  <!-- LISTENING SCREEN -->
+  <section class="listening-area" id="listeningView">
+
+    <div class="voice-orb">
+      <svg class="mic-icon" viewBox="0 0 64 88"
+        fill="none" xmlns="http://www.w3.org/2000/svg">
+
+        <rect x="21" y="3" width="22" height="49"
+          rx="11" stroke="currentColor" stroke-width="5"/>
+
+        <path d="M10 39V43C10 59 20 69 32 69C44 69 54 59 54 43V39M32 69V83M20 83H44"
+          stroke="currentColor" stroke-width="5"
+          stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div class="sound-bars">
+      <i></i><i></i><i></i><i></i>
+      <i></i><i></i><i></i>
+    </div>
+
+    <div class="listen-label" id="listenLabel">
+      Listening...
+    </div>
+
+    <p class="listen-help" id="listenHelp">
+      Ask your question using the AskNEU device.
+    </p>
+
+  </section>
+
+  <!-- ANSWER DISPLAY -->
+  <section class="answer-card" id="answerView">
+
+    <div class="answer-head">
+      <span class="symbol" id="answerSymbol">ℹ</span>
+      <h2 id="answerType">AskNEU Response</h2>
+    </div>
+
+    <div class="answer-body">
+
+      <div class="answer-icon" id="answerIcon">ℹ</div>
+
+      <div class="answer-content">
+
+        <h3 id="answerTitle">
+          Your answer will appear here.
+        </h3>
+
+        <p id="answerText">
+          Ask a question through the microphone on the
+          ESP32-S3-BOX-3.
+        </p>
+
+        <ol class="steps" id="answerSteps"></ol>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- INFORMATION CATEGORIES -->
+  <section class="topics">
+
+    <div class="topic">
+      <span class="ico">❔</span> FAQs
+    </div>
+
+    <div class="topic">
+      <span class="ico">▤</span> Office Directory
+    </div>
+
+    <div class="topic">
+      <span class="ico">🎓</span> Enrollment
+    </div>
+
+    <div class="topic">
+      <span class="ico">ⓘ</span> Campus Information
+    </div>
+
+  </section>
+</main>
+
+<footer>
+  NEW ERA UNIVERSITY &nbsp; • &nbsp;
+  LEARN &nbsp; • &nbsp;
+  GROW &nbsp; • &nbsp;
+  ACHIEVE
+</footer>
+
+</div>
+
+<script>
+const listeningView =
+  document.getElementById("listeningView");
+
+const answerView =
+  document.getElementById("answerView");
+
+// Return to listening screen
+function setListening() {
+
+  answerView.style.display = "none";
+  listeningView.style.display = "flex";
+
+  document.getElementById("statusText")
+    .textContent = "LISTENING FOR YOUR QUESTION";
+
+  document.getElementById("listenLabel")
+    .textContent = "Listening...";
+
+  document.getElementById("listenHelp")
+    .textContent =
+      "Ask your question using the AskNEU device.";
+}
+
+// Display answer from the backend or ESP32
+function showAnswer(data = {}) {
+
+  listeningView.style.display = "none";
+  answerView.style.display = "block";
+
+  document.getElementById("statusText")
+    .textContent = "ANSWER DISPLAY";
+
+  document.getElementById("answerType")
+    .textContent = data.type || "AskNEU Response";
+
+  document.getElementById("answerTitle")
+    .textContent =
+      data.title || "Here is the information you requested.";
+
+  document.getElementById("answerText")
+    .textContent = data.text || "";
+
+  document.getElementById("answerSymbol")
+    .textContent = data.icon || "ℹ";
+
+  document.getElementById("answerIcon")
+    .textContent = data.icon || "ℹ";
+
+  const steps =
+    document.getElementById("answerSteps");
+
+  steps.innerHTML = "";
+
+  (data.steps || []).forEach((step, index) => {
+
+    const li = document.createElement("li");
+    const number = document.createElement("b");
+    const content = document.createElement("span");
+
+    number.textContent = index + 1;
+    content.textContent = step;
+
+    li.append(number, content);
+    steps.appendChild(li);
+
+  });
+}
+
+// Functions accessible to your application
+window.AskNEUDisplay = {
+  setListening,
+  showAnswer
+};
+
+// Initial TV state
+setListening();
+
+/*
+EXAMPLE:
+
+AskNEUDisplay.showAnswer({
+  type: "School Direction",
+  title: "How do I get to the Main Building?",
+  text: "The Main Building is near the main entrance.",
+  steps: [
+    "Enter through the Main Gate.",
+    "Walk straight along the pathway.",
+    "The Main Building is on your left."
+  ],
+  icon: "📍"
+});
+
+Return to listening:
+
+AskNEUDisplay.setListening();
+
+*/
+</script>
+
+</body>
+</html>

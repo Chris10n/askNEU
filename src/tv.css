@@ -1,34 +1,57 @@
-/* Full-screen TV surface. Everything scales with the viewport so the same page
-   reads well on a 24" lobby panel and on a 1080p TV across the room. */
+/* Full-screen TV surface for /tv.
+   Cream/maroon design that scales with the viewport so the same page reads
+   well on a 24" lobby panel, a 1080p TV across the room, and a 4K screen.
+   The ESP32-S3-BOX-3 is the microphone; this screen only displays + speaks. */
 
 .tv {
-  --tv-ink: #fff7ea;
-  --tv-muted: #e0c6b6;
-  --tv-gold: #f9df85;
-  --tv-green: #8fe0a4;
-  --tv-maroon: #7d2009;
-  --tv-line: rgba(249, 223, 133, 0.18);
+  --maroon: #781b2b;
+  --deep: #4e1020;
+  --red: #a52d32;
+  --cream: #fffaf6;
+  --blush: #f7e8e4;
+  --muted: #8a6870;
+  --green: #42a66a;
 
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
-  padding: clamp(20px, 2.6vw, 56px) clamp(24px, 3.4vw, 72px);
-  color: var(--tv-ink);
-  font-family: Poppins, 'Segoe UI', sans-serif;
+  padding: clamp(18px, 2.4vw, 44px) clamp(28px, 4.5vw, 84px) clamp(16px, 1.8vw, 30px);
+  color: var(--deep);
+  font-family: Poppins, 'Segoe UI', Arial, sans-serif;
   background:
-    radial-gradient(120% 95% at 12% -10%, #5a1a08 0%, transparent 52%),
-    radial-gradient(90% 80% at 100% 0%, #2d1746 0%, transparent 45%),
-    linear-gradient(160deg, #1d0d09 0%, #120806 65%, #0d0504 100%);
+    radial-gradient(ellipse at 80% 35%, rgba(255, 255, 255, 0.98) 0 18%, transparent 55%),
+    linear-gradient(135deg, #fffaf8, #f9efed 54%, #f2e3e1);
   overflow: hidden;
+  isolation: isolate;
 }
 
+/* Maroon corner shapes, kept behind the content. */
+.tv::before,
 .tv::after {
   content: '';
   position: absolute;
-  inset: 0;
+  z-index: -1;
   pointer-events: none;
-  background: radial-gradient(85% 70% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
+}
+
+.tv::before {
+  width: 60vw;
+  height: 40vh;
+  left: -9vw;
+  top: -22vh;
+  background: linear-gradient(120deg, var(--deep), var(--maroon), #c65b3c);
+  border-radius: 0 0 65% 12%;
+  transform: rotate(-5deg);
+}
+
+.tv::after {
+  width: 50vw;
+  height: 26vh;
+  right: -12vw;
+  bottom: -16vh;
+  background: linear-gradient(130deg, #e7a04a, #a52d32, var(--deep));
+  border-radius: 70% 0 0 0;
 }
 
 /* ---------- header ---------- */
@@ -40,87 +63,118 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding-bottom: clamp(12px, 1.4vw, 26px);
-  border-bottom: 1px solid var(--tv-line);
+  min-height: clamp(76px, 8vw, 132px);
 }
 
 .tv-brand {
   display: flex;
-  align-items: baseline;
-  gap: clamp(12px, 1.4vw, 24px);
-  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(14px, 1.6vw, 24px);
+  min-width: 0;
 }
 
-.tv-name {
-  font-size: clamp(26px, 2.4vw, 44px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--tv-gold);
+/* White badge so the maroon bubble of the logo stays crisp on the maroon shape. */
+.tv-logo-badge {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 22%;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 10px 28px rgba(78, 16, 32, 0.28);
 }
 
-.tv-tagline {
-  font-size: clamp(13px, 1.05vw, 20px);
-  color: var(--tv-muted);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.tv-logo {
+  width: clamp(84px, 8vw, 134px);
+  height: clamp(84px, 8vw, 134px);
+  object-fit: contain;
+  display: block;
+  /* The PNG has transparent margins; scale so the bubbles fill the badge. */
+  transform: scale(1.16);
 }
 
-.tv-status {
+.tv-university {
+  color: #fff9f4;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(13px, 1.35vw, 22px);
+  line-height: 1.12;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 3px var(--deep), 0 0 14px rgba(78, 16, 32, 0.6);
+  white-space: nowrap;
+}
+
+.tv-head-right {
   display: flex;
   align-items: center;
-  gap: clamp(10px, 1.2vw, 24px);
+  gap: clamp(10px, 1.2vw, 20px);
   flex-wrap: wrap;
   justify-content: flex-end;
 }
 
+.tv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: clamp(9px, 0.9vw, 14px) clamp(14px, 1.4vw, 22px);
+  border: 1px solid rgba(120, 27, 43, 0.22);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--maroon);
+  font-size: clamp(11px, 0.95vw, 16px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 8px 24px rgba(80, 20, 35, 0.08);
+  white-space: nowrap;
+}
+
+.tv-dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 5px rgba(66, 166, 106, 0.14);
+}
+
+.tv-dot.offline {
+  background: var(--red);
+  box-shadow: 0 0 0 5px rgba(165, 45, 50, 0.14);
+}
+
 .tv-sound {
   appearance: none;
-  border: 1px solid var(--tv-line);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(120, 27, 43, 0.35);
   border-radius: 999px;
-  padding: 0.5em 1.1em;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--tv-gold);
+  padding: clamp(9px, 0.9vw, 14px) clamp(14px, 1.4vw, 22px);
+  background: var(--maroon);
+  color: #fff;
   font: inherit;
-  font-size: clamp(12px, 0.95vw, 17px);
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  font-size: clamp(11px, 0.95vw, 16px);
+  font-weight: 700;
+  letter-spacing: 0.03em;
   cursor: pointer;
+  box-shadow: 0 10px 26px rgba(120, 27, 43, 0.28);
+  white-space: nowrap;
 }
 
 .tv-sound:hover,
 .tv-sound:focus-visible {
-  background: rgba(255, 255, 255, 0.12);
-  outline: 2px solid var(--tv-gold);
-  outline-offset: 3px;
+  background: var(--deep);
+  outline: 3px solid rgba(165, 45, 50, 0.45);
+  outline-offset: 2px;
 }
 
 .tv-sound.blocked {
-  border-color: var(--tv-gold);
-  color: var(--tv-ink);
-  background: rgba(249, 223, 133, 0.14);
+  background: var(--red);
+  animation: tv-sound-pulse 1.4s ease-in-out infinite;
 }
 
-.tv-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: clamp(12px, 0.95vw, 17px);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--tv-green);
-}
-
-.tv-signal {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 14px currentColor;
-}
-
-.tv-live.offline {
-  color: #f0a184;
+@keyframes tv-sound-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
 }
 
 /* ---------- stage ---------- */
@@ -129,200 +183,317 @@
   position: relative;
   z-index: 1;
   flex: 1;
+  min-height: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: clamp(16px, 2.2vw, 44px) 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--tv-line) transparent;
-}
-
-.tv-idle,
-.tv-waiting {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   text-align: center;
-  gap: clamp(10px, 1.1vw, 20px);
-  max-width: 30ch;
+  padding: clamp(8px, 1.2vw, 22px) 0 clamp(10px, 1.4vw, 24px);
+  overflow-y: auto;
+  /* No visible scrollbar on a TV nobody can reach; answers are sized to fit
+     and the stage still scrolls with a remote wheel if one runs long. */
+  scrollbar-width: none;
 }
 
-.tv-idle h1,
-.tv-waiting h1 {
-  font-size: clamp(34px, 3.6vw, 74px);
-  line-height: 1.1;
-  font-weight: 600;
-  margin: 0;
-}
-
-.tv-idle p,
-.tv-waiting p {
-  font-size: clamp(16px, 1.35vw, 28px);
-  line-height: 1.45;
-  color: var(--tv-muted);
-  margin: 0;
-}
-
-.tv-waiting h1 {
-  color: var(--tv-gold);
-}
-
-/* Mic glyph, drawn in CSS so the screen has no extra asset to load. */
-
-.tv-mic {
-  position: relative;
-  width: clamp(64px, 5.4vw, 108px);
-  height: clamp(64px, 5.4vw, 108px);
-  border-radius: 50%;
-  background: var(--tv-maroon);
-  box-shadow: 0 0 0 10px rgba(125, 32, 9, 0.28), 0 18px 44px rgba(125, 32, 9, 0.45);
-}
-
-.tv-mic::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 26%;
-  width: 22%;
-  height: 38%;
-  transform: translateX(-50%);
-  border-radius: 999px;
-  background: var(--tv-ink);
-}
-
-.tv-mic::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 22%;
-  width: 44%;
-  height: 26%;
-  transform: translateX(-50%);
-  border: 0.55vw solid var(--tv-ink);
-  border-top-color: transparent;
-  border-bottom-left-radius: 999px;
-  border-bottom-right-radius: 999px;
-  box-sizing: border-box;
-}
-
-.tv-dots {
-  display: inline-flex;
-  gap: 12px;
-}
-
-.tv-dots i {
-  width: clamp(12px, 1.1vw, 20px);
-  height: clamp(12px, 1.1vw, 20px);
-  border-radius: 50%;
-  background: var(--tv-gold);
-  animation: tv-bounce 1.2s ease-in-out infinite;
-}
-
-.tv-dots i:nth-child(2) { animation-delay: 0.15s; }
-.tv-dots i:nth-child(3) { animation-delay: 0.3s; }
-
-@keyframes tv-bounce {
-  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
-  40% { opacity: 1; transform: translateY(-6px); }
-}
-
-/* ---------- finished turn ---------- */
-
-.tv-turn {
-  width: min(100%, 1500px);
-  display: flex;
-  flex-direction: column;
-  gap: clamp(10px, 1.2vw, 22px);
+.tv-stage::-webkit-scrollbar {
+  display: none;
 }
 
 .tv-eyebrow {
   margin: 0;
-  font-size: clamp(12px, 1vw, 19px);
-  font-weight: 600;
-  letter-spacing: 0.16em;
+  color: var(--muted);
+  font-size: clamp(11px, 1vw, 17px);
+  font-weight: 800;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--tv-gold);
 }
 
-.tv-question {
-  margin: 0;
+.tv-title {
+  margin: clamp(6px, 0.8vw, 14px) 0 0;
+  font-size: clamp(40px, 5vw, 92px);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  font-weight: 700;
+  color: var(--deep);
+}
+
+.tv-title span {
+  color: #a73532;
+}
+
+.tv-subtitle {
+  margin: clamp(8px, 1vw, 16px) 0 0;
+  color: #77545d;
+  font-size: clamp(17px, 1.6vw, 28px);
+  font-weight: 550;
+}
+
+/* ---------- listening / thinking ---------- */
+
+.tv-listening {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: clamp(17px, 1.5vw, 32px);
-  line-height: 1.35;
-  color: var(--tv-muted);
+  align-items: center;
+  margin-top: clamp(16px, 2.2vw, 36px);
 }
 
-.tv-question span {
-  font-size: 0.62em;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(224, 198, 182, 0.6);
+.tv-orb {
+  width: clamp(140px, 15vw, 248px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: radial-gradient(circle at 35% 25%, #a9363b, var(--maroon) 58%, #54101f);
+  border: clamp(6px, 0.7vw, 9px) solid #fff;
+  box-shadow:
+    0 0 0 12px rgba(120, 27, 43, 0.07),
+    0 18px 45px rgba(91, 22, 39, 0.2);
 }
 
-.tv-answer {
+.tv-orb::before,
+.tv-orb::after {
+  content: '';
+  position: absolute;
+  inset: clamp(-28px, -2vw, -20px);
+  border: 2px solid rgba(165, 45, 50, 0.16);
+  border-radius: 50%;
+  animation: tv-pulse 2.5s ease-out infinite;
+}
+
+.tv-orb::after {
+  animation-delay: 1.25s;
+}
+
+/* While thinking, the rings hurry a little. */
+.tv-orb.thinking::before,
+.tv-orb.thinking::after {
+  animation-duration: 1.4s;
+}
+
+.tv-mic-icon {
+  width: 32%;
+  height: 42%;
+  color: #fff;
+}
+
+.tv-bars {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: clamp(44px, 4.4vw, 58px);
+  margin-top: clamp(18px, 2vw, 28px);
+}
+
+.tv-bars i {
+  display: block;
+  width: 8px;
+  height: 22px;
+  border-radius: 99px;
+  background: #d78d91;
+  animation: tv-wave 1s ease-in-out infinite;
+}
+
+.tv-bars i:nth-child(2n) { animation-delay: 0.15s; height: 38px; }
+.tv-bars i:nth-child(3n) { animation-delay: 0.3s; height: 52px; }
+.tv-bars i:nth-child(4n) { animation-delay: 0.45s; height: 30px; }
+.tv-bars i:nth-child(5n) { animation-delay: 0.6s; height: 44px; }
+.tv-bars.fast i { animation-duration: 0.55s; }
+
+.tv-listen-label {
+  margin: clamp(6px, 0.8vw, 12px) 0 5px;
+  font-size: clamp(24px, 2.1vw, 36px);
+  font-weight: 800;
+  color: var(--deep);
+}
+
+.tv-listen-help {
   margin: 0;
-  font-size: clamp(28px, 2.9vw, 62px);
-  line-height: 1.22;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: clamp(14px, 1.2vw, 20px);
+  line-height: 1.45;
+}
+
+.tv-asked-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.68em;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(138, 104, 112, 0.75);
+}
+
+@keyframes tv-pulse {
+  0% { transform: scale(0.88); opacity: 0.65; }
+  100% { transform: scale(1.18); opacity: 0; }
+}
+
+@keyframes tv-wave {
+  0%, 100% { transform: scaleY(0.55); opacity: 0.65; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+/* ---------- topics strip (idle screen) ---------- */
+
+.tv-topics {
+  width: min(100%, 1260px);
+  margin: clamp(20px, 2.4vw, 36px) auto 0;
+  padding: clamp(14px, 1.6vw, 22px) clamp(18px, 2vw, 30px);
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  border: 1px solid rgba(120, 27, 43, 0.1);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 12px 35px rgba(80, 20, 35, 0.06);
+}
+
+.tv-topic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #64303d;
+  font-size: clamp(14px, 1.15vw, 19px);
+  font-weight: 750;
+  padding: 8px 6px;
+  white-space: nowrap;
+}
+
+.tv-topic-ico {
+  font-size: clamp(22px, 1.9vw, 29px);
+  line-height: 1;
+}
+
+/* ---------- answer card ---------- */
+
+.tv-card {
+  width: min(100%, 1180px);
+  margin: auto 0;
+  text-align: left;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(120, 27, 43, 0.16);
+  border-radius: clamp(20px, 2vw, 28px);
+  box-shadow: 0 20px 55px rgba(80, 20, 35, 0.14);
+  animation: tv-card-in 0.35s ease-out;
+}
+
+@keyframes tv-card-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.tv-card-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: clamp(16px, 1.8vw, 24px) clamp(20px, 2.4vw, 32px);
+  color: #fff;
+  background: linear-gradient(100deg, var(--deep), var(--maroon));
+}
+
+.tv-card-symbol {
+  font-size: clamp(24px, 2vw, 32px);
+  line-height: 1;
+}
+
+.tv-card-head h2 {
+  margin: 0;
+  font-size: clamp(21px, 1.9vw, 32px);
+  font-weight: 700;
+}
+
+.tv-card-time {
+  margin-left: auto;
+  font-size: clamp(13px, 1vw, 17px);
   font-weight: 600;
-  color: var(--tv-ink);
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+.tv-card-body {
+  padding: clamp(20px, 2.6vw, 40px);
+  display: grid;
+  grid-template-columns: clamp(120px, 13vw, 180px) 1fr;
+  gap: clamp(20px, 2.6vw, 36px);
+  align-items: center;
+}
+
+.tv-card-icon {
+  width: 100%;
+  aspect-ratio: 1;
+  max-width: 168px;
+  border-radius: clamp(18px, 1.8vw, 24px);
+  display: grid;
+  place-items: center;
+  background: var(--blush);
+  color: var(--maroon);
+  font-size: clamp(52px, 5vw, 76px);
+  line-height: 1;
+}
+
+.tv-card-content h3 {
+  margin: 0 0 10px;
+  font-size: clamp(24px, 2.1vw, 36px);
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--deep);
+}
+
+.tv-card-text {
+  margin: 0;
+  color: #563c43;
+  font-size: clamp(19px, 1.65vw, 27px);
+  line-height: 1.5;
   text-wrap: balance;
 }
 
 /* Longer staff answers step down so the full text stays on a 1080p TV. */
-.tv-turn.cozy .tv-answer {
-  font-size: clamp(24px, 2.2vw, 46px);
+.tv-card.cozy .tv-card-text {
+  font-size: clamp(18px, 1.4vw, 23px);
 }
 
-.tv-turn.dense .tv-answer {
-  font-size: clamp(20px, 1.62vw, 33px);
-  line-height: 1.32;
+.tv-card.dense .tv-card-text {
+  font-size: clamp(16px, 1.2vw, 20px);
+  line-height: 1.45;
 }
 
-.tv-turn.cozy .tv-question,
-.tv-turn.dense .tv-question {
-  font-size: clamp(15px, 1.1vw, 24px);
+.tv-card.cozy .tv-card-content h3,
+.tv-card.dense .tv-card-content h3 {
+  font-size: clamp(20px, 1.7vw, 28px);
 }
 
-.tv-office {
-  margin-top: clamp(6px, 1vw, 18px);
-  padding: clamp(14px, 1.4vw, 28px) clamp(16px, 1.6vw, 32px);
-  border: 1px solid var(--tv-line);
-  border-left: 4px solid var(--tv-gold);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
+.tv-steps {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+
+.tv-steps li {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: clamp(16px, 2vw, 48px);
-  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+  color: #563c43;
+  font-size: clamp(16px, 1.35vw, 22px);
+  line-height: 1.4;
 }
 
-.tv-office h2 {
-  margin: 0;
-  font-size: clamp(19px, 1.6vw, 34px);
-  font-weight: 600;
-}
-
-.tv-office dl {
-  display: flex;
-  gap: clamp(18px, 2.4vw, 56px);
-  margin: 0;
-}
-
-.tv-office dt {
-  font-size: clamp(11px, 0.8vw, 15px);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(224, 198, 182, 0.6);
-}
-
-.tv-office dd {
-  margin: 2px 0 0;
-  font-size: clamp(15px, 1.2vw, 25px);
-  font-weight: 500;
+.tv-steps b {
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--maroon);
+  font-size: 16px;
 }
 
 /* ---------- footer ---------- */
@@ -334,14 +505,91 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding-top: clamp(10px, 1.2vw, 22px);
-  border-top: 1px solid var(--tv-line);
-  font-size: clamp(12px, 0.9vw, 17px);
-  color: rgba(224, 198, 182, 0.62);
+  flex-wrap: wrap;
+  padding-top: clamp(12px, 1.3vw, 20px);
+  color: #875c63;
+  font-size: clamp(11px, 0.9vw, 14px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.tv-foot-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 250, 246, 0.88);
+  box-shadow: 0 6px 20px rgba(80, 20, 35, 0.12);
+  letter-spacing: 0.02em;
+  font-weight: 600;
+}
+
+.tv-clock {
+  color: var(--maroon);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- small screens / portrait panels ---------- */
+
+@media (max-width: 820px) {
+  .tv-head {
+    align-items: flex-start;
+  }
+
+  .tv-logo {
+    width: 64px;
+    height: 64px;
+  }
+
+  .tv-university {
+    font-size: 11px;
+  }
+
+  .tv-pill,
+  .tv-sound {
+    font-size: 11px;
+    padding: 8px 12px;
+  }
+
+  .tv-card-body {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .tv-card-icon {
+    width: 88px;
+    font-size: 42px;
+  }
+
+  .tv-topics {
+    grid-template-columns: repeat(2, 1fr);
+    padding: 12px;
+  }
+
+  .tv-topic {
+    justify-content: flex-start;
+  }
+
+  .tv-foot {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .tv-foot-meta {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tv-dots i {
+  .tv-orb::before,
+  .tv-orb::after,
+  .tv-bars i,
+  .tv-sound.blocked,
+  .tv-card {
     animation: none;
   }
 }

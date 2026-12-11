@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import './tv.css'
+import logo from './assets/askneu-logo.png'
 
 // The TV half of the kiosk. The ESP32 is the microphone: it sends the question
 // and nothing else. This screen polls the last turn, renders the answer large
@@ -18,11 +19,39 @@ type TvMessage = {
   createdAt: string
 }
 
+// The standalone TV page (tv-ui/tv-display.html) exposes this same API so a
+// page can be driven by hand for a demo: AskNEUDisplay.showAnswer({...}) /
+// AskNEUDisplay.setListening(). On the live screen it renders an override
+// card until the next real turn arrives from the backend.
+type DisplayOverride = {
+  type?: string
+  title?: string
+  text?: string
+  steps?: string[]
+  icon?: string
+}
+
+declare global {
+  interface Window {
+    AskNEUDisplay?: {
+      showAnswer: (data?: DisplayOverride) => void
+      setListening: () => void
+    }
+  }
+}
+
 const POLL_MS = 1200
 // A kiosk that dies mid-question must not leave the TV on "Finding your
 // answer…" forever.
 const STATE_TTL_MS = 45_000
 const SOUND_KEY = 'askneu.tv.sound'
+
+const TOPICS = [
+  { icon: '❔', label: 'FAQs' },
+  { icon: '▤', label: 'Office Directory' },
+  { icon: '🎓', label: 'Enrollment' },
+  { icon: 'ⓘ', label: 'Campus Information' },
+]
 
 function readSoundPreference() {
   try {
@@ -32,16 +61,20 @@ function readSoundPreference() {
   }
 }
 
-// Staff answers vary from one line to a paragraph. Scaling the headline to the
-// text keeps a short answer dramatic and a long one fully on screen, with no
-// scrollbar on a TV nobody can reach.
-function turnClass(answer: string | null) {
+// Staff answers vary from one line to a paragraph. Scaling the card text to
+// the length keeps a short answer dramatic and a long one fully on screen,
+// with no page-level scrollbar on a TV nobody can reach.
+function turnClass(answer: string | null | undefined) {
   const length = answer?.length ?? 0
 
-  if (length > 240) return 'tv-turn dense'
-  if (length > 140) return 'tv-turn cozy'
+  if (length > 240) return 'tv-card dense'
+  if (length > 140) return 'tv-card cozy'
 
-  return 'tv-turn'
+  return 'tv-card'
+}
+
+function formatTime(date: Date) {
+  return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 
 export default function TvScreen() {
@@ -50,6 +83,7 @@ export default function TvScreen() {
   const [now, setNow] = useState(() => Date.now())
   const [soundOn, setSoundOn] = useState(readSoundPreference)
   const [soundBlocked, setSoundBlocked] = useState(false)
+  const [override, setOverride] = useState<DisplayOverride | null>(null)
   const lastId = useRef<number | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const soundOnRef = useRef(soundOn)
@@ -64,6 +98,18 @@ export default function TvScreen() {
     document.title = 'AskNEU · TV'
     return () => {
       document.title = previous
+    }
+  }, [])
+
+  // Bridge for the standalone page's API (see DisplayOverride above). The
+  // override only lasts until the next real poll result replaces it.
+  useEffect(() => {
+    window.AskNEUDisplay = {
+      showAnswer: (data = {}) => setOverride(data),
+      setListening: () => setOverride(null),
+    }
+    return () => {
+      delete window.AskNEUDisplay
     }
   }, [])
 
@@ -128,6 +174,7 @@ export default function TvScreen() {
           const firstPoll = lastId.current === null
           lastId.current = data.message.id
           setMessage(data.message)
+          setOverride(null)
 
           if (firstPoll) {
             return
@@ -206,8 +253,45 @@ export default function TvScreen() {
   const age = message ? now - Date.parse(message.createdAt) : 0
   const expired =
     message !== null && message.state === 'thinking' && age > STATE_TTL_MS
-  const state: TvState | 'none' = !message || expired ? 'none' : message.state
+  const polledState: TvState | 'none' = !message || expired ? 'none' : message.state
+  const state: TvState | 'none' = override ? 'answer' : polledState
   const soundLabel = !soundOn ? 'Enable sound' : soundBlocked ? 'Tap for sound' : 'Sound on'
+
+  const statusText = !online
+    ? 'RECONNECTING…'
+    : override
+      ? (override.type || 'AskNEU Response').toUpperCase()
+      : state === 'thinking'
+        ? 'FINDING YOUR ANSWER'
+        : state === 'answer'
+          ? 'ANSWER DISPLAY'
+          : state === 'referral'
+            ? 'OFFICE INFORMATION'
+            : 'LISTENING FOR YOUR QUESTION'
+
+  const officeSteps = message?.office
+    ? [
+        `Go to the ${message.office.name}.`,
+        ...(message.office.room ? [`Room: ${message.office.room}.`] : []),
+        ...(message.office.hours ? [`Open hours: ${message.office.hours}.`] : []),
+      ]
+    : []
+
+  const answerIcon = override
+    ? override.icon || 'ℹ'
+    : state === 'referral'
+      ? '🏢'
+      : 'ℹ'
+  const answerType = override
+    ? override.type || 'AskNEU Response'
+    : state === 'referral'
+      ? 'Office Referral'
+      : 'Approved Answer'
+  const answerTitle = override
+    ? override.title || 'Here is the information you requested.'
+    : message?.question || 'Here is the information you requested.'
+  const answerText = override ? override.text || '' : message?.answer || ''
+  const answerSteps = override ? override.steps || [] : officeSteps
 
   return (
     <div className="tv">
@@ -215,10 +299,17 @@ export default function TvScreen() {
 
       <header className="tv-head">
         <div className="tv-brand">
-          <span className="tv-name">AskNEU</span>
-          <span className="tv-tagline">New Era University · Campus guide</span>
+          <span className="tv-logo-badge">
+            <img className="tv-logo" src={logo} alt="AskNEU Logo" />
+          </span>
+          <div className="tv-university">
+            NEW ERA
+            <br />
+            UNIVERSITY
+          </div>
         </div>
-        <div className="tv-status">
+
+        <div className="tv-head-right">
           <button
             type="button"
             className={soundBlocked ? 'tv-sound blocked' : 'tv-sound'}
@@ -226,82 +317,139 @@ export default function TvScreen() {
             aria-pressed={soundOn}
             title={soundOn ? 'Mute the TV voice' : 'Allow the TV to speak answers'}
           >
+            <span className="tv-sound-ico" aria-hidden="true">{soundOn ? '🔊' : '🔇'}</span>
             {soundLabel}
           </button>
-          <span className={online ? 'tv-live' : 'tv-live offline'} role="status">
-            <span className="tv-signal" aria-hidden="true" />
-            {online ? 'Live' : 'Reconnecting…'}
-          </span>
+          <div className="tv-pill" role="status">
+            <span className={online ? 'tv-dot' : 'tv-dot offline'} aria-hidden="true" />
+            <span>{statusText}</span>
+          </div>
         </div>
       </header>
 
       <main className="tv-stage" aria-live="polite">
         {(state === 'none' || state === 'idle') && (
-          <div className="tv-idle">
-            <span className="tv-mic" aria-hidden="true" />
-            <h1>Tap the mic and ask</h1>
-            <p>Your answer will appear here.</p>
-          </div>
+          <>
+            <p className="tv-eyebrow">Welcome to New Era University</p>
+            <h1 className="tv-title">
+              Welcome to <span>AskNEU</span>
+            </h1>
+            <p className="tv-subtitle">Your Smart Campus Assistant</p>
+
+            <div className="tv-listening">
+              <div className="tv-orb" aria-hidden="true">
+                <svg className="tv-mic-icon" viewBox="0 0 64 88" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="21" y="3" width="22" height="49" rx="11" stroke="currentColor" strokeWidth="5" />
+                  <path
+                    d="M10 39V43C10 59 20 69 32 69C44 69 54 59 54 43V39M32 69V83M20 83H44"
+                    stroke="currentColor"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
+              <div className="tv-bars" aria-hidden="true">
+                {Array.from({ length: 7 }, (_, i) => (
+                  <i key={i} />
+                ))}
+              </div>
+              <p className="tv-listen-label">Listening…</p>
+              <p className="tv-listen-help">
+                Tap the mic on the AskNEU device and ask your question — your answer will appear here.
+              </p>
+            </div>
+
+            <ul className="tv-topics">
+              {TOPICS.map((topic) => (
+                <li className="tv-topic" key={topic.label}>
+                  <span className="tv-topic-ico" aria-hidden="true">{topic.icon}</span>
+                  {topic.label}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
 
         {state === 'thinking' && (
-          <div className="tv-waiting">
-            <span className="tv-dots" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
-            <h1>Finding your answer…</h1>
-            <p>Checking the university&rsquo;s published information.</p>
-          </div>
+          <>
+            <p className="tv-eyebrow">AskNEU is working</p>
+            <h1 className="tv-title">
+              Finding your <span>answer…</span>
+            </h1>
+            <p className="tv-subtitle">Checking the university&rsquo;s published information.</p>
+
+            <div className="tv-listening">
+              <div className="tv-orb thinking" aria-hidden="true">
+                <svg className="tv-mic-icon" viewBox="0 0 64 88" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="21" y="3" width="22" height="49" rx="11" stroke="currentColor" strokeWidth="5" />
+                  <path
+                    d="M10 39V43C10 59 20 69 32 69C44 69 54 59 54 43V39M32 69V83M20 83H44"
+                    stroke="currentColor"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
+              <div className="tv-bars fast" aria-hidden="true">
+                {Array.from({ length: 7 }, (_, i) => (
+                  <i key={i} />
+                ))}
+              </div>
+              <p className="tv-listen-label">Finding your answer…</p>
+              {message?.question && (
+                <p className="tv-listen-help">
+                  <span className="tv-asked-label">You asked</span>
+                  {message.question}
+                </p>
+              )}
+            </div>
+          </>
         )}
 
-        {(state === 'answer' || state === 'referral') && message && (
-          <article className={turnClass(message.answer)}>
-            <p className="tv-eyebrow">
-              {state === 'answer' ? 'Approved answer' : 'Office referral'}
-            </p>
-            {message.question && (
-              <p className="tv-question">
-                <span>You asked</span>
-                {message.question}
-              </p>
-            )}
-            <p className="tv-answer">{message.answer}</p>
-            {message.office && (
-              <div className="tv-office">
-                <h2>{message.office.name}</h2>
-                <dl>
-                  <div>
-                    <dt>Room</dt>
-                    <dd>{message.office.room || '—'}</dd>
-                  </div>
-                  <div>
-                    <dt>Hours</dt>
-                    <dd>{message.office.hours || '—'}</dd>
-                  </div>
-                </dl>
+        {(state === 'answer' || state === 'referral') && (
+          <article className={turnClass(answerText)}>
+            <div className="tv-card-head">
+              <span className="tv-card-symbol" aria-hidden="true">{answerIcon}</span>
+              <h2>{answerType}</h2>
+              {message && !override && (
+                <time className="tv-card-time" dateTime={message.createdAt}>
+                  {formatTime(new Date(message.createdAt))}
+                </time>
+              )}
+            </div>
+            <div className="tv-card-body">
+              <div className="tv-card-icon" aria-hidden="true">{answerIcon}</div>
+              <div className="tv-card-content">
+                <h3>{answerTitle}</h3>
+                {answerText && <p className="tv-card-text">{answerText}</p>}
+                {answerSteps.length > 0 && (
+                  <ol className="tv-steps">
+                    {answerSteps.map((step, index) => (
+                      <li key={index}>
+                        <b aria-hidden="true">{index + 1}</b>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </div>
-            )}
+            </div>
           </article>
         )}
       </main>
 
       <footer className="tv-foot">
-        <span>
-          {soundOn
-            ? 'Answers come from published university FAQs'
-            : 'Tap “Enable sound” once so the TV can speak each answer'}
+        <span className="tv-foot-brand">
+          NEW ERA UNIVERSITY &nbsp;•&nbsp; LEARN &nbsp;•&nbsp; GROW &nbsp;•&nbsp; ACHIEVE
         </span>
-        {message && !expired && state !== 'idle' && (
-          <time dateTime={message.createdAt}>
-            Updated{' '}
-            {new Date(message.createdAt).toLocaleTimeString([], {
-              hour: 'numeric',
-              minute: '2-digit',
-            })}
-          </time>
-        )}
+        <span className="tv-foot-meta">
+          <span>
+            {soundOn
+              ? 'Answers come from published university FAQs'
+              : 'Tap “Enable sound” once so the TV can speak each answer'}
+          </span>
+          <span className="tv-clock">{formatTime(new Date(now))}</span>
+        </span>
       </footer>
     </div>
   )

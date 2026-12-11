@@ -39,6 +39,16 @@ A technical failure shows BUSY on the kiosk instead of guessing.
 The ESP32 is the microphone and the TV is the display and the voice. Open
 `https://<domain>/tv` in the TV browser (or a stick) and leave it there.
 
+The TV screen (`src/TvScreen.tsx`, `src/tv.css`) uses the maroon/cream AskNEU
+design: AskNEU logo and New Era University wordmark in the header, a live
+status pill, a pulsing voice orb with sound bars on the listening screen, the
+info categories (FAQs, Office Directory, Enrollment, Campus Information), and
+a large answer card for finished turns. It scales with the viewport, so the
+same page works on a lobby panel and a 1080p/4K TV. A standalone copy of the
+design for quick preview lives at `tv-ui/tv-display.html` (open it directly,
+then call `AskNEUDisplay.showAnswer({...})` / `AskNEUDisplay.setListening()`
+— the live `/tv` route exposes the same API).
+
 1. The student taps the mic, speaks, and taps again to send. The firmware posts
    `thinking`, and the TV switches from the last answer to **Finding your answer…**.
 2. The ask route stores the finished turn in `tv_messages`. The TV polls
