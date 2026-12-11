@@ -398,6 +398,58 @@
   height: 46%;
 }
 
+/* Fallback cards (no catch / no match / timed out): amber warning theme. */
+.tv-card-head--fallback {
+  background: linear-gradient(100deg, #8a5a00, #b97a1a);
+}
+
+.tv-card-icon--fallback {
+  background: #fdf0d5;
+  color: #b97a1a;
+}
+
+.tv-fallback-question {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: clamp(15px, 1.25vw, 21px);
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.tv-fallback-offices-label {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: clamp(11px, 0.95vw, 15px);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.tv-fallback-offices {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tv-fallback-offices li {
+  padding: 7px 14px;
+  border: 1px solid rgba(185, 122, 26, 0.4);
+  border-radius: 999px;
+  background: #fff8ea;
+  color: #6b4e00;
+  font-size: clamp(13px, 1.05vw, 17px);
+  font-weight: 700;
+}
+
+.tv-fallback-reset {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: clamp(12px, 1vw, 16px);
+}
+
 .tv-card-content h3 {
   margin: 0 0 10px;
   font-size: clamp(24px, 2.1vw, 36px);

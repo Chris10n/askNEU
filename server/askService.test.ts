@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { MAX_AUDIO_BYTES } from '../packages/core/src/answer.js'
+import { MAX_AUDIO_BYTES, NO_CATCH_TEXT } from '../packages/core/src/answer.js'
 import {
   processAsk,
   type AskDeps,
@@ -113,7 +113,7 @@ test('falls back to a generic referral when the picker declines an office', asyn
 
   assert.equal(result.body.outcome, 'route')
   assert.equal(result.body.office, null)
-  assert.match(String(result.body.text), /appropriate university office/)
+  assert.match(String(result.body.text), /rephrasing your question/)
 })
 
 test('an empty transcript routes without calling the picker', async () => {
@@ -129,6 +129,7 @@ test('an empty transcript routes without calling the picker', async () => {
 
   assert.equal(result.body.outcome, 'route')
   assert.equal(picked, false)
+  assert.equal(result.body.text, NO_CATCH_TEXT)
 })
 
 test('rejects a tap under 300 ms before any read', async () => {

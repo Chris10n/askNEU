@@ -1,6 +1,7 @@
 import {
   audioMatchesAnswer,
   checkUpload,
+  NO_CATCH_TEXT,
   referralText,
 } from '../packages/core/src/answer.js'
 import {
@@ -131,9 +132,11 @@ export async function processAsk(
         totalMs: elapsed(),
       })
 
+      // No usable transcript: do not query the picker at all. The distinct
+      // text lets the TV show "Didn't catch that" instead of "No match".
       return {
         status: 200,
-        body: { ...routeResponse(null, ''), latency_ms: latency() },
+        body: { ...routeResponse(null, ''), text: NO_CATCH_TEXT, latency_ms: latency() },
       }
     }
 

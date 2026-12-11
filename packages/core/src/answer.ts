@@ -43,9 +43,15 @@ export type ReferralOffice = {
   hours: string
 }
 
+// Returned when speech-to-text heard nothing usable. The TV recognises this
+// exact text (mirrored in src/TvScreen.tsx) and shows its "Didn't catch
+// that" variant instead of the generic no-match fallback.
+export const NO_CATCH_TEXT =
+  "I didn't catch that. Please tap the devkit and speak clearly, then try again."
+
 export function referralText(office?: ReferralOffice | null) {
   if (!office) {
-    return "I couldn't find that in my published information. Please visit the appropriate university office."
+    return 'Please try rephrasing your question, or visit the Information Desk / Student Affairs Office for assistance.'
   }
 
   const place = office.building ? `${office.room}, ${office.building}` : office.room

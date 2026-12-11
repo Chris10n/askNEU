@@ -40,10 +40,27 @@ declare global {
 }
 
 const POLL_MS = 1200
-// A kiosk that dies mid-question must not leave the TV on "Finding your
-// answer…" forever.
+// A kiosk that dies mid-question must not leave the TV on "Processing
+// answer..." forever.
 const STATE_TTL_MS = 45_000
 const SOUND_KEY = 'askneu.tv.sound'
+
+// Must match NO_CATCH_TEXT in packages/core/src/answer.ts (that module pulls
+// in node:crypto, so the TV cannot import it into the browser bundle).
+const NO_CATCH_TEXT =
+  "I didn't catch that. Please tap the devkit and speak clearly, then try again."
+// No answer within this long while processing -> timed-out fallback.
+const PROCESSING_TIMEOUT_MS = 12_000
+// Fallback cards return to the welcome screen after this long on screen.
+const FALLBACK_RESET_MS = 12_000
+// Always offered on fallback cards, even when no FAQ matched.
+const DEFAULT_OFFICES = [
+  'Registrar',
+  'Admissions Office',
+  'Cashier',
+  'University Clinic',
+  'Student Affairs (OSA)',
+]
 
 // Inline stroke icons (24px grid), drawn here so the TV screen has no icon
 // font or emoji to depend on — they stay crisp at any TV size.
@@ -132,6 +149,14 @@ const VolumeOffIcon = () => (
 
 // Legacy standalone-page demos pass an emoji in `icon` ("📍"); map the known
 // ones to the matching SVG so nothing renders as a colour emoji on the TV.
+const WarningIcon = () => (
+  <SvgIcon>
+    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.7 3.86a2 2 0 0 0-3.41 0z" />
+    <line x1="12" y1="9" x2="12" y2="13" />
+    <line x1="12" y1="17" x2="12.01" y2="17" />
+  </SvgIcon>
+)
+
 function AnswerGlyph({ icon, referral }: { icon?: string; referral?: boolean }) {
   if (icon === '📍' || icon === 'pin') return <PinIcon />
   if (icon === '🏢' || icon === 'building' || referral) return <BuildingIcon />
@@ -198,6 +223,9 @@ export default function TvScreen() {
   const [soundBlocked, setSoundBlocked] = useState(false)
   const [override, setOverride] = useState<DisplayOverride | null>(null)
   const lastId = useRef<number | null>(null)
+  // When the current turn first appeared on screen; drives the processing
+  // timeout and the fallback auto-reset below.
+  const shownAt = useRef<{ id: number; at: number } | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const soundOnRef = useRef(soundOn)
 
@@ -298,6 +326,7 @@ export default function TvScreen() {
           lastId.current = data.message.id
           setMessage(data.message)
           setOverride(null)
+          shownAt.current = { id: data.message.id, at: Date.now() }
 
           if (firstPoll) {
             return
@@ -393,17 +422,62 @@ export default function TvScreen() {
   const state: TvState | 'none' = override ? 'answer' : polledState
   const soundLabel = !soundOn ? 'Enable sound' : soundBlocked ? 'Tap for sound' : 'Sound on'
 
+  // Fallback variants: a generic referral (no office) is either "didn't catch
+  // that" (empty transcript) or "no match" (nothing published fits), and a
+  // processing turn that produces nothing for PROCESSING_TIMEOUT_MS becomes
+  // the timed-out fallback. Both fallbacks auto-reset to welcome after
+  // FALLBACK_RESET_MS on screen so the TV never sits on an error.
+  const shownMs =
+    message && shownAt.current?.id === message.id ? now - shownAt.current.at : 0
+  const isNoCatch =
+    !override && polledState === 'referral' && message?.answer === NO_CATCH_TEXT
+  const isGenericFallback =
+    !override && polledState === 'referral' && message !== null && !message.office
+  const fallbackExpired = isGenericFallback && shownMs > FALLBACK_RESET_MS
+  const thinkingTimedOut =
+    !override && polledState === 'thinking' && shownMs > PROCESSING_TIMEOUT_MS
+  const thinkingExpired =
+    !override &&
+    polledState === 'thinking' &&
+    shownMs > PROCESSING_TIMEOUT_MS + FALLBACK_RESET_MS
+
+  const showWelcome =
+    state === 'none' || state === 'idle' || fallbackExpired || thinkingExpired
+  const showProcessing = state === 'thinking' && !thinkingTimedOut && !thinkingExpired
+  const showTimeoutFallback =
+    !override && polledState === 'thinking' && thinkingTimedOut && !thinkingExpired
+  const showFallback = isGenericFallback && !fallbackExpired
+  const fallbackKind = showTimeoutFallback
+    ? 'timeout'
+    : showFallback
+      ? isNoCatch
+        ? 'nocatch'
+        : 'nomatch'
+      : null
+  const amberPill =
+    online &&
+    !override &&
+    ((state === 'thinking' && !thinkingExpired) || showFallback)
+
   const statusText = !online
     ? 'RECONNECTING…'
     : override
       ? (override.type || 'AskNEU Response').toUpperCase()
-      : state === 'thinking'
-        ? 'PROCESSING...'
-        : state === 'answer'
-          ? 'ANSWER DISPLAY'
-          : state === 'referral'
-            ? 'OFFICE INFORMATION'
-            : 'READY'
+      : fallbackKind === 'timeout'
+        ? 'TIMED OUT'
+        : fallbackKind === 'nocatch'
+          ? "DIDN'T CATCH THAT"
+          : fallbackKind === 'nomatch'
+            ? 'NO MATCH FOUND'
+            : fallbackExpired || thinkingExpired
+              ? 'READY'
+              : state === 'thinking'
+                ? 'PROCESSING...'
+                : state === 'answer'
+                  ? 'ANSWER DISPLAY'
+                  : state === 'referral'
+                    ? 'OFFICE INFORMATION'
+                    : 'READY'
 
   // Seeded offices carry "Not specified" hours until staff fill them in;
   // never read that placeholder out on the TV.
@@ -478,18 +552,9 @@ export default function TvScreen() {
             <span className="tv-sound-ico" aria-hidden="true">{soundOn ? <VolumeIcon /> : <VolumeOffIcon />}</span>
             {soundLabel}
           </button>
-          <div
-            className={online && !override && state === 'thinking' ? 'tv-pill processing' : 'tv-pill'}
-            role="status"
-          >
+          <div className={amberPill ? 'tv-pill processing' : 'tv-pill'} role="status">
             <span
-              className={
-                !online
-                  ? 'tv-dot offline'
-                  : !override && state === 'thinking'
-                    ? 'tv-dot processing'
-                    : 'tv-dot'
-              }
+              className={!online ? 'tv-dot offline' : amberPill ? 'tv-dot processing' : 'tv-dot'}
               aria-hidden="true"
             />
             <span>{statusText}</span>
@@ -501,7 +566,7 @@ export default function TvScreen() {
         {/* Standby is a plain welcome billboard: the "Listening..." state
             belongs to the devkit (the microphone), never to the TV. The TV
             only knows Processing answer... -> the finished information. */}
-        {(state === 'none' || state === 'idle') && (
+        {showWelcome && (
           <>
             <h1 className="tv-title">
               Welcome to <span>AskNEU</span>
@@ -510,7 +575,7 @@ export default function TvScreen() {
           </>
         )}
 
-        {state === 'thinking' && (
+        {showProcessing && (
           <>
             <h1 className="tv-title">
               Welcome to <span>AskNEU</span>
@@ -528,7 +593,60 @@ export default function TvScreen() {
           </>
         )}
 
-        {(state === 'answer' || state === 'referral') && (
+        {fallbackKind && (
+          <article className="tv-card tv-card--fallback">
+            <div className="tv-card-head tv-card-head--fallback">
+              <span className="tv-card-symbol" aria-hidden="true">
+                <WarningIcon />
+              </span>
+              <h2>
+                {fallbackKind === 'nocatch'
+                  ? "Didn't Catch That"
+                  : fallbackKind === 'timeout'
+                    ? 'Taking Too Long'
+                    : 'No Match Found'}
+              </h2>
+              {message && (
+                <time className="tv-card-time" dateTime={message.createdAt}>
+                  {formatTime(new Date(message.createdAt))}
+                </time>
+              )}
+            </div>
+            <div className="tv-card-body">
+              <div className="tv-card-icon tv-card-icon--fallback" aria-hidden="true">
+                <WarningIcon />
+              </div>
+              <div className="tv-card-content">
+                <h3>
+                  {fallbackKind === 'nocatch'
+                    ? "Didn't catch that."
+                    : fallbackKind === 'timeout'
+                      ? 'Sorry, this is taking too long.'
+                      : "Sorry, I couldn't find an answer to that."}
+                </h3>
+                {fallbackKind === 'nomatch' && message?.question && (
+                  <p className="tv-fallback-question">&ldquo;{message.question}&rdquo;</p>
+                )}
+                <p className="tv-card-text">
+                  {fallbackKind === 'nocatch'
+                    ? 'Please tap the devkit and speak clearly, then try again.'
+                    : fallbackKind === 'timeout'
+                      ? 'Please try again in a moment, or visit the Information Desk / Student Affairs Office for assistance.'
+                      : 'Please try rephrasing your question, or visit the Information Desk / Student Affairs Office for assistance.'}
+                </p>
+                <p className="tv-fallback-offices-label">You can also visit</p>
+                <ul className="tv-fallback-offices">
+                  {DEFAULT_OFFICES.map((office) => (
+                    <li key={office}>{office}</li>
+                  ))}
+                </ul>
+                <p className="tv-fallback-reset">Returning to the welcome screen in a few seconds…</p>
+              </div>
+            </div>
+          </article>
+        )}
+
+        {(state === 'answer' || state === 'referral') && !showFallback && (
           <article className={turnClass(answerText)}>
             <div className="tv-card-head">
               <span className="tv-card-symbol" aria-hidden="true">
@@ -565,7 +683,7 @@ export default function TvScreen() {
       </main>
 
       <footer className="tv-foot">
-        {(state === 'none' || state === 'idle' || state === 'thinking') && (
+        {(showWelcome || showProcessing) && (
           <ul className="tv-topics">
             {TOPICS.map((topic) => (
               <li className="tv-topic" key={topic.label}>
