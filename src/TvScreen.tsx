@@ -541,7 +541,7 @@ export default function TvScreen() {
     ? override.type || 'AskNEU Response'
     : state === 'referral'
       ? 'Office Referral'
-      : 'Approved Answer'
+      : 'Collected Information'
   const answerTitle = override
     ? override.title || 'Here is the information you requested.'
     : message?.question || 'Here is the information you requested.'
