@@ -189,24 +189,7 @@ h1 span { color: var(--maroon); }
   font-weight: 500;
 }
 
-.listening-area {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.listen-label {
-  margin: 0 0 6px;
-  color: #3d0910;
-  font-size: clamp(25px, 2.4vw, 40px);
-  font-weight: 700;
-}
-
-.listen-help {
-  color: var(--muted);
-  font-size: clamp(15px, 1.2vw, 20px);
-}
+/* No listening styles on the TV: that state lives on the devkit only. */
 
 /* PROCESSING — shown before any information is released */
 .processing-view {
@@ -436,8 +419,6 @@ footer {
 
   main { padding: 32px 0 12px; }
 
-  .listening-area { min-height: 270px; }
-
   .answer-body {
     grid-template-columns: 1fr;
     gap: 18px;
@@ -509,22 +490,9 @@ footer {
 
   <p class="subtitle">Your Smart Campus Assistant</p>
 
-  <!-- LISTENING SCREEN -->
-  <section class="listening-area" id="listeningView">
-
-    <div class="dot-loader" aria-hidden="true">
-      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-    </div>
-
-    <div class="listen-label" id="listenLabel">
-      Listening...
-    </div>
-
-    <p class="listen-help" id="listenHelp">
-      Ask your question using the AskNEU device.
-    </p>
-
-  </section>
+  <!-- STANDBY: welcome only. "Listening..." lives on the devkit (the mic);
+       the TV only knows standby -> processing -> answer. -->
+  <section id="listeningView" aria-label="AskNEU standby"></section>
 
   <!-- PROCESSING — shown before any information is released -->
   <section class="processing-view" id="processingView" aria-label="Processing answer">
@@ -620,7 +588,8 @@ function setProcessing(question) {
     .textContent = "PROCESSING...";
 }
 
-// Return to listening screen
+// Return to the standby (welcome) screen. Name kept for API compatibility;
+// nothing called "Listening" is ever shown on the TV.
 function setListening() {
 
   answerView.style.display = "none";
@@ -629,14 +598,7 @@ function setListening() {
   statusPill.classList.remove("processing");
 
   document.getElementById("statusText")
-    .textContent = "LISTENING FOR YOUR QUESTION";
-
-  document.getElementById("listenLabel")
-    .textContent = "Listening...";
-
-  document.getElementById("listenHelp")
-    .textContent =
-      "Ask your question using the AskNEU device.";
+    .textContent = "READY";
 }
 
 // SVG glyphs instead of emoji. Legacy demos passing an emoji ("📍", "🏢")

@@ -40,20 +40,22 @@ The ESP32 is the microphone and the TV is the display and the voice. Open
 `https://<domain>/tv` in the TV browser (or a stick) and leave it there.
 
 The TV screen (`src/TvScreen.tsx`, `src/tv.css`) uses the maroon/cream AskNEU
-design: AskNEU logo and New Era University wordmark in the header, a live
-status pill, pulsing dots on the listening screen (no mic orb — the devkit
-mic is the input), the
-info categories (FAQs, Office Directory, Enrollment, Campus Information) in
-a pill bar pinned at the bottom, pulsing dots with "Processing answer..."
-shown while an answer is being looked up (before any information is
-released), and a large answer card for finished turns. It scales with the viewport, so the
+wave design: AskNEU logo and New Era University wordmark in the header, a live
+status pill, the info categories (FAQs, Office Directory, Enrollment, Campus
+Information) in a pill bar pinned at the bottom, and a large answer card for
+finished turns. The TV never shows a listening state — that belongs to the
+devkit, which is the microphone. From the moment capture starts the TV shows
+pulsing dots with "Processing answer..." (before any information is
+released), then the finished answer. It scales with the viewport, so the
 same page works on a lobby panel and a 1080p/4K TV. A standalone copy of the
 design for quick preview lives at `tv-ui/tv-display.html` (open it directly,
 then call `AskNEUDisplay.showAnswer({...})` / `AskNEUDisplay.setListening()`
 — the live `/tv` route exposes the same API).
 
-1. The student taps the mic, speaks, and taps again to send. The firmware posts
-   `thinking`, and the TV switches from the last answer to **Finding your answer…**.
+1. The student taps the mic on the devkit — it alone shows **Listening...**
+   while the microphones are open. The firmware posts `thinking` as soon as
+   capture starts, so the TV switches from the last answer (or the welcome
+   screen) to **Processing answer...** for the whole turn.
 2. The ask route stores the finished turn in `tv_messages`. The TV polls
    `GET /api/tv/latest` every 1.2 s and renders the answer, the office details and the time.
 3. The TV plays the pre-generated MP3 through its own speaker. Referrals without a clip fall
@@ -67,8 +69,8 @@ TV (or press it with the remote). The choice is remembered in `localStorage`; th
 shows every answer even when the TV is muted.
 
 The page needs no login and holds no state, so reloading it always shows the last turn. If the
-kiosk loses power mid-question, the TV returns to its idle screen after 45 s instead of sitting
-on "Finding your answer…" forever. Because the answer is written by the server, the TV can only
+kiosk loses power mid-question, the TV returns to its welcome screen after 45 s instead of sitting
+on "Processing answer..." forever. Because the answer is written by the server, the TV can only
 ever show text the kiosk was actually given — never a second, model-written answer.
 
 ## Stack

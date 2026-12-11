@@ -69,6 +69,7 @@ static size_t s_clip_len;
 static volatile bool s_recording;
 static TaskHandle_t s_worker;
 static audio_clip_handler_t s_clip_handler;
+static audio_begin_handler_t s_begin_handler;
 
 static esp_codec_dev_sample_info_t clip_format(void)
 {
@@ -385,6 +386,15 @@ uint32_t audio_listen_prompt_ms(void)
 static void audio_worker(void *arg)
 {
     play_listen_prompt();
+
+    // The cue has played and the microphones are about to open: tell the TV
+    // the turn has started, so it shows "Processing answer..." while the
+    // student is still speaking here. Best effort — a missed post only costs
+    // the TV a few seconds of stale screen, and on_clip posts again.
+    if (s_begin_handler != NULL) {
+        s_begin_handler();
+    }
+
     capture();
 
     // Called even for an empty clip: a tap that recorded nothing still needs an
@@ -440,6 +450,11 @@ esp_err_t audio_init(void)
 void audio_set_clip_handler(audio_clip_handler_t handler)
 {
     s_clip_handler = handler;
+}
+
+void audio_set_begin_handler(audio_begin_handler_t handler)
+{
+    s_begin_handler = handler;
 }
 
 esp_err_t audio_clip_begin(void)

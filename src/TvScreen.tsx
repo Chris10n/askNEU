@@ -380,7 +380,7 @@ export default function TvScreen() {
           ? 'ANSWER DISPLAY'
           : state === 'referral'
             ? 'OFFICE INFORMATION'
-            : 'LISTENING FOR YOUR QUESTION'
+            : 'READY'
 
   // Seeded offices carry "Not specified" hours until staff fill them in;
   // never read that placeholder out on the TV.
@@ -475,24 +475,15 @@ export default function TvScreen() {
       </header>
 
       <main className="tv-stage" aria-live="polite">
+        {/* Standby is a plain welcome billboard: the "Listening..." state
+            belongs to the devkit (the microphone), never to the TV. The TV
+            only knows Processing answer... -> the finished information. */}
         {(state === 'none' || state === 'idle') && (
           <>
             <h1 className="tv-title">
               Welcome to <span>AskNEU</span>
             </h1>
             <p className="tv-subtitle">Your Smart Campus Assistant</p>
-
-            <div className="tv-dots-loader" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </div>
-
-            <p className="tv-listen-label">Listening...</p>
-            <p className="tv-listen-help">
-              Tap the mic on the AskNEU device and ask your question — your answer will appear here.
-            </p>
-
           </>
         )}
 

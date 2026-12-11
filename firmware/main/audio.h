@@ -16,9 +16,17 @@
 // the network.
 typedef void (*audio_clip_handler_t)(const uint8_t *pcm, size_t bytes);
 
+// Called from the audio worker task right before capture starts (after the
+// listening cue), so the handler may block briefly on the network. The
+// conversation layer uses it to put the TV into its processing state for the
+// whole turn — the devkit alone shows "Listening..." while recording.
+typedef void (*audio_begin_handler_t)(void);
+
 esp_err_t audio_init(void);
 
 void audio_set_clip_handler(audio_clip_handler_t handler);
+
+void audio_set_begin_handler(audio_begin_handler_t handler);
 
 // Starts capturing into the internal clip buffer. Returns immediately; a worker
 // task plays the start cue and then records until audio_clip_end() or

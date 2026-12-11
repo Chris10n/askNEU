@@ -27,6 +27,14 @@ void conversation_choose_action(conversation_action_t action)
     (void)action;
 }
 
+// The TV shows the processing state, never "Listening..." — that state is
+// the devkit's alone. Posted as soon as the mics open (see on_capture_begin),
+// and again in on_clip as a backup in case the first post was lost.
+static void on_capture_begin(void)
+{
+    ask_notify_state("thinking");
+}
+
 // Runs on the audio worker task, after capture and before the next press.
 static void on_clip(const uint8_t *pcm, size_t bytes)
 {
@@ -36,6 +44,9 @@ static void on_clip(const uint8_t *pcm, size_t bytes)
     if (bytes == 0 || duration_ms < MIN_CLIP_MS) {
         ESP_LOGI(TAG, "clip is %.0f ms, ignoring it", (double)duration_ms);
         ui_set_status(UI_STATUS_TOO_SHORT);
+        // The TV was put into processing at capture start; release it back to
+        // its welcome screen instead of leaving it waiting for an answer.
+        ask_notify_state("idle");
         return;
     }
 
@@ -69,6 +80,7 @@ static void on_clip(const uint8_t *pcm, size_t bytes)
 
 esp_err_t conversation_start(void)
 {
+    audio_set_begin_handler(on_capture_begin);
     audio_set_clip_handler(on_clip);
 
     return ESP_OK;

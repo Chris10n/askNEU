@@ -229,22 +229,7 @@
   font-weight: 500;
 }
 
-/* ---------- listening (no mic orb: pulsing dots, like processing) ---------- */
-
-.tv-listen-label {
-  margin: 0 0 6px;
-  font-size: clamp(25px, 2.4vw, 40px);
-  font-weight: 700;
-  color: #3d0910;
-}
-
-.tv-listen-help {
-  margin: 0;
-  max-width: 62ch;
-  color: var(--muted);
-  font-size: clamp(16px, 1.3vw, 22px);
-  line-height: 1.45;
-}
+/* No listening styles on the TV: that state lives on the devkit only. */
 
 /* ---------- processing (shown before any information is released) ---------- */
 
