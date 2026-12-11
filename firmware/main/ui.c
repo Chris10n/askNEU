@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <time.h>
 
 #include "audio.h"
 #include "conversation.h"
@@ -80,6 +81,8 @@ static lv_obj_t *s_pill_dot;
 static lv_obj_t *s_pill_label;
 static lv_obj_t *s_stage;
 static lv_obj_t *s_footer;
+static lv_obj_t *s_footer_bar;
+static lv_obj_t *s_clock;
 static lv_obj_t *s_orb;
 static lv_obj_t *s_tap;
 static lv_obj_t *s_breathe;
@@ -460,17 +463,11 @@ static void build_header(lv_obj_t *screen)
     make_bubble(s_header, 32, 18, 18, 3, COLOR_LOGO_GREEN, "Ask");
     make_bubble(s_header, 38, 18, 8, 15, COLOR_LOGO_MAROON, "NEU?");
 
-    // University name badge (white on maroon, readable at any position).
-    lv_obj_t *badge = make_obj(s_header);
-    lv_obj_set_size(badge, 112, 34);
-    lv_obj_set_style_radius(badge, 17, 0);
-    lv_obj_set_style_bg_color(badge, lv_color_hex(COLOR_MAROON), 0);
-    lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
-    lv_obj_align(badge, LV_ALIGN_TOP_LEFT, 58, 3);
-
-    lv_obj_t *university = make_label(badge, "NEW ERA\nUNIVERSITY", 0xFFFFFF,
+    // University wordmark straight on the top wave, like the TV header.
+    lv_obj_t *university = make_label(s_header, "NEW ERA\nUNIVERSITY", 0xFFFFFF,
                                       &lv_font_montserrat_14);
-    lv_obj_center(university);
+    lv_obj_set_style_text_letter_space(university, 1, 0);
+    lv_obj_align(university, LV_ALIGN_TOP_LEFT, 52, 5);
 
     // Status pill matching the TV: dot + short state word.
     s_pill = make_obj(s_header);
@@ -486,7 +483,7 @@ static void build_header(lv_obj_t *screen)
     s_pill_dot = make_circle(s_pill, 8, COLOR_GREEN, LV_OPA_COVER);
     lv_obj_align(s_pill_dot, LV_ALIGN_LEFT_MID, 10, 0);
 
-    s_pill_label = make_label(s_pill, "CONNECTED", COLOR_GREEN_DARK, &lv_font_montserrat_14);
+    s_pill_label = make_label(s_pill, "READY", COLOR_GREEN_DARK, &lv_font_montserrat_14);
     lv_obj_align(s_pill_label, LV_ALIGN_LEFT_MID, 24, 0);
 }
 
@@ -576,6 +573,25 @@ static void build_orb(lv_obj_t *stage)
     lv_obj_set_hidden(s_spinner, true);
 }
 
+// Footer clock: wall time from the NTP-synced system clock, refreshed every
+// second by an LVGL timer (runs in the LVGL task, so no lock is needed).
+static void clock_timer_cb(lv_timer_t *timer)
+{
+    (void)timer;
+
+    if (s_clock == NULL) {
+        return;
+    }
+
+    time_t now = time(NULL);
+    struct tm tmv;
+    char buf[16];
+
+    localtime_r(&now, &tmv);
+    strftime(buf, sizeof(buf), "%I:%M %p", &tmv);
+    lv_label_set_text(s_clock, buf);
+}
+
 static void build_idle_screen(void)
 {
     lv_obj_t *screen = lv_screen_active();
@@ -590,9 +606,9 @@ static void build_idle_screen(void)
     // Corner shapes from the TV design, clipped by the screen edges. Built
     // first so everything else draws on top of them.
     lv_obj_t *shape_tl = make_decor(screen);
-    lv_obj_set_size(shape_tl, 210, 210);
-    lv_obj_set_pos(shape_tl, -95, -120);
-    lv_obj_set_style_radius(shape_tl, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_size(shape_tl, 360, 170);
+    lv_obj_set_pos(shape_tl, -110, -115);
+    lv_obj_set_style_radius(shape_tl, 85, 0);
     lv_obj_set_style_bg_color(shape_tl, lv_color_hex(COLOR_MAROON), 0);
     lv_obj_set_style_bg_grad_color(shape_tl, lv_color_hex(COLOR_RED), 0);
     lv_obj_set_style_bg_grad_dir(shape_tl, LV_GRAD_DIR_VER, 0);
@@ -606,6 +622,27 @@ static void build_idle_screen(void)
     lv_obj_set_style_bg_grad_color(shape_br, lv_color_hex(COLOR_MAROON), 0);
     lv_obj_set_style_bg_grad_dir(shape_br, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_bg_opa(shape_br, LV_OPA_COVER, 0);
+
+    // Bottom footer bar: university name left, live clock right.
+    s_footer_bar = make_obj(screen);
+    lv_obj_set_size(s_footer_bar, BSP_LCD_H_RES, 22);
+    lv_obj_align(s_footer_bar, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_bg_color(s_footer_bar, lv_color_hex(0xFFF9F4), 0);
+    lv_obj_set_style_bg_opa(s_footer_bar, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(s_footer_bar, 1, 0);
+    lv_obj_set_style_border_side(s_footer_bar, LV_BORDER_SIDE_TOP, 0);
+    lv_obj_set_style_border_color(s_footer_bar, lv_color_hex(COLOR_BORDER), 0);
+    lv_obj_set_style_border_opa(s_footer_bar, LV_OPA_COVER, 0);
+
+    s_footer = make_label(s_footer_bar, "NEW ERA UNIVERSITY", COLOR_MUTED,
+                          &lv_font_montserrat_14);
+    lv_obj_set_style_text_letter_space(s_footer, 1, 0);
+    lv_obj_align(s_footer, LV_ALIGN_LEFT_MID, 10, 0);
+
+    s_clock = make_label(s_footer_bar, "--:--", COLOR_TEXT, &lv_font_montserrat_14);
+    lv_obj_align(s_clock, LV_ALIGN_RIGHT_MID, -10, 0);
+    clock_timer_cb(NULL);
+    lv_timer_create(clock_timer_cb, 1000, NULL);
 
     // White stage card holding the orb and the state captions.
     s_stage = make_obj(screen);
@@ -628,7 +665,7 @@ static void build_idle_screen(void)
     s_caption = make_label(screen, "Tap to Ask", COLOR_TEXT, &lv_font_montserrat_20);
     lv_obj_align(s_caption, LV_ALIGN_TOP_MID, 0, 150);
 
-    s_hint = make_label(screen, "Tap the devkit to start speaking", COLOR_MUTED,
+    s_hint = make_label(screen, "Tap to start speaking", COLOR_MUTED,
                         &lv_font_montserrat_14);
     lv_obj_set_width(s_hint, 288);
     lv_label_set_long_mode(s_hint, LV_LABEL_LONG_MODE_WRAP);
@@ -650,10 +687,6 @@ static void build_idle_screen(void)
     lv_obj_set_style_bg_color(s_count_fill, lv_color_hex(COLOR_MAROON), 0);
     lv_obj_set_style_bg_opa(s_count_fill, LV_OPA_COVER, 0);
     lv_obj_align(s_count_fill, LV_ALIGN_LEFT_MID, 0, 0);
-
-    s_footer = make_label(screen, "NEW ERA UNIVERSITY", COLOR_MUTED, &lv_font_montserrat_14);
-    lv_obj_set_style_text_letter_space(s_footer, 2, 0);
-    lv_obj_align(s_footer, LV_ALIGN_BOTTOM_LEFT, 10, -6);
 
     build_card(screen);
     build_setup_screen(screen);
@@ -840,7 +873,7 @@ static void hide_main_widgets(void)
     lv_obj_set_hidden(s_card, true);
     hide_answer_controls();
     lv_obj_set_hidden(s_stage, true);
-    lv_obj_set_hidden(s_footer, true);
+    lv_obj_set_hidden(s_footer_bar, true);
     lv_obj_set_hidden(s_header, true);
     lv_obj_set_hidden(s_caption, true);
     lv_obj_set_hidden(s_countdown, true);
@@ -856,7 +889,7 @@ static void show_idle_widgets(void)
 {
     hide_main_widgets();
     lv_obj_set_hidden(s_stage, false);
-    lv_obj_set_hidden(s_footer, false);
+    lv_obj_set_hidden(s_footer_bar, false);
     lv_obj_set_hidden(s_header, false);
     lv_obj_set_hidden(s_caption, false);
     lv_obj_set_hidden(s_hint, false);
@@ -878,8 +911,8 @@ void ui_set_status(ui_status_t status)
         lv_obj_remove_state(s_orb, LV_STATE_DISABLED);
         orb_apply(ORB_IDLE);
         label_set(s_caption, "Tap to Ask", COLOR_TEXT);
-        hint_set("Tap the devkit to start speaking", COLOR_MUTED);
-        pill_set("CONNECTED", COLOR_GREEN, COLOR_GREEN_TINT, COLOR_GREEN_DARK);
+        hint_set("Tap to start speaking", COLOR_MUTED);
+        pill_set("READY", COLOR_GREEN, COLOR_GREEN_TINT, COLOR_GREEN_DARK);
         break;
     case UI_STATUS_THINKING:
         show_idle_widgets();
