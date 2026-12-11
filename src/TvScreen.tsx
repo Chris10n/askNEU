@@ -260,14 +260,24 @@ export default function TvScreen() {
 
   useEffect(() => {
     let active = true
-    const controller = new AbortController()
+
+    // Deliberately no AbortSignal/cache options on the first attempt's
+    // options alone: several smart-TV browsers throw on fetch options they
+    // do not recognise (signal, cache modes), which would leave the TV on
+    // RECONNECTING forever even though the API is healthy. The `active`
+    // flag already prevents setState after unmount, so an abort is not
+    // needed for correctness here.
+    async function fetchLatest() {
+      try {
+        return await fetch('/api/tv/latest', { cache: 'no-store' })
+      } catch {
+        return fetch('/api/tv/latest')
+      }
+    }
 
     async function poll() {
       try {
-        const response = await fetch('/api/tv/latest', {
-          signal: controller.signal,
-          cache: 'no-store',
-        })
+        const response = await fetchLatest()
 
         if (!response.ok) {
           throw new Error(`TV feed responded ${response.status}`)
@@ -303,8 +313,8 @@ export default function TvScreen() {
             playMessage(data.message)
           }
         }
-      } catch (error) {
-        if (active && !(error instanceof DOMException && error.name === 'AbortError')) {
+      } catch {
+        if (active) {
           setOnline(false)
         }
       }
@@ -314,11 +324,24 @@ export default function TvScreen() {
     const timer = window.setInterval(() => void poll(), POLL_MS)
     const clock = window.setInterval(() => setNow(Date.now()), 1000)
 
+    // TV browsers throttle timers in the background and drop the network on
+    // sleep; poll immediately when the connection or visibility comes back
+    // instead of waiting for the next tick.
+    const repoll = () => void poll()
+    const repollIfVisible = () => {
+      if (!document.hidden) {
+        void poll()
+      }
+    }
+    window.addEventListener('online', repoll)
+    document.addEventListener('visibilitychange', repollIfVisible)
+
     return () => {
       active = false
       window.clearInterval(timer)
       window.clearInterval(clock)
-      controller.abort()
+      window.removeEventListener('online', repoll)
+      document.removeEventListener('visibilitychange', repollIfVisible)
     }
   }, [playMessage])
 
