@@ -154,6 +154,14 @@ export default function TvScreen() {
   }, [playMessage])
 
   function toggleSound() {
+    // A blocked autoplay is retried with this click instead of muting: the
+    // button says "Tap for sound", so it must do exactly that.
+    if (soundOn && soundBlocked) {
+      setSoundBlocked(false)
+      if (message) playMessage(message)
+      return
+    }
+
     const next = !soundOn
 
     setSoundOn(next)
