@@ -1,11 +1,4 @@
-// Clock sync over SNTP. Without it the board's clock is 1970 and any HTTPS
-// request fails certificate validation, which looks like the backend is down.
-//
-// The clock is first set to the firmware build time, so HTTPS can start before
-// NTP answers. The configured servers are then tried one by one; the first
-// reply wins. Sequential attempts matter because lwIP is built with a single
-// SNTP server slot (CONFIG_LWIP_SNTP_MAX_SERVERS=1), and because campus and
-// mobile networks often block UDP 123 to the first pool they can reach.
+
 
 #include "time_sync.h"
 
@@ -21,8 +14,6 @@
 
 static const char *TAG = "askneu_time";
 
-// main/CMakeLists.txt stamps this at configure time. 0 means "unknown", in
-// which case only NTP can set the clock.
 #ifndef ASKNEU_BUILD_EPOCH
 #define ASKNEU_BUILD_EPOCH 0
 #endif
@@ -41,7 +32,6 @@ static void log_utc(const char *prefix, time_t when)
              utc.tm_hour, utc.tm_min, utc.tm_sec);
 }
 
-// Runs on the SNTP task, so it may log but must not touch LVGL or the network.
 static void on_sync(struct timeval *tv)
 {
     log_utc("NTP reply:", tv->tv_sec);
@@ -117,8 +107,8 @@ static esp_err_t try_server(const char *server)
 
 esp_err_t time_sync_start(void)
 {
-    // A slightly wrong clock still passes certificate validity checks, so the
-    // kiosk can take a question the moment Wi-Fi is up. NTP corrects it later.
+
+
     if (ASKNEU_BUILD_EPOCH > 0) {
         set_clock((time_t)ASKNEU_BUILD_EPOCH);
         ESP_LOGI(TAG, "clock starts at the firmware build time");
@@ -143,7 +133,7 @@ esp_err_t time_sync_start(void)
 
     ESP_LOGW(TAG, "no NTP reply; keeping the firmware build time");
 
-    // The caller treats this as non-fatal either way, but a usable clock means
-    // HTTPS is not silently broken.
+
+
     return ESP_OK;
 }

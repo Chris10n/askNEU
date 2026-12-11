@@ -1,7 +1,4 @@
-// One request per question: the recorded PCM is wrapped in a WAV header and
-// posted to the backend, and the JSON answer is parsed into ask_answer_t.
-// Retries once, because a single Wi-Fi hiccup should not cost the student an
-// answer.
+
 
 #include "ask.h"
 
@@ -20,7 +17,6 @@
 
 static const char *TAG = "askneu_ask";
 
-// Bound the JSON download separately from the displayed answer length.
 #define RESPONSE_MAX 16384
 
 static esp_err_t write_all(esp_http_client_handle_t client, const uint8_t *data, size_t len)
@@ -64,8 +60,6 @@ static esp_err_t read_body(esp_http_client_handle_t client, char *buffer, size_t
     return ESP_OK;
 }
 
-// Pulls the fields the kiosk needs out of the contract response. Missing audio
-// is not fatal: the screen can still show the text.
 static void parse_answer(const char *json, ask_answer_t *out)
 {
     cJSON *root = cJSON_Parse(json);
@@ -106,8 +100,8 @@ static esp_err_t ask_send_once(const uint8_t *pcm, size_t pcm_bytes, uint32_t du
         .url = CONFIG_ASKNEU_API_BASE_URL "/api/ask",
         .method = HTTP_METHOD_POST,
         .timeout_ms = 20000,
-        // Works for both http:// on the LAN and https:// in production; the
-        // bundle is ignored for plain connections.
+
+
         .crt_bundle_attach = esp_crt_bundle_attach,
     };
 
@@ -185,16 +179,13 @@ esp_err_t ask_send(const uint8_t *pcm, size_t pcm_bytes, uint32_t duration_ms, a
         return ESP_OK;
     }
 
-    // One Wi-Fi hiccup should not cost the student their answer, so the whole
-    // request is replayed once before the screen shows an error.
+
+
     ESP_LOGW(TAG, "request failed, retrying once");
 
     return ask_send_once(pcm, pcm_bytes, duration_ms, out);
 }
 
-// Short JSON POST with no body to read back. Called after capture has stopped,
-// so it never delays the microphone; the TV mirror is cosmetic, so this never
-// retries and a slow TV endpoint only costs a few hundred milliseconds.
 esp_err_t ask_notify_state(const char *state)
 {
     if (state == NULL) {

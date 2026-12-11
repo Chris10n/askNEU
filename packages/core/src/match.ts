@@ -1,14 +1,4 @@
-// Deterministic local FAQ matching — no external AI involved.
-//
-// The kiosk used to send every transcript to a hosted model to pick an FAQ.
-// This matcher replaces that step with keyword/synonym scoring over the
-// published FAQs (the same rows the staff console manages), so short or
-// partial questions like "clinic", "registrar" or "building" still resolve:
-// a clear winner answers, a tie (or a bare location word like "building")
-// returns a short list of matching topics, and a known office name routes
-// to that office. Only when nothing scores does the caller fall back to the
-// generic referral. The hosted picker remains available behind
-// ASKNEU_AI_PICKER=1 (see server/askService.ts).
+
 
 export type MatchableFaq = {
   id: number
@@ -35,9 +25,6 @@ const STOPWORDS = new Set(
   'a an the is are was were do does did can could please tell me what where when how why who which in on at of for to from near find show give know i you it this that and or'.split(' '),
 )
 
-// Alias groups: every alias (and the canonical word itself) maps to the
-// canonical token, so "payment", "tuition" and "cashier" all compare equal,
-// as do Taglish staples like "cr" for restroom.
 const SYNONYM_GROUPS: Record<string, string[]> = {
   clinic: ['clinic', 'infirmary', 'nurse', 'doctor'],
   cashier: ['cashier', 'payment', 'pay', 'tuition', 'fees', 'fee', 'bayad', 'matriculation'],
@@ -113,7 +100,6 @@ function editDistance(a: string, b: string): number {
   return rows[a.length]
 }
 
-// Exact canonical match, or a one-edit typo for longer words ("clinik").
 function tokenMatches(token: string, candidates: ReadonlySet<string>): boolean {
   if (candidates.has(token)) return true
   if (token.length < 5) return false
@@ -123,9 +109,6 @@ function tokenMatches(token: string, candidates: ReadonlySet<string>): boolean {
   return false
 }
 
-// A transcript made only of generic location words ("building", "main
-// building", "where is the building") cannot pick one FAQ — offer the FAQs
-// that answer where something is instead.
 const GENERIC_LOCATION_WORDS = new Set([
   'where', 'is', 'the', 'a', 'an', 'main', 'building', 'floor', 'room', 'rooms',
   'location', 'located', 'find', 'tell', 'me', 'know', 'show', 'give', 'please', 'what',
@@ -193,8 +176,6 @@ export function matchFaqs<TFaq extends MatchableFaq, TOffice extends MatchableOf
     }
   }
 
-  // No FAQ scored enough: route by office name/synonym if one clearly fits
-  // ("cashier hours", "multimedia office").
   let bestOffice: TOffice | null = null
   let bestOfficeScore = 0
   for (const office of offices) {
@@ -215,8 +196,6 @@ export function matchFaqs<TFaq extends MatchableFaq, TOffice extends MatchableOf
   return { kind: 'none' }
 }
 
-// Spoken/printed list shown when several topics match (or the question was
-// only a generic location word). Titles are the staff-written questions.
 export function formatMatchList(faqs: Array<{ question: string }>): string {
   const lines = faqs.map((faq) => `• ${faq.question}`)
   return `I found a few related topics. Please ask about one of these in full:\n${lines.join('\n')}`

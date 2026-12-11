@@ -112,17 +112,33 @@ python -m esptool -p COM3 erase_region 0x9000 0x6000
 
 ## Operating the kiosk
 
-* **Talk**: the idle screen is the cream/maroon "Tap to Ask" stage (mini
-  AskNEU logo bubbles, university badge, CONNECTED status pill, maroon orb
-  with a tap indicator). Tap the orb once to start listening, speak, then tap
-  it again to send. The pill follows the state (LISTENING / PROCESSING /
-  TOO SHORT / OFFLINE). While the microphones are open the ring pulses, the
-  voice bars move, and the thin rail under the caption shows how much of the
-  8 s cap is left.
-  The microphones open after the start cue (chime, then the spoken
-  "Listening."), so wait for the voice before speaking. The second tap closes
-  the microphones, plays the falling cue, and flips the orb to the thinking
-  state.
+* **Talk**: tap the orb once, wait for **Get ready...** to become
+  **Listening...** (the microphones open after the start cue — chime, then
+  the spoken "Listening."), speak, then tap again to send. The second tap
+  closes the microphones, plays the falling cue, and flips the orb to the
+  thinking state. The thin rail under the caption shows how much of the 8 s
+  cap is left.
+
+## Devkit screen & audio routing
+
+The devkit screen has **one locked layout** in every state — idle,
+listening, processing, and alert all use the same dark maroon stage, white
+card, header (logo, wordmark, status pill, bell), and footer. Only the orb
+contents (microphone glyph, side sound-wave bars, spinner), the pill
+word/colour, and the caption/hint text change; nothing moves or resizes.
+
+* **Single microphone control**: the orb is the only talk trigger on the
+  whole screen. It shows a microphone glyph at idle and while listening.
+* **Header bell (icon only)**: tap it to mute/unmute the listening cues. It
+  has no text label, shows a red slash while muted, answers with a short
+  English toast ("Sound enabled." / "Sound muted."), and the choice persists
+  in NVS (`sound_on_v2`, default on).
+* **Audio routing**: the devkit is input-only. It records, posts the clip,
+  and never plays the answer — its speaker is used only for the start/stop
+  cues. The answer text and its pre-generated MP3 (`audio_urls[0]`) are
+  published to the TV by the backend, and the TV display speaks them through
+  the TV's own speaker while showing the answer card. The devkit returns to
+  the idle screen as soon as the backend accepts the clip.
 * **Too short**: a tap that records under 300 ms records nothing and shows
   "that was too quick - ask again" instead of asking the backend.
 * **Answer**: the devkit returns to the idle screen as soon as the backend

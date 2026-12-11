@@ -1,6 +1,4 @@
-// Microphone capture and speaker playback through the BSP codecs. Capture runs
-// on a short worker task so the LVGL task never blocks on I2S; the worker hands
-// the finished clip to the handler registered by conversation.c.
+
 
 #include "audio.h"
 
@@ -21,22 +19,14 @@ static const char *TAG = "askneu_audio";
 
 #define READ_CHUNK 1024
 #define SPEAKER_VOLUME 100
-// The codec's default curve tops out at 0 dB, but the ES8311 DAC can do +32 dB.
-// +12 dB distorted the small speaker on a -8 dBFS clip, so +4 dB is the ceiling
-// for now: louder than the default, still inside the amp's headroom.
+
 #define SPEAKER_MAX_DB 4.0f
-// ES7210 tops out at 37.5 dB; the BSP audio example asks for 42 dB for the
-// same reason: the mics sit far from the talker and are very quiet at 0 dB.
+
 #define MIC_GAIN_DB 42.0f
-// The worker runs HTTP and cJSON, so it needs more headroom than a bare
-// capture loop.
+
 #define TASK_STACK 16384
 #define TASK_PRIORITY 5
 
-// Start cue: a glassy A4 -> C#5 swell with a soft octave shimmer, then (unless
-// the Kconfig choice says otherwise) a short spoken "Listening.". The mics only
-// open after the cue and the echo guard, so the prompt never ends up in the clip.
-// Stop cue: the same voices falling C#5 -> A4, played once the mics are closed.
 #define START_CUE_MS (180 + 25 + 260)
 #define STOP_CUE_MS (150 + 20 + 230)
 #define CUE_MAX_MS (START_CUE_MS > STOP_CUE_MS ? START_CUE_MS : STOP_CUE_MS)
@@ -45,7 +35,6 @@ static const char *TAG = "askneu_audio";
 #define CUE_GUARD_MS 120
 #define PI_F 3.14159265f
 
-// Embedded once at link time from main/listening.wav (16 kHz, mono, 16-bit PCM).
 extern const uint8_t listening_wav_start[] asm("_binary_listening_wav_start");
 extern const uint8_t listening_wav_end[] asm("_binary_listening_wav_end");
 
@@ -55,8 +44,6 @@ typedef enum {
     CUE_STOP,
 } cue_kind_t;
 
-// One buffer, rebuilt only when the other cue is needed. Both cues play on the
-// audio worker, one after the other, so they never need to coexist.
 static int16_t s_cue[CUE_MAX_SAMPLES];
 static cue_kind_t s_cue_kind = CUE_NONE;
 static size_t s_cue_frames;
@@ -109,8 +96,6 @@ static void capture(void)
 {
     esp_codec_dev_sample_info_t format = clip_format();
 
-    // Cleared before the open so a failed open cannot leave the previous
-    // recording in the buffer and resend an old question.
     s_clip_len = 0;
 
     if (esp_codec_dev_open(s_microphone, &format) != ESP_OK) {
@@ -132,8 +117,6 @@ static void capture(void)
     log_clip_level();
 }
 
-// The curve can only be installed while the codec is open, and it only needs
-// to happen once per boot.
 static void apply_speaker_volume(void)
 {
     static bool s_curve_set;
@@ -196,9 +179,6 @@ typedef struct {
     float amp;
 } swell_t;
 
-// One glassy note: a cosine swell with a soft octave shimmer. The 45 ms attack
-// and 140 ms release keep the small speaker from clicking, and the shimmer
-// stays at 0.22 of the fundamental so the amp does not distort.
 static void swell_fill(int16_t *dst, size_t frames, float hz, float amp)
 {
     const size_t attack = AUDIO_SAMPLE_RATE * 45 / 1000;
@@ -250,8 +230,6 @@ static size_t build_swells(int16_t *dst, const swell_t *notes, size_t count, siz
     return pos;
 }
 
-// Both cues share one buffer: they only play on the audio worker, one per turn,
-// so the descending cue can overwrite the ascending one.
 static void use_cue(cue_kind_t kind)
 {
     static const swell_t start[] = {
@@ -272,8 +250,6 @@ static void use_cue(cue_kind_t kind)
     s_cue_kind = kind;
 }
 
-// Streams PCM held in flash. The data is copied through a small RAM buffer so
-// the codec never sees a pointer into mapped SPI flash.
 static esp_err_t play_pcm(const int16_t *pcm, size_t frames, uint32_t sample_rate)
 {
     int16_t chunk[256];
@@ -341,7 +317,6 @@ static void play_voice(void)
              info.pcm_bytes / sizeof(int16_t), info.sample_rate);
 }
 
-// Runs on the audio worker before capture, so a tap never blocks LVGL.
 static void play_listen_prompt(void)
 {
     ESP_LOGD(TAG, "start cue");
@@ -360,7 +335,6 @@ static void play_listen_prompt(void)
     }
 #endif
 
-    // Let the speaker settle so the microphones do not record the tail.
     vTaskDelay(pdMS_TO_TICKS(CUE_GUARD_MS));
 }
 
@@ -369,8 +343,6 @@ void audio_set_cues_enabled(bool enabled)
     s_cues_enabled = enabled;
 }
 
-// The mirror image of the start cue, played once capture is over. The mics are
-// already closed, so there is no echo to guard against.
 void audio_play_stop_cue(void)
 {
     if (!s_cues_enabled) {
@@ -401,18 +373,12 @@ static void audio_worker(void *arg)
 {
     play_listen_prompt();
 
-    // The cue has played and the microphones are about to open: tell the TV
-    // the turn has started, so it shows "Processing answer..." while the
-    // student is still speaking here. Best effort — a missed post only costs
-    // the TV a few seconds of stale screen, and on_clip posts again.
     if (s_begin_handler != NULL) {
         s_begin_handler();
     }
 
     capture();
 
-    // Called even for an empty clip: a tap that recorded nothing still needs an
-    // answer on screen, and only the handler knows what to say.
     if (s_clip_handler != NULL) {
         s_clip_handler(s_clip, s_clip_len);
     }
@@ -423,9 +389,7 @@ static void audio_worker(void *arg)
 
 esp_err_t audio_init(void)
 {
-    // Do not call bsp_audio_init() first: the codec helpers only bring up the
-    // I2C bus (needed to talk to ES8311/ES7210) when I2S is not up yet. Calling
-    // it here made them skip bsp_i2c_init() and assert on a NULL i2c_ctrl_if.
+
     s_speaker = bsp_audio_codec_speaker_init();
     s_microphone = bsp_audio_codec_microphone_init();
 
@@ -434,7 +398,6 @@ esp_err_t audio_init(void)
         return ESP_FAIL;
     }
 
-    // PSRAM keeps 256 KB of clip data out of the small internal heap.
     s_clip = heap_caps_malloc(AUDIO_MAX_BYTES, MALLOC_CAP_SPIRAM);
 
     if (s_clip == NULL) {

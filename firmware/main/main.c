@@ -1,6 +1,4 @@
-// Boot order: storage, audio, screen, buttons, conversation hook, network,
-// clock. The kiosk is usable once Wi-Fi has an IP; time sync only matters for
-// HTTPS and is deliberately non-fatal.
+
 
 #include "esp_err.h"
 #include "esp_log.h"
@@ -19,7 +17,6 @@ static void init_nvs(void)
 {
     esp_err_t err = nvs_flash_init();
 
-    // NVS layout changed or ran out of pages across a firmware swap: wipe it once.
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         ESP_LOGW(TAG, "erasing NVS (%s)", esp_err_to_name(err));
         ESP_ERROR_CHECK(nvs_flash_erase());
@@ -43,7 +40,6 @@ void app_main(void)
         ESP_LOGE(TAG, "ui failed to start, continuing headless");
     }
 
-    // Not fatal: the reset gesture is a convenience, the kiosk works without it.
     button_start();
 
     conversation_start();
@@ -54,8 +50,6 @@ void app_main(void)
         return;
     }
 
-    // TLS certificate checks need the real date; without this HTTPS fails even
-    // though the network is fine.
     if (time_sync_start() != ESP_OK) {
         ESP_LOGW(TAG, "clock not synced, https requests may fail");
     }

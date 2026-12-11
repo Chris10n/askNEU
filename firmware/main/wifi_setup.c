@@ -1,7 +1,4 @@
-// Setup mode. Uses the ESP-IDF provisioning manager with the SoftAP scheme:
-// the phone scans the QR on screen, joins "PROV_AskNEU" and proves it can read
-// the code (security 1 + proof of possession) before it may hand over the home
-// network credentials.
+
 
 #include "wifi_setup.h"
 
@@ -30,7 +27,7 @@ static void on_prov_event(void *arg, esp_event_base_t base, int32_t id, void *da
         const wifi_sta_config_t *sta = data;
 
         ESP_LOGI(TAG, "phone sent credentials for \"%s\"", (const char *)sta->ssid);
-        // Saved only once they are proven to work, so a typo is never kept.
+
         s_received = *sta;
         ui_setup_note("connecting...");
         break;
@@ -56,8 +53,6 @@ esp_err_t wifi_setup_run(void)
     ESP_LOGI(TAG, "setup mode: join \"%s\", app code \"%s\"", PROV_SSID, PROV_POP);
     ui_show_setup(PROV_SSID, PROV_POP);
 
-    // The screen shows a pre-rendered QR. If the name or code moved on without
-    // regenerating it, the phone scans a payload that no longer matches us.
     char expected[128];
     snprintf(expected, sizeof(expected),
              "{\"ver\":\"v1\",\"name\":\"%s\",\"pop\":\"%s\",\"transport\":\"softap\",\"security\":1}",
@@ -68,8 +63,6 @@ esp_err_t wifi_setup_run(void)
         ui_setup_note("QR is stale - rebuild the firmware");
     }
 
-    // The access point netif only exists in setup mode; the provisioning
-    // manager starts and stops the actual AP around this.
     esp_netif_create_default_wifi_ap();
 
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_PROV_EVENT, ESP_EVENT_ANY_ID,
@@ -84,8 +77,6 @@ esp_err_t wifi_setup_run(void)
 
     s_active = true;
 
-    // Security 1 with a proof of possession: the phone must prove it can read
-    // the code from this screen before it may hand over credentials.
     esp_err_t err = wifi_prov_mgr_start_provisioning(WIFI_PROV_SECURITY_1, PROV_POP,
                                                      PROV_SSID, NULL);
 
@@ -96,8 +87,6 @@ esp_err_t wifi_setup_run(void)
         return err;
     }
 
-    // Read the access point back from the driver: this is what a phone has to
-    // find, and an out-of-range channel is a classic reason it never shows up.
     wifi_config_t ap = {0};
     uint8_t channel = 0;
     wifi_second_chan_t second = WIFI_SECOND_CHAN_NONE;
@@ -107,8 +96,6 @@ esp_err_t wifi_setup_run(void)
                  ap.ap.ssid_len, (const char *)ap.ap.ssid, channel, ap.ap.authmode);
     }
 
-    // Returns when the manager stops itself after the phone is done. No timeout:
-    // waiting for the phone is the whole job of setup mode.
     wifi_prov_mgr_wait();
 
     wifi_prov_mgr_deinit();

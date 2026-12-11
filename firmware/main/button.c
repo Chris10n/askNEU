@@ -1,5 +1,4 @@
-// Hardware buttons. Only one action matters on the kiosk: holding the CONFIG
-// (Boot) button long enough to forget the network and reboot into setup mode.
+
 
 #include "button.h"
 
@@ -23,7 +22,6 @@ static void on_reset_long_press(void *handle, void *usr_data)
     ui_show_card("Wi-Fi forgotten\n\nrestarting...");
     wifi_factory_reset();
 
-    // Give the card a moment to appear before the screen goes dark.
     vTaskDelay(pdMS_TO_TICKS(RESTART_DELAY_MS));
     esp_restart();
 }
@@ -40,7 +38,7 @@ esp_err_t button_start(void)
     }
 
     if (err != ESP_OK) {
-        // Another button failed; the reset gesture still works, so carry on.
+
         ESP_LOGW(TAG, "some buttons failed to start: %s", esp_err_to_name(err));
     }
 

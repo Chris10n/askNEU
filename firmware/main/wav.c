@@ -2,8 +2,6 @@
 
 #include <string.h>
 
-// RIFF/WAVE is little-endian regardless of host byte order, so every field is
-// serialised byte by byte instead of relying on struct layout.
 static void put_u16le(uint8_t *dst, uint16_t value)
 {
     dst[0] = (uint8_t)(value & 0xFF);
@@ -40,8 +38,8 @@ void wav_write_header(uint8_t *header, size_t pcm_bytes, uint32_t sample_rate)
     memcpy(header + 8, "WAVE", 4);
 
     memcpy(header + 12, "fmt ", 4);
-    put_u32le(header + 16, 16); // PCM fmt chunk size
-    put_u16le(header + 20, 1);  // format tag: PCM
+    put_u32le(header + 16, 16);
+    put_u16le(header + 20, 1);
     put_u16le(header + 22, channels);
     put_u32le(header + 24, sample_rate);
     put_u32le(header + 28, byte_rate);
@@ -69,7 +67,6 @@ bool wav_parse(const uint8_t *data, size_t len, wav_info_t *out)
         uint32_t chunk_size = get_u32le(chunk + 4);
         size_t body = pos + 8;
 
-        // A truncated or hostile chunk cannot be walked past safely.
         if (chunk_size > len - body) {
             chunk_size = (uint32_t)(len - body);
         }
@@ -90,7 +87,6 @@ bool wav_parse(const uint8_t *data, size_t len, wav_info_t *out)
             return out->channels > 0 && out->sample_rate > 0;
         }
 
-        // Chunks are word aligned, so odd sizes carry a pad byte.
         pos = body + chunk_size + (chunk_size & 1u);
     }
 

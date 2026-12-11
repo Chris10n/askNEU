@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './tv.css'
 
-// The TV half of the kiosk. The ESP32 is the microphone: it sends the question
-// and nothing else. This screen polls the last turn, renders the answer large
-// enough to read across a lobby, and speaks the answer through the TV speaker.
-// It holds no state worth losing, so a reload is always safe.
-
 type TvState = 'idle' | 'thinking' | 'answer' | 'referral'
 
 type TvMessage = {
@@ -18,10 +13,6 @@ type TvMessage = {
   createdAt: string
 }
 
-// The standalone TV page (tv-ui/tv-display.html) exposes this same API so a
-// page can be driven by hand for a demo: AskNEUDisplay.showAnswer({...}) /
-// AskNEUDisplay.setListening(). On the live screen it renders an override
-// card until the next real turn arrives from the backend.
 type DisplayOverride = {
   type?: string
   title?: string
@@ -40,22 +31,17 @@ declare global {
 }
 
 const POLL_MS = 1200
-// A kiosk that dies mid-question must not leave the TV on "Processing
-// answer..." forever.
+
 const STATE_TTL_MS = 45_000
 const SOUND_KEY = 'askneu.tv.sound'
 
-// Must match NO_CATCH_TEXT in packages/core/src/answer.ts (that module pulls
-// in node:crypto, so the TV cannot import it into the browser bundle).
 const NO_CATCH_TEXT =
   "I didn't catch that. Please tap the devkit and speak clearly, then try again."
-// No answer within this long while processing -> timed-out fallback.
+
 const PROCESSING_TIMEOUT_MS = 12_000
-// Fallback cards return to the welcome screen after this long on screen.
+
 const FALLBACK_RESET_MS = 12_000
-// Always offered on fallback cards, even when no FAQ matched. Tapping one
-// opens its detail view; places are only stated where the published FAQs
-// state them — never invented.
+
 const OFFICE_DIRECTORY = [
   {
     name: 'Registrar',
@@ -85,8 +71,6 @@ const OFFICE_DIRECTORY = [
   },
 ]
 
-// Inline stroke icons (24px grid), drawn here so the TV screen has no icon
-// font or emoji to depend on — they stay crisp at any TV size.
 function SvgIcon({ children }: { children: ReactNode }) {
   return (
     <svg
@@ -170,8 +154,6 @@ const VolumeOffIcon = () => (
   </SvgIcon>
 )
 
-// Legacy standalone-page demos pass an emoji in `icon` ("📍"); map the known
-// ones to the matching SVG so nothing renders as a colour emoji on the TV.
 const WarningIcon = () => (
   <SvgIcon>
     <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.7 3.86a2 2 0 0 0-3.41 0z" />
@@ -186,7 +168,6 @@ function AnswerGlyph({ icon, referral }: { icon?: string; referral?: boolean }) 
   return <InfoIcon />
 }
 
-// AskNEU speech-bubble logo as inline SVG, so it stays crisp on a 4K TV.
 function LogoSvg() {
   return (
     <svg className="tv-logo-svg" viewBox="0 0 100 100" fill="none" role="img" aria-label="AskNEU Logo">
@@ -222,9 +203,6 @@ function readSoundPreference() {
   }
 }
 
-// Staff answers vary from one line to a paragraph. Scaling the card text to
-// the length keeps a short answer dramatic and a long one fully on screen,
-// with no page-level scrollbar on a TV nobody can reach.
 function turnClass(answer: string | null | undefined) {
   const length = answer?.length ?? 0
 
@@ -245,13 +223,11 @@ export default function TvScreen() {
   const [soundOn, setSoundOn] = useState(readSoundPreference)
   const [soundBlocked, setSoundBlocked] = useState(false)
   const [override, setOverride] = useState<DisplayOverride | null>(null)
-  // Office picked from a fallback card's directory; its own 12 s window
-  // replaces the message timer while it is open.
+
   const [selectedOffice, setSelectedOffice] = useState<string | null>(null)
   const [selectedAt, setSelectedAt] = useState<number | null>(null)
   const lastId = useRef<number | null>(null)
-  // When the current turn first appeared on screen; drives the processing
-  // timeout and the fallback auto-reset below.
+
   const shownAt = useRef<{ id: number; at: number } | null>(null)
   const wasWelcome = useRef(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -261,7 +237,6 @@ export default function TvScreen() {
     soundOnRef.current = soundOn
   }, [soundOn])
 
-  // A TV tab should be identifiable in a sea of staff console tabs.
   useEffect(() => {
     const previous = document.title
     document.title = 'AskNEU · TV'
@@ -270,8 +245,6 @@ export default function TvScreen() {
     }
   }, [])
 
-  // Bridge for the standalone page's API (see DisplayOverride above). The
-  // override only lasts until the next real poll result replaces it.
   useEffect(() => {
     window.AskNEUDisplay = {
       showAnswer: (data = {}) => setOverride(data),
@@ -282,11 +255,6 @@ export default function TvScreen() {
     }
   }, [])
 
-  // The TV is the only speaker for answers: devkit audio is input + short
-  // cues. Prefer the server-generated MP3 (playMessage below); this is the
-  // fallback voice for referrals/lists that have no clip. Browsers require a
-  // prior user gesture (the Enable sound tap) before either may sound —
-  // blocked attempts surface as the pulsing "Tap for sound" button.
   const speak = useCallback((text: string) => {
     if (!('speechSynthesis' in window)) return
 
@@ -296,8 +264,7 @@ export default function TvScreen() {
     utterance.rate = 0.95
     utterance.pitch = 1
     utterance.volume = 1
-    // Some TV engines stay silent on the implicit default voice; pick an
-    // explicit English voice when the engine offers one.
+
     const voices = window.speechSynthesis.getVoices()
     const voice =
       voices.find((candidate) => candidate.lang?.toLowerCase() === 'en-us') ??
@@ -331,19 +298,12 @@ export default function TvScreen() {
       return
     }
 
-    // Referrals have no pre-generated clip, so the TV's own voice reads them.
     if (turn.answer) speak(turn.answer)
   }, [speak])
 
   useEffect(() => {
     let active = true
 
-    // Deliberately no AbortSignal/cache options on the first attempt's
-    // options alone: several smart-TV browsers throw on fetch options they
-    // do not recognise (signal, cache modes), which would leave the TV on
-    // RECONNECTING forever even though the API is healthy. The `active`
-    // flag already prevents setState after unmount, so an abort is not
-    // needed for correctness here.
     async function fetchLatest() {
       try {
         return await fetch('/api/tv/latest', { cache: 'no-store' })
@@ -368,8 +328,6 @@ export default function TvScreen() {
 
         setOnline(true)
 
-        // Only repaint on a new turn: identical polls must not restart the
-        // waiting animation or replay the answer.
         if (data.message && data.message.id !== lastId.current) {
           const firstPoll = lastId.current === null
           lastId.current = data.message.id
@@ -404,9 +362,6 @@ export default function TvScreen() {
     const timer = window.setInterval(() => void poll(), POLL_MS)
     const clock = window.setInterval(() => setNow(Date.now()), 1000)
 
-    // TV browsers throttle timers in the background and drop the network on
-    // sleep; poll immediately when the connection or visibility comes back
-    // instead of waiting for the next tick.
     const repoll = () => void poll()
     const repollIfVisible = () => {
       if (!document.hidden) {
@@ -434,8 +389,7 @@ export default function TvScreen() {
   }
 
   function toggleSound() {
-    // A blocked autoplay is retried with this click instead of muting: the
-    // button says "Tap for sound", so it must do exactly that.
+
     if (soundOn && soundBlocked) {
       setSoundBlocked(false)
       if (message) playMessage(message)
@@ -450,7 +404,7 @@ export default function TvScreen() {
     try {
       window.localStorage.setItem(SOUND_KEY, next ? 'on' : 'off')
     } catch {
-      // Private browsing can refuse storage; the button still works this visit.
+
     }
 
     if (!next) {
@@ -459,7 +413,6 @@ export default function TvScreen() {
       return
     }
 
-    // The click itself is the gesture browsers require before audio may play.
     if (message) {
       if (message.audioUrl && audioRef.current) {
         audioRef.current.src = message.audioUrl
@@ -481,11 +434,6 @@ export default function TvScreen() {
   const state: TvState | 'none' = override ? 'answer' : polledState
   const soundLabel = !soundOn ? 'Enable sound' : soundBlocked ? 'Tap for sound' : 'Sound on'
 
-  // Fallback variants: a generic referral (no office) is either "didn't catch
-  // that" (empty transcript) or "no match" (nothing published fits), and a
-  // processing turn that produces nothing for PROCESSING_TIMEOUT_MS becomes
-  // the timed-out fallback. Both fallbacks auto-reset to welcome after
-  // FALLBACK_RESET_MS on screen so the TV never sits on an error.
   const shownMs =
     message && shownAt.current?.id === message.id ? now - shownAt.current.at : 0
   const isNoCatch =
@@ -522,8 +470,6 @@ export default function TvScreen() {
     !override &&
     ((state === 'thinking' && !thinkingExpired) || showFallback)
 
-  // Returning to the welcome screen stops any TV voice still playing
-  // (fallback auto-reset, thinking expiry, or clearing an override).
   useEffect(() => {
     if (showWelcome && !wasWelcome.current) {
       audioRef.current?.pause()
@@ -552,8 +498,6 @@ export default function TvScreen() {
                     ? 'OFFICE INFORMATION'
                     : 'READY'
 
-  // Seeded offices carry "Not specified" hours until staff fill them in;
-  // never read that placeholder out on the TV.
   const officePlaceholders = (value: string) =>
     !value.trim() || value.trim() === '—' || /not specified/i.test(value)
   const officeSteps = message?.office

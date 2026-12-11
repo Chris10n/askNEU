@@ -1,10 +1,4 @@
-// The kiosk screen: a luminous orb the student taps to talk, a matching card
-// for the answer, and the setup card with the provisioning QR code.
-//
-// Only the orb moves at rest, and every animation is stopped when its state
-// ends, so the display task is idle between turns. All public functions take
-// the LVGL lock themselves and may be called from any task; the private
-// helpers assume the lock is already held.
+
 
 #include "ui.h"
 
@@ -23,10 +17,6 @@
 
 static const char *TAG = "askneu_ui";
 
-// Deep maroon stage with brighter red waves, white card, maroon orb — the
-// same palette as the TV display, adapted to the 320x240 devkit screen. Two
-// font sizes only (14 and 20), so hierarchy comes from colour, spacing and
-// letter case.
 #define COLOR_BG_TOP 0x7A111D
 #define COLOR_BG_BOTTOM 0x4E0A13
 #define COLOR_TEXT 0x4E1020
@@ -67,10 +57,6 @@ static const char *TAG = "askneu_ui";
 #define CARD_PAD 12
 #define CARD_BODY_TOP 36
 
-#define ACTION_HEIGHT 42
-#define ACTION_BOTTOM 8
-#define ACTION_GAP 8
-
 typedef enum {
     ORB_IDLE,
     ORB_LISTENING,
@@ -108,19 +94,13 @@ static lv_obj_t *s_hint;
 static lv_obj_t *s_countdown;
 static lv_obj_t *s_count_fill;
 static lv_obj_t *s_card;
-static lv_obj_t *s_eyebrow;
 static lv_obj_t *s_answer_box;
 static lv_obj_t *s_answer;
-static lv_obj_t *s_answer_hint;
-static lv_obj_t *s_replay;
-static lv_obj_t *s_ask_again;
 static lv_obj_t *s_setup;
 static lv_obj_t *s_setup_ssid;
 static lv_obj_t *s_setup_code;
 static bool s_capturing;
-static bool s_manual_scroll;
 
-static void scroll_y_anim_cb(void *var, int32_t y);
 static void on_talk_button(lv_event_t *event);
 static void on_sound_button(lv_event_t *event);
 static void build_card(lv_obj_t *screen);
@@ -140,7 +120,6 @@ static lv_obj_t *make_obj(lv_obj_t *parent)
     return obj;
 }
 
-// Decoration: never steals the tap from the orb underneath.
 static lv_obj_t *make_decor(lv_obj_t *parent)
 {
     lv_obj_t *obj = make_obj(parent);
@@ -197,7 +176,6 @@ static void hint_set(const char *text, uint32_t color)
     label_set(s_hint, text, color);
 }
 
-// Header status pill (dot + short state word). Caller holds the LVGL lock.
 static void pill_set(const char *text, uint32_t dot, uint32_t bg, uint32_t fg)
 {
     lv_label_set_text(s_pill_label, text);
@@ -205,14 +183,7 @@ static void pill_set(const char *text, uint32_t dot, uint32_t bg, uint32_t fg)
     lv_obj_set_style_bg_color(s_pill_dot, lv_color_hex(dot), 0);
     lv_obj_set_style_bg_color(s_pill, lv_color_hex(bg), 0);
     lv_obj_set_style_border_color(s_pill, lv_color_hex(dot), 0);
-    // Fixed width by design: the pill box never moves or resizes between
-    // states (locked layout), only its colours and word change.
-}
 
-// Caller holds the LVGL lock. Drives the answer box from top to bottom.
-static void scroll_y_anim_cb(void *var, int32_t y)
-{
-    lv_obj_scroll_to_y((lv_obj_t *)var, y, LV_ANIM_OFF);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -256,8 +227,6 @@ static void count_anim_cb(void *var, int32_t v)
     lv_obj_set_width((lv_obj_t *)var, v);
 }
 
-// Caller holds the lock. Stops every animation the orb owns so a new state
-// never leaves an old one running behind it.
 static void anim_stop_all(void)
 {
     lv_anim_delete(s_breathe, breathe_anim_cb);
@@ -346,8 +315,6 @@ static void bars_static(void)
     }
 }
 
-// Sound-wave bars flanking the orb while listening: a symmetric envelope
-// (short at the edges, tall in the middle) breathing at staggered rates.
 static void start_wave_bars(void)
 {
     static const int32_t lo[7] = {2, 4, 7, 11, 7, 4, 2};
@@ -388,9 +355,7 @@ static void start_countdown(void)
     lv_anim_init(&anim);
     lv_anim_set_var(&anim, s_count_fill);
     lv_anim_set_values(&anim, 1, COUNT_WIDTH);
-    // The countdown rail starts when capture actually starts
-    // (ui_set_capturing, called by the audio begin handler after the cue),
-    // so it covers exactly the 8 s that are captured — no prompt delay.
+
     lv_anim_set_delay(&anim, 0);
     lv_anim_set_duration(&anim, AUDIO_MAX_SECONDS * 1000);
     lv_anim_set_path_cb(&anim, lv_anim_path_linear);
@@ -415,7 +380,6 @@ static void bars_visible(bool visible)
     }
 }
 
-// Caller holds the lock. One place that decides what the orb looks like.
 static void orb_apply(orb_mode_t mode)
 {
     const bool listening = mode == ORB_LISTENING;
@@ -429,9 +393,6 @@ static void orb_apply(orb_mode_t mode)
     wave_visible(false);
     bars_visible(false);
 
-    // Locked layout: background, card, caption, hint, wordmark and
-    // footer never move between states — only orb content, pill
-    // colours/word, and captions change. The glow ring is content.
     if (s_glow != NULL) {
         lv_obj_set_hidden(s_glow, !listening);
     }
@@ -472,8 +433,6 @@ static void orb_apply(orb_mode_t mode)
 /* Idle screen                                                               */
 /* ------------------------------------------------------------------------- */
 
-// The real AskNEU logo, pre-rendered to a 48x48 LVGL image (askneu_logo.c,
-// generated from src/assets/askneu-logo.png).
 extern const lv_image_dsc_t askneu_logo;
 
 static void build_header(lv_obj_t *screen)
@@ -482,20 +441,16 @@ static void build_header(lv_obj_t *screen)
     lv_obj_set_size(s_header, BSP_LCD_H_RES, 40);
     lv_obj_align(s_header, LV_ALIGN_TOP_MID, 0, 0);
 
-    // AskNEU logo image, top-left like the TV header.
     lv_obj_t *logo = lv_image_create(s_header);
     lv_image_set_src(logo, &askneu_logo);
     lv_obj_set_size(logo, 44, 44);
     lv_obj_align(logo, LV_ALIGN_TOP_LEFT, 6, 0);
 
-    // University wordmark straight on the top wave, like the TV header.
-    // Hidden while listening, where the reference shows only the logo.
     lv_obj_t *university = make_label(s_header, "NEW ERA\nUNIVERSITY", 0xFFFFFF,
                                       &lv_font_montserrat_14);
     lv_obj_set_style_text_letter_space(university, 1, 0);
     lv_obj_align(university, LV_ALIGN_TOP_LEFT, 52, 5);
 
-    // Status pill matching the TV: dot + short state word.
     s_pill = make_obj(s_header);
     lv_obj_set_size(s_pill, 124, 24);
     lv_obj_set_style_radius(s_pill, 12, 0);
@@ -512,11 +467,6 @@ static void build_header(lv_obj_t *screen)
     s_pill_label = make_label(s_pill, "READY", COLOR_GREEN_DARK, &lv_font_montserrat_14);
     lv_obj_align(s_pill_label, LV_ALIGN_LEFT_MID, 24, 0);
 
-    // Header clock + divider, shown only while listening (right of the pill,
-    // like the reference). The footer clock keeps the idle screen's time.
-    // Icon-only sound bell, immediately left of the status pill: no text
-    // label, so the wordmark and pill keep their fixed places in every
-    // state. Tapping it toggles the cues (see on_sound_button).
     lv_obj_t *bell = make_obj(s_header);
     lv_obj_set_size(bell, 30, 30);
     lv_obj_set_style_radius(bell, LV_RADIUS_CIRCLE, 0);
@@ -575,8 +525,6 @@ static void build_orb(lv_obj_t *stage)
     lv_obj_align(s_orb, LV_ALIGN_TOP_MID, 0, 8);
     lv_obj_add_event_cb(s_orb, on_talk_button, LV_EVENT_PRESSED, NULL);
 
-    // Static halo, then the ripple rings, then the glass, so the ripples start
-    // behind the core instead of washing over it.
     lv_obj_t *halo = make_circle(s_orb, ORB_SIZE, COLOR_MAROON, LV_OPA_10);
     lv_obj_center(halo);
 
@@ -591,7 +539,6 @@ static void build_orb(lv_obj_t *stage)
     s_breathe = make_ring(s_orb, 88, COLOR_MAROON, LV_OPA_40, 2);
     lv_obj_center(s_breathe);
 
-    // Warm glow ring around the glass, lit only while listening.
     s_glow = make_ring(s_orb, 86, 0xFFC98A, LV_OPA_COVER, 3);
     lv_obj_center(s_glow);
     lv_obj_set_hidden(s_glow, true);
@@ -624,8 +571,6 @@ static void build_orb(lv_obj_t *stage)
         lv_obj_align(s_bars[i], LV_ALIGN_CENTER, x, 0);
     }
 
-    // Listening mic glyph: capsule, cradle arc, stem and base, shown in the
-    // core instead of the voice bars while recording.
     s_mic = make_decor(s_core);
     lv_obj_set_size(s_mic, CORE_SIZE, CORE_SIZE);
     lv_obj_center(s_mic);
@@ -667,7 +612,6 @@ static void build_orb(lv_obj_t *stage)
     lv_obj_set_style_bg_opa(base, LV_OPA_COVER, 0);
     lv_obj_align(base, LV_ALIGN_CENTER, 0, 15);
 
-    // Sound-wave bars flanking the orb, visible only while listening.
     for (int side = 0; side < 2; side++) {
         lv_obj_t *wave = make_decor(s_orb);
         lv_obj_set_size(wave, 52, 36);
@@ -695,7 +639,6 @@ static void build_orb(lv_obj_t *stage)
         lv_obj_set_hidden(wave, true);
     }
 
-    // Thinking spinner: a 260 degree comet that rotates around the glass.
     s_spinner = lv_arc_create(s_orb);
     lv_obj_set_size(s_spinner, 104, 104);
     lv_obj_center(s_spinner);
@@ -713,8 +656,6 @@ static void build_orb(lv_obj_t *stage)
     lv_obj_set_hidden(s_spinner, true);
 }
 
-// Footer clock: wall time from the NTP-synced system clock, refreshed every
-// second by an LVGL timer (runs in the LVGL task, so no lock is needed).
 static void clock_timer_cb(lv_timer_t *timer)
 {
     (void)timer;
@@ -743,8 +684,6 @@ static void build_idle_screen(void)
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     lv_obj_set_scrollable(screen, false);
 
-    // Corner shapes from the TV design, clipped by the screen edges. Built
-    // first so everything else draws on top of them.
     lv_obj_t *shape_tl = make_decor(screen);
     lv_obj_set_size(shape_tl, 480, 170);
     lv_obj_set_pos(shape_tl, -110, -115);
@@ -763,8 +702,6 @@ static void build_idle_screen(void)
     lv_obj_set_style_bg_grad_dir(shape_br, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_bg_opa(shape_br, LV_OPA_COVER, 0);
 
-    // Bottom wave band, shown only while listening (the footer bar gives
-    // way to it, like the reference's deep red lower wave).
     lv_obj_t *shape_bottom = make_decor(screen);
     lv_obj_set_size(shape_bottom, 380, 110);
     lv_obj_set_pos(shape_bottom, -30, 185);
@@ -774,7 +711,6 @@ static void build_idle_screen(void)
     lv_obj_set_style_bg_grad_dir(shape_bottom, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_bg_opa(shape_bottom, LV_OPA_COVER, 0);
 
-    // A darker wave band across the left middle, behind the stage card.
     lv_obj_t *shape_mid = make_decor(screen);
     lv_obj_set_size(shape_mid, 320, 200);
     lv_obj_set_pos(shape_mid, -170, 55);
@@ -782,7 +718,6 @@ static void build_idle_screen(void)
     lv_obj_set_style_bg_color(shape_mid, lv_color_hex(0x550B14), 0);
     lv_obj_set_style_bg_opa(shape_mid, LV_OPA_COVER, 0);
 
-    // Bottom footer bar: university name left, live clock right.
     s_footer_bar = make_obj(screen);
     lv_obj_set_size(s_footer_bar, BSP_LCD_H_RES, 26);
     lv_obj_align(s_footer_bar, LV_ALIGN_BOTTOM_MID, 0, 0);
@@ -803,7 +738,6 @@ static void build_idle_screen(void)
     clock_timer_cb(NULL);
     lv_timer_create(clock_timer_cb, 1000, NULL);
 
-    // White stage card holding the orb and the state captions.
     s_stage = make_obj(screen);
     lv_obj_set_size(s_stage, BSP_LCD_H_RES - 16, STAGE_HEIGHT);
     lv_obj_align(s_stage, LV_ALIGN_TOP_MID, 0, STAGE_TOP);
@@ -831,7 +765,6 @@ static void build_idle_screen(void)
     lv_obj_set_style_text_align(s_hint, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(s_hint, LV_ALIGN_TOP_MID, 0, 178);
 
-    // Thin remaining-time rail under the hint, visible only while recording.
     s_countdown = make_obj(screen);
     lv_obj_set_size(s_countdown, COUNT_WIDTH, 4);
     lv_obj_set_style_radius(s_countdown, 2, 0);
@@ -850,8 +783,6 @@ static void build_idle_screen(void)
     build_card(screen);
     build_setup_screen(screen);
 
-    // Sound toast: dark pill bottom-center, created last so it draws above
-    // the stage card; shown for 1.8 s on each bell tap.
     s_toast = make_obj(screen);
     lv_obj_set_size(s_toast, 170, 26);
     lv_obj_set_style_radius(s_toast, 13, 0);
@@ -870,60 +801,6 @@ static void build_idle_screen(void)
 /* Answer card                                                               */
 /* ------------------------------------------------------------------------- */
 
-static void answer_actions_enabled(bool enabled)
-{
-    lv_obj_set_state(s_replay, LV_STATE_DISABLED, !enabled);
-    lv_obj_set_state(s_ask_again, LV_STATE_DISABLED, !enabled);
-}
-
-static void on_answer_action(lv_event_t *event)
-{
-    lv_obj_t *button = lv_event_get_target_obj(event);
-
-    if (lv_obj_has_state(button, LV_STATE_DISABLED)) {
-        return;
-    }
-
-    answer_actions_enabled(false);
-    conversation_choose_action(button == s_replay ? CONVERSATION_LISTEN_AGAIN
-                                                  : CONVERSATION_ASK_AGAIN);
-}
-
-static void on_answer_scroll(lv_event_t *event)
-{
-    (void)event;
-    if (lv_indev_active() != NULL) {
-        s_manual_scroll = true;
-        lv_anim_delete(s_answer_box, scroll_y_anim_cb);
-    }
-}
-
-static void hide_answer_controls(void)
-{
-    lv_obj_set_hidden(s_eyebrow, true);
-    lv_obj_set_hidden(s_answer_hint, true);
-    lv_obj_set_hidden(s_replay, true);
-    lv_obj_set_hidden(s_ask_again, true);
-}
-
-static lv_obj_t *create_answer_action(lv_obj_t *screen, const char *text, uint32_t bg,
-                                      uint32_t fg)
-{
-    lv_obj_t *button = make_obj(screen);
-
-    /* lv_obj_create is clickable by default. */
-    lv_obj_set_height(button, ACTION_HEIGHT);
-    lv_obj_set_style_radius(button, 12, 0);
-    lv_obj_set_style_bg_color(button, lv_color_hex(bg), 0);
-    lv_obj_set_style_bg_opa(button, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(button, lv_color_hex(COLOR_DISABLED), LV_STATE_DISABLED);
-    lv_obj_set_style_bg_opa(button, LV_OPA_80, LV_STATE_PRESSED);
-    lv_obj_center(make_label(button, text, fg, &lv_font_montserrat_20));
-    lv_obj_add_event_cb(button, on_answer_action, LV_EVENT_CLICKED, NULL);
-
-    return button;
-}
-
 static void build_card(lv_obj_t *screen)
 {
     s_card = make_obj(screen);
@@ -937,15 +814,6 @@ static void build_card(lv_obj_t *screen)
     lv_obj_set_style_border_opa(s_card, LV_OPA_10, 0);
     lv_obj_set_hidden(s_card, true);
 
-    lv_obj_t *dot = make_circle(s_card, 5, COLOR_MAROON, LV_OPA_COVER);
-    lv_obj_align(dot, LV_ALIGN_TOP_LEFT, 14, 21);
-
-    s_eyebrow = make_label(s_card, "ANSWER", COLOR_MAROON, &lv_font_montserrat_14);
-    lv_obj_set_style_text_letter_space(s_eyebrow, 2, 0);
-    lv_obj_align(s_eyebrow, LV_ALIGN_TOP_LEFT, 26, 12);
-
-    // The header stays put; only this box scrolls, so long staff answers never
-    // slide under the eyebrow.
     s_answer_box = make_obj(s_card);
     lv_obj_set_scrollable(s_answer_box, true);
     lv_obj_set_size(s_answer_box, BSP_LCD_H_RES - 2 * CARD_MARGIN - 2 * CARD_PAD,
@@ -957,7 +825,6 @@ static void build_card(lv_obj_t *screen)
     lv_obj_set_style_width(s_answer_box, 3, LV_PART_SCROLLBAR);
     lv_obj_set_style_radius(s_answer_box, 2, LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_color(s_answer_box, lv_color_hex(COLOR_RAIL), LV_PART_SCROLLBAR);
-    lv_obj_add_event_cb(s_answer_box, on_answer_scroll, LV_EVENT_SCROLL_BEGIN, NULL);
 
     s_answer = make_label(s_answer_box, "", COLOR_TEXT, &lv_font_montserrat_20);
     lv_obj_set_width(s_answer, lv_pct(96));
@@ -966,17 +833,6 @@ static void build_card(lv_obj_t *screen)
     lv_obj_set_style_text_line_space(s_answer, 4, 0);
     lv_obj_align(s_answer, LV_ALIGN_TOP_LEFT, 0, 0);
 
-    // Sits above the card: "Loading audio...", "Playing audio...", "Scroll to read".
-    s_answer_hint = make_label(screen, "", COLOR_MUTED, &lv_font_montserrat_14);
-    lv_obj_align(s_answer_hint, LV_ALIGN_TOP_RIGHT, -18, 13);
-
-    s_replay = create_answer_action(screen, "Listen again", COLOR_RAIL, COLOR_TEXT);
-    lv_obj_set_width(s_replay, (BSP_LCD_H_RES - 2 * CARD_MARGIN - ACTION_GAP) / 2);
-    lv_obj_align(s_replay, LV_ALIGN_BOTTOM_LEFT, CARD_MARGIN, -ACTION_BOTTOM);
-
-    s_ask_again = create_answer_action(screen, "Ask again", COLOR_MAROON, COLOR_ON_MAROON);
-
-    hide_answer_controls();
 }
 
 /* ------------------------------------------------------------------------- */
@@ -999,8 +855,6 @@ static void build_setup_screen(lv_obj_t *screen)
     lv_obj_t *badge = make_label(s_setup, "AskNEU", COLOR_ON_DARK_MUTED, &lv_font_montserrat_14);
     lv_obj_align(badge, LV_ALIGN_TOP_RIGHT, -16, 12);
 
-    // White card around the pre-rendered code: the 8 px border is the quiet
-    // zone every scanner expects.
     lv_obj_t *qr_card = make_obj(s_setup);
     lv_obj_set_size(qr_card, prov_qr_image.header.w + 16, prov_qr_image.header.h + 16);
     lv_obj_set_style_bg_color(qr_card, lv_color_white(), 0);
@@ -1038,12 +892,9 @@ static void build_setup_screen(lv_obj_t *screen)
 /* State changes                                                             */
 /* ------------------------------------------------------------------------- */
 
-// Caller holds the lock. Hides the stage, stops the orb, keeps the hint.
 static void hide_main_widgets(void)
 {
-    lv_anim_delete(s_answer_box, scroll_y_anim_cb);
     lv_obj_set_hidden(s_card, true);
-    hide_answer_controls();
     lv_obj_set_hidden(s_stage, true);
     lv_obj_set_hidden(s_footer_bar, true);
     lv_obj_set_hidden(s_header, true);
@@ -1073,8 +924,6 @@ void ui_set_status(ui_status_t status)
         return;
     }
 
-    // Capture also ends by itself at the 8 s cap. Whatever the reason, the
-    // orb must stop advertising STOP once the turn has moved on.
     s_capturing = false;
 
     switch (status) {
@@ -1148,8 +997,6 @@ static void toast_show(const char *text)
     lv_timer_set_repeat_count(s_toast_timer, 1);
 }
 
-// Header bell: toggles the listening cues only (answers are voiced by the
-// TV). The slash shows while muted; the toast states the result in English.
 static void on_sound_button(lv_event_t *event)
 {
     (void)event;
@@ -1174,7 +1021,7 @@ static void on_talk_button(lv_event_t *event)
     (void)event;
 
     if (s_capturing) {
-        // Second tap: stop recording and hand the clip to the worker.
+
         ESP_LOGI(TAG, "tap to stop");
         s_capturing = false;
         orb_apply(ORB_THINKING);
@@ -1193,19 +1040,13 @@ static void on_talk_button(lv_event_t *event)
     }
 
     s_capturing = true;
-    // The start cue (about 2 s of chime + spoken prompt) plays before the
-    // microphones open. Say "Get ready..." until the audio worker signals
-    // capture really began (ui_set_capturing) — showing "Listening..."
-    // immediately made students speak into a closed mic and lose the first
-    // words of their question.
+
     orb_apply(ORB_IDLE);
     label_set(s_caption, "Get ready...", COLOR_TEXT);
     hint_set("Wait for the cue...", COLOR_MUTED);
     pill_set("GET READY", COLOR_AMBER, COLOR_AMBER_TINT, COLOR_AMBER_DARK);
 }
 
-// Called by the conversation layer (audio begin handler) when the cue is
-// done and the microphones are actually open. Safe from any task.
 void ui_set_capturing(void)
 {
     if (!bsp_display_lock(0)) {
@@ -1238,107 +1079,10 @@ void ui_show_card(const char *text)
 
     hide_main_widgets();
     lv_label_set_text(s_answer, text);
-    lv_obj_set_hidden(s_eyebrow, true);
-    lv_obj_set_hidden(s_answer_hint, true);
-    lv_obj_set_hidden(s_replay, true);
-    lv_obj_set_hidden(s_ask_again, true);
     lv_obj_set_hidden(s_card, false);
     lv_obj_set_hidden(s_hint, true);
     lv_obj_update_layout(s_answer_box);
     lv_obj_scroll_to_y(s_answer_box, 0, LV_ANIM_OFF);
-    s_manual_scroll = false;
-
-    bsp_display_unlock();
-}
-
-void ui_show_answer(const char *text, bool has_audio)
-{
-    if (!bsp_display_lock(0)) {
-        return;
-    }
-
-    hide_main_widgets();
-    lv_label_set_text(s_answer, text);
-    lv_obj_set_hidden(s_card, false);
-    lv_obj_set_hidden(s_hint, true);
-    lv_obj_set_hidden(s_eyebrow, false);
-    lv_obj_set_hidden(s_answer_hint, false);
-    lv_label_set_text(s_answer_hint, "");
-    lv_obj_set_hidden(s_ask_again, false);
-    lv_obj_set_hidden(s_replay, !has_audio);
-
-    int32_t full_width = BSP_LCD_H_RES - 2 * CARD_MARGIN;
-    lv_obj_set_width(s_ask_again, has_audio ? (full_width - ACTION_GAP) / 2 : full_width);
-    lv_obj_align(s_ask_again, LV_ALIGN_BOTTOM_RIGHT, -CARD_MARGIN, -ACTION_BOTTOM);
-
-    lv_obj_update_layout(s_answer_box);
-    lv_obj_scroll_to_y(s_answer_box, 0, LV_ANIM_OFF);
-    s_manual_scroll = false;
-    answer_actions_enabled(false);
-
-    bsp_display_unlock();
-}
-
-void ui_answer_loading_audio(void)
-{
-    if (!bsp_display_lock(0)) {
-        return;
-    }
-
-    s_manual_scroll = false;
-    lv_anim_delete(s_answer_box, scroll_y_anim_cb);
-    lv_obj_scroll_to_y(s_answer_box, 0, LV_ANIM_OFF);
-    lv_label_set_text(s_answer_hint, "Loading audio...");
-    answer_actions_enabled(false);
-
-    bsp_display_unlock();
-}
-
-void ui_answer_scroll_start(uint32_t duration_ms)
-{
-    if (!bsp_display_lock(0)) {
-        return;
-    }
-
-    lv_label_set_text(s_answer_hint, "Playing audio...");
-    lv_obj_update_layout(s_answer_box);
-
-    int32_t overflow = lv_obj_get_scroll_bottom(s_answer_box);
-
-    if (!s_manual_scroll && overflow > 0 && duration_ms > 0) {
-        lv_anim_t anim;
-
-        lv_anim_init(&anim);
-        lv_anim_set_var(&anim, s_answer_box);
-        lv_anim_set_exec_cb(&anim, scroll_y_anim_cb);
-        lv_anim_set_values(&anim, 0, overflow);
-        lv_anim_set_duration(&anim, duration_ms);
-        lv_anim_set_path_cb(&anim, lv_anim_path_linear);
-        lv_anim_start(&anim);
-    }
-
-    bsp_display_unlock();
-}
-
-void ui_answer_review(bool playback_failed)
-{
-    if (!bsp_display_lock(0)) {
-        return;
-    }
-
-    lv_obj_update_layout(s_answer_box);
-    lv_anim_delete(s_answer_box, scroll_y_anim_cb);
-    int32_t bottom = lv_obj_get_scroll_bottom(s_answer_box);
-    bool has_audio = !lv_obj_is_hidden(s_replay);
-    bool can_scroll = lv_obj_get_scroll_top(s_answer_box) + bottom > 0;
-
-    if (has_audio && !playback_failed && !s_manual_scroll && bottom > 0) {
-        lv_obj_scroll_by(s_answer_box, 0, -bottom, LV_ANIM_OFF);
-    }
-
-    lv_label_set_text(s_answer_hint,
-                      playback_failed ? "Audio unavailable" : can_scroll ? "Scroll to read" : "");
-    answer_actions_enabled(true);
 
     bsp_display_unlock();
 }
@@ -1391,8 +1135,6 @@ esp_err_t ui_start(void)
         return ESP_FAIL;
     }
 
-    // Restore the cue sound preference (v2 key: an older muted=0 saved by
-    // the previous footer pill must not silently keep cues off).
     nvs_handle_t nvs;
 
     if (nvs_open("askneu", NVS_READONLY, &nvs) == ESP_OK) {
@@ -1405,7 +1147,6 @@ esp_err_t ui_start(void)
     }
     audio_set_cues_enabled(s_sound_on);
 
-    // LVGL runs in its own task; every lv_* call from app_main needs the lock.
     if (bsp_display_lock(0)) {
         build_idle_screen();
         bsp_display_unlock();

@@ -1,5 +1,4 @@
-// Persistent Wi-Fi credentials. One small module so the connection logic in
-// wifi.c and the provisioning flow in wifi_setup.c share the same storage.
+
 
 #include "wifi_creds.h"
 
@@ -28,7 +27,7 @@ bool wifi_creds_load(wifi_config_t *config)
     esp_err_t err = nvs_get_str(nvs, NVS_KEY_SSID, (char *)config->sta.ssid, &ssid_len);
 
     if (err == ESP_OK) {
-        // A missing password is valid: open networks store nothing.
+
         nvs_get_str(nvs, NVS_KEY_PASS, (char *)config->sta.password, &pass_len);
     }
 

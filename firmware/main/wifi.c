@@ -1,6 +1,4 @@
-// Station connection and the fallback to setup mode. Credential storage lives
-// in wifi_creds.c, the setup access point in wifi_setup.c; this file only
-// decides which one to use and keeps the station connected afterwards.
+
 
 #include "wifi.h"
 
@@ -22,18 +20,16 @@ static const char *TAG = "askneu_wifi";
 
 #define WIFI_CONNECTED_BIT BIT0
 
-// Fast reconnects before the boot attempt is called a failure.
 #define STA_FAST_RETRIES 5
-// How long the boot attempt waits for an IP before setup mode takes over.
+
 #define STA_CONNECT_TIMEOUT_MS 30000
-// After provisioning the board is normally already online; this is just slack.
+
 #define PROV_CONNECT_TIMEOUT_MS 30000
 
 static EventGroupHandle_t s_events;
 static int s_retries;
 static char s_ip[16] = {0};
-// Set while the radio is being handed to the provisioning manager, i.e. before
-// the manager itself flags setup mode as active.
+
 static bool s_handover;
 
 static bool setup_owns_wifi(void)
@@ -43,7 +39,7 @@ static bool setup_owns_wifi(void)
 
 static void handle_sta_disconnected(void)
 {
-    // While the provisioning manager drives the station it runs its own attempts.
+
     if (setup_owns_wifi()) {
         return;
     }
@@ -56,7 +52,6 @@ static void handle_sta_disconnected(void)
         ESP_LOGW(TAG, "still offline (%d attempts), keeping at it", s_retries);
     }
 
-    // Retrying forever is deliberate: a kiosk that gives up needs a human.
     esp_wifi_connect();
 }
 
@@ -99,8 +94,6 @@ static void station_start(const wifi_config_t *config)
     ESP_ERROR_CHECK(esp_wifi_start());
 }
 
-// On a fresh board the menuconfig credentials are saved once, so from then on
-// they behave exactly like a network set from the phone.
 static bool seed_from_build_config(wifi_config_t *config)
 {
     if (CONFIG_ASKNEU_WIFI_SSID[0] == '\0' || !wifi_creds_seed_allowed()) {
@@ -152,9 +145,6 @@ esp_err_t wifi_start(void)
         ESP_LOGI(TAG, "no saved network, starting setup mode");
     }
 
-    // The provisioning manager erases the station config and disconnects first.
-    // The driver rejects both while a connect attempt is in flight, so stop the
-    // station instead of racing it; the manager starts Wi-Fi again itself.
     s_handover = true;
     ESP_ERROR_CHECK(esp_wifi_stop());
 
@@ -164,8 +154,6 @@ esp_err_t wifi_start(void)
     }
     s_handover = false;
 
-    // The setup access point is gone by now, so the card must go too, even if
-    // the join still fails: the station retries on its own from here.
     ui_set_status(UI_STATUS_IDLE);
 
     if (!wait_for_connected(PROV_CONNECT_TIMEOUT_MS)) {
@@ -182,8 +170,6 @@ void wifi_factory_reset(void)
 
     wifi_creds_erase();
 
-    // The Wi-Fi driver keeps its own copy of the last config in NVS. Clear it,
-    // or the next boot could quietly rejoin the old network during setup.
     if (esp_wifi_set_config(WIFI_IF_STA, &empty) != ESP_OK) {
         ESP_LOGW(TAG, "could not clear the network saved by the driver");
     }
