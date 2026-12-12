@@ -4,8 +4,10 @@
 // neurons: the shared free daily pool (10,000 neurons) is reserved for
 // transcription, which fast-fails for the rest of the day once Aura
 // publishes drain it. Aura remains the fallback if Edge is unreachable.
-// The voice is a single young Filipina narrator (fil-PH-BlessicaNeural)
-// for a warm, consistent persona. Protocol and Sec-MS-GEC v2 token
+// The voice is a single warm, natural female assistant narrator
+// (en-US-JennyNeural, the closest Edge voice to a polished Siri-style
+// delivery) at a slightly slower rate and lifted pitch for smooth
+// pacing. Protocol and Sec-MS-GEC v2 token
 // generation follow the maintained Python edge-tts client (including its
 // custom SHA-256/CS64 digests) — see edgeTts.test.ts for fixed vectors.
 
@@ -14,7 +16,7 @@ import WebSocket from 'ws'
 
 const TRUSTED_CLIENT_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4'
 const SEC_MS_GEC_VERSION = '2-143.0.3650.75'
-const EDGE_VOICE = 'fil-PH-BlessicaNeural'
+export const EDGE_VOICE = 'en-US-JennyNeural'
 const WIN_EPOCH_SECONDS = 11644473600
 
 const MASK = 0xffffffff
@@ -304,7 +306,7 @@ export async function synthesizeEdgeSpeech(
       const ssml =
         `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>` +
         `<voice name='${EDGE_VOICE}'>` +
-        `<prosody pitch='+0Hz' rate='+0%' volume='+0%'>${escapeXml(text)}</prosody>` +
+        `<prosody pitch='+2Hz' rate='-2%' volume='+0%'>${escapeXml(text)}</prosody>` +
         '</voice></speak>'
       ws.send(
         `X-RequestId:${randomUUID().replace(/-/g, '')}\r\n` +

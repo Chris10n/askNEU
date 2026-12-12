@@ -246,8 +246,8 @@ function canUseSpeechFallback(error: unknown) {
 
 // The single AskNEU voice: one young female narrator for every published
 // answer clip, on every kiosk. Never switch speakers per-answer. Luna is
-// the Aura fallback voice; the primary publish voice is Edge's Filipina
-// narrator (see synthesizeSpeech).
+// the Aura fallback voice; the primary publish voice is Edge's warm
+// assistant narrator (see synthesizeSpeech).
 export const ASKNEU_VOICE = 'luna'
 
 export async function synthesizeSpeech(text: string) {
