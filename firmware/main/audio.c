@@ -38,7 +38,9 @@ extern const uint8_t listening_wav_start[] asm("_binary_listening_wav_start");
 extern const uint8_t listening_wav_end[] asm("_binary_listening_wav_end");
 
 static int16_t *s_cue_start;
+static int16_t *s_cue_processing;
 static size_t s_cue_start_frames;
+static size_t s_cue_processing_frames;
 
 static esp_codec_dev_handle_t s_speaker;
 static esp_codec_dev_handle_t s_microphone;
@@ -175,15 +177,15 @@ static void crystal_note_add(int16_t *dst, size_t total, size_t start, float hz,
     }
 }
 
-static size_t build_crystal_chime(int16_t *dst)
+static size_t build_crystal_chime(int16_t *dst, float hz_first, float hz_second)
 {
     static int16_t *echo_src;
     const size_t total = CUE_MAX_SAMPLES;
     const size_t second = AUDIO_SAMPLE_RATE * 210 / 1000;
 
     memset(dst, 0, total * sizeof(int16_t));
-    crystal_note_add(dst, total, 0, 880.0f, 0.26f);
-    crystal_note_add(dst, total, second, 1318.51f, 0.22f);
+    crystal_note_add(dst, total, 0, hz_first, 0.26f);
+    crystal_note_add(dst, total, second, hz_second, 0.22f);
 
     if (echo_src == NULL) {
         echo_src = heap_caps_malloc(total * sizeof(int16_t), MALLOC_CAP_SPIRAM);
@@ -341,12 +343,13 @@ static void cue_worker(void *arg)
     vTaskDelete(NULL);
 }
 
-// The processing sound is the same crystal bell as the tap-to-ask
-// chime: one identical prebuilt buffer for both moments.
+// The processing sound is the same crystal bell pitched down
+// (E5 -> B5 against the tap chime's A5 -> E6): same bell character,
+// lower voice, prebuilt so it also starts instantly.
 void audio_play_stop_cue(void)
 {
     ESP_LOGD(TAG, "processing cue");
-    play_pcm(s_cue_start, s_cue_start_frames);
+    play_pcm(s_cue_processing, s_cue_processing_frames);
 }
 
 uint32_t audio_listen_prompt_ms(void)
@@ -405,8 +408,9 @@ esp_err_t audio_init(void)
     }
 
     s_cue_start = heap_caps_malloc(CUE_MAX_SAMPLES * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    s_cue_processing = heap_caps_malloc(CUE_MAX_SAMPLES * sizeof(int16_t), MALLOC_CAP_SPIRAM);
 
-    if (s_cue_start == NULL) {
+    if (s_cue_start == NULL || s_cue_processing == NULL) {
         ESP_LOGE(TAG, "cue buffer allocation failed");
         return ESP_ERR_NO_MEM;
     }
@@ -418,10 +422,11 @@ esp_err_t audio_init(void)
         return ESP_ERR_NO_MEM;
     }
 
-    // Prebuild the chime so every tap (and the processing cue) plays
+    // Prebuild both bells so every tap (and the processing cue) plays
     // the identical samples with no synthesis delay, and keep the
     // speaker open so playback starts the moment the tap lands.
-    s_cue_start_frames = build_crystal_chime(s_cue_start);
+    s_cue_start_frames = build_crystal_chime(s_cue_start, 880.0f, 1318.51f);
+    s_cue_processing_frames = build_crystal_chime(s_cue_processing, 659.25f, 987.77f);
 
     if (audio_stream_begin(AUDIO_SAMPLE_RATE) != ESP_OK) {
         ESP_LOGW(TAG, "speaker pre-open failed, cues will be silent");
