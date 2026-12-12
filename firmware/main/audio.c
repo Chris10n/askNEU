@@ -12,6 +12,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "wav.h"
 
@@ -22,7 +23,7 @@ static const char *TAG = "askneu_audio";
 
 #define SPEAKER_MAX_DB 4.0f
 
-#define MIC_GAIN_DB 42.0f
+#define MIC_GAIN_DB 36.0f
 
 #define TASK_STACK 16384
 #define TASK_PRIORITY 5
@@ -54,7 +55,10 @@ static esp_codec_dev_handle_t s_microphone;
 static uint8_t *s_clip;
 static size_t s_clip_len;
 static volatile bool s_recording;
+static volatile bool s_cue_abort;
+static SemaphoreHandle_t s_speaker_lock;
 static TaskHandle_t s_worker;
+static TaskHandle_t s_cue_worker;
 static audio_clip_handler_t s_clip_handler;
 static audio_begin_handler_t s_begin_handler;
 
@@ -89,20 +93,6 @@ static void log_clip_level(void)
              (double)s_clip_len / (AUDIO_SAMPLE_RATE * 2),
              (long)peak,
              (unsigned long)(count ? sqrt((double)sum_sq / count) : 0));
-}
-
-static void record_chunk(void)
-{
-    if (!s_recording || (s_clip_len + READ_CHUNK) > AUDIO_MAX_BYTES) {
-        return;
-    }
-
-    if (esp_codec_dev_read(s_microphone, s_clip + s_clip_len, READ_CHUNK) != ESP_OK) {
-        ESP_LOGW(TAG, "microphone read failed");
-        return;
-    }
-
-    s_clip_len += READ_CHUNK;
 }
 
 static void record_until_stop(void)
@@ -250,54 +240,60 @@ static void use_cue(cue_kind_t kind)
     s_cue_kind = kind;
 }
 
-static esp_err_t play_pcm(const int16_t *pcm, size_t frames, uint32_t sample_rate)
+static esp_err_t write_pcm(const int16_t *pcm, size_t frames, const volatile bool *abort)
 {
-    int16_t chunk[256];
-    esp_err_t err = audio_stream_begin(sample_rate);
+    const size_t step = 1024;
 
-    if (err != ESP_OK) {
-        return err;
-    }
+    for (size_t done = 0; done < frames; done += step) {
+        if (abort != NULL && *abort) {
+            return ESP_ERR_TIMEOUT;
+        }
 
-    for (size_t done = 0; done < frames; done += 256) {
-        size_t count = frames - done > 256 ? 256 : frames - done;
+        size_t count = frames - done > step ? step : frames - done;
 
-        memcpy(chunk, pcm + done, count * sizeof(int16_t));
-
-        if (audio_stream_write(chunk, count) != ESP_OK) {
-            err = ESP_FAIL;
-            break;
+        if (audio_stream_write(pcm + done, count) != ESP_OK) {
+            return ESP_FAIL;
         }
     }
 
-    audio_stream_end();
-
-    return err;
+    return ESP_OK;
 }
 
-static esp_err_t play_pcm_while_recording(const int16_t *pcm, size_t frames, uint32_t sample_rate)
+static void write_silence(size_t frames, const volatile bool *abort)
 {
-    int16_t chunk[256];
-    esp_err_t err = audio_stream_begin(sample_rate);
+    static const int16_t zeros[512] = {0};
+    size_t done = 0;
 
-    if (err != ESP_OK) {
-        return err;
-    }
-
-    for (size_t done = 0; done < frames && s_recording; done += 256) {
-        size_t count = frames - done > 256 ? 256 : frames - done;
-
-        memcpy(chunk, pcm + done, count * sizeof(int16_t));
-
-        if (audio_stream_write(chunk, count) != ESP_OK) {
-            err = ESP_FAIL;
-            break;
+    while (done < frames) {
+        if (abort != NULL && *abort) {
+            return;
         }
 
-        record_chunk();
+        size_t count = frames - done > sizeof(zeros) / sizeof(zeros[0])
+                           ? sizeof(zeros) / sizeof(zeros[0])
+                           : frames - done;
+
+        if (audio_stream_write(zeros, count) != ESP_OK) {
+            return;
+        }
+
+        done += count;
+    }
+}
+
+static esp_err_t play_pcm(const int16_t *pcm, size_t frames, uint32_t sample_rate)
+{
+    esp_err_t err;
+
+    xSemaphoreTake(s_speaker_lock, portMAX_DELAY);
+    err = audio_stream_begin(sample_rate);
+
+    if (err == ESP_OK) {
+        err = write_pcm(pcm, frames, NULL);
     }
 
     audio_stream_end();
+    xSemaphoreGive(s_speaker_lock);
 
     return err;
 }
@@ -332,53 +328,53 @@ static uint32_t voice_ms(void)
     return cached;
 }
 
-static void play_voice(void)
+static void play_listen_cue(void)
 {
-    wav_info_t info;
-
-    if (!voice_info(&info)) {
+    if (xSemaphoreTake(s_speaker_lock, pdMS_TO_TICKS(500)) != pdTRUE) {
         return;
     }
 
-    play_pcm((const int16_t *)(listening_wav_start + info.pcm_offset),
-             info.pcm_bytes / sizeof(int16_t), info.sample_rate);
-}
-
-static void play_voice_while_recording(void)
-{
-    wav_info_t info;
-
-    if (!voice_info(&info)) {
+    if (audio_stream_begin(AUDIO_SAMPLE_RATE) != ESP_OK) {
+        xSemaphoreGive(s_speaker_lock);
         return;
     }
-
-    play_pcm_while_recording((const int16_t *)(listening_wav_start + info.pcm_offset),
-                             info.pcm_bytes / sizeof(int16_t), info.sample_rate);
-}
-
-static void play_listen_prompt_recording(void)
-{
-    ESP_LOGD(TAG, "start cue");
 
 #if CONFIG_ASKNEU_CUE_CHIME || CONFIG_ASKNEU_CUE_CHIME_VOICE
     use_cue(CUE_START);
-    play_pcm_while_recording(s_cue, s_cue_frames, AUDIO_SAMPLE_RATE);
+    write_pcm(s_cue, s_cue_frames, &s_cue_abort);
 #endif
 
 #if CONFIG_ASKNEU_CUE_VOICE || CONFIG_ASKNEU_CUE_CHIME_VOICE
-    for (int waited = 0; waited < CUE_PAUSE_MS && s_recording; waited += 32) {
-        record_chunk();
-        vTaskDelay(pdMS_TO_TICKS(5));
-    }
-    if (s_recording) {
-        play_voice_while_recording();
+    if (!s_cue_abort) {
+        wav_info_t info;
+
+        write_silence(AUDIO_SAMPLE_RATE * CUE_PAUSE_MS / 1000, &s_cue_abort);
+
+        if (!s_cue_abort && voice_info(&info)) {
+            if (info.sample_rate == AUDIO_SAMPLE_RATE) {
+                write_pcm((const int16_t *)(listening_wav_start + info.pcm_offset),
+                          info.pcm_bytes / sizeof(int16_t), &s_cue_abort);
+            } else {
+                ESP_LOGW(TAG, "voice cue is %lu Hz, stream is %d Hz; skipping voice",
+                         (unsigned long)info.sample_rate, AUDIO_SAMPLE_RATE);
+            }
+        }
     }
 #endif
 
-    for (int waited = 0; waited < CUE_GUARD_MS && s_recording; waited += 32) {
-        record_chunk();
-        vTaskDelay(pdMS_TO_TICKS(5));
+    if (!s_cue_abort) {
+        write_silence(AUDIO_SAMPLE_RATE * 40 / 1000, &s_cue_abort);
     }
+
+    audio_stream_end();
+    xSemaphoreGive(s_speaker_lock);
+}
+
+static void cue_worker(void *arg)
+{
+    play_listen_cue();
+    s_cue_worker = NULL;
+    vTaskDelete(NULL);
 }
 
 void audio_play_stop_cue(void)
@@ -412,12 +408,6 @@ static void audio_worker(void *arg)
     if (esp_codec_dev_open(s_microphone, &format) != ESP_OK) {
         ESP_LOGE(TAG, "microphone open failed");
     } else {
-        play_listen_prompt_recording();
-
-        if (s_begin_handler != NULL) {
-            s_begin_handler();
-        }
-
         record_until_stop();
         esp_codec_dev_close(s_microphone);
         log_clip_level();
@@ -449,6 +439,13 @@ esp_err_t audio_init(void)
         return ESP_ERR_NO_MEM;
     }
 
+    s_speaker_lock = xSemaphoreCreateMutex();
+
+    if (s_speaker_lock == NULL) {
+        ESP_LOGE(TAG, "speaker lock allocation failed");
+        return ESP_ERR_NO_MEM;
+    }
+
     esp_codec_dev_set_in_gain(s_microphone, MIC_GAIN_DB);
 
 #if CONFIG_ASKNEU_CUE_VOICE
@@ -459,7 +456,7 @@ esp_err_t audio_init(void)
     const char *cue = "chime";
 #endif
 
-    ESP_LOGI(TAG, "cue: %s, microphones open %lu ms after the tap", cue,
+    ESP_LOGI(TAG, "cue: %s, microphones open at the tap (prompt runs ~%lu ms alongside)", cue,
              (unsigned long)audio_listen_prompt_ms());
 
     ESP_LOGI(TAG, "ready (%d Hz mono, %d s max, mic gain %.1f dB)",
@@ -485,11 +482,21 @@ esp_err_t audio_clip_begin(void)
     }
 
     s_recording = true;
+    s_cue_abort = false;
 
     if (xTaskCreate(audio_worker, "audio_clip", TASK_STACK, NULL, TASK_PRIORITY, &s_worker) != pdPASS) {
         s_recording = false;
         s_worker = NULL;
         return ESP_ERR_NO_MEM;
+    }
+
+    if (xTaskCreate(cue_worker, "audio_cue", 8192, NULL, TASK_PRIORITY + 1, &s_cue_worker) != pdPASS) {
+        ESP_LOGW(TAG, "cue task unavailable, recording without the prompt");
+        s_cue_worker = NULL;
+    }
+
+    if (s_begin_handler != NULL) {
+        s_begin_handler();
     }
 
     return ESP_OK;
@@ -498,4 +505,5 @@ esp_err_t audio_clip_begin(void)
 void audio_clip_end(void)
 {
     s_recording = false;
+    s_cue_abort = true;
 }

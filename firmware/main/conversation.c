@@ -10,17 +10,30 @@
 #include "ask.h"
 #include "audio.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "ui.h"
 
 static const char *TAG = "askneu_talk";
 
 #define MIN_CLIP_MS 300
 
-static void on_capture_begin(void)
+static void notify_worker(void *arg)
 {
     ask_notify_state("idle");
     ask_notify_state("thinking");
+    vTaskDelete(NULL);
+}
+
+static void on_capture_begin(void)
+{
     ui_set_capturing();
+
+    if (xTaskCreate(notify_worker, "tv_notify", 4096, NULL, 4, NULL) != pdPASS) {
+        ESP_LOGW(TAG, "notify task unavailable, posting states inline");
+        ask_notify_state("idle");
+        ask_notify_state("thinking");
+    }
 }
 
 static void on_clip(const uint8_t *pcm, size_t bytes)
