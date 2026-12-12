@@ -138,19 +138,19 @@ const FAQS: SeedFaq[] = [
   {
     question: 'How do I request an NEU institutional email?',
     answer:
-      'If you do not have an NEU institutional email yet, please request one through the CSD Helpdesk. You may scan the CSD Helpdesk QR code on the NEU website, or open this form: https://docs.google.com/forms/d/e/1FAIpQLSf8z0UY30L4fIM60N4gDgu5-vLHmUCCcv0QXZbdY98-ep3G6A/viewform',
+      'If you do not have an NEU institutional email yet, please request one through the CSD Helpdesk via the Enrollment Procedure page on neu.edu.ph.',
     category: STUDENTS,
   },
   {
     question: 'How do I submit my picture and signature for the Integrated School ID?',
     answer:
-      'Integrated School students may submit their picture and signature through the Integrated School ID Submission Form: https://docs.google.com/forms/d/e/1FAIpQLScLQfr-4flh0oCUM7XczwpARjA_Bv3-D4mJK2vL0ccTrN3uZw/viewform',
+      'Integrated School students may submit their picture and signature through the Integrated School ID Submission Form linked on the Enrollment Procedure page on neu.edu.ph.',
     category: STUDENTS,
   },
   {
     question: 'How do I submit my picture and signature for my College ID?',
     answer:
-      'College students may submit their picture and signature through the College ID Submission Form: https://docs.google.com/forms/d/e/1FAIpQLSfYtMn4LxeHXPv5JIEBMj9Bui_RPKeEE7Q5H6sZxpMi5ZqpDQ/viewform',
+      'College students may submit their picture and signature through the College ID Submission Form linked on the Enrollment Procedure page on neu.edu.ph.',
     category: STUDENTS,
   },
   {
