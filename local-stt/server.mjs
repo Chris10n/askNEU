@@ -44,6 +44,22 @@ function pcmFloat32(body) {
   return audio
 }
 
+// Whisper-tiny needs an explicit language (it defaults to English), so
+// every clip is transcribed twice and the Tagalog pass wins only when
+// its output actually contains Tagalog markers. English speech forced
+// through the Tagalog pass comes back as the same English text, so the
+// heuristic is safe in both directions.
+const TAGALOG_MARKERS = new Set(
+  'ang ng sa po aan anang anpo saan nasaan ano anong kailan paano opisina mga ay ba'.split(' '),
+)
+
+function tagalogMarkerCount(text) {
+  const hits = new Set(
+    text.toLowerCase().split(/[^a-z]+/).filter((word) => TAGALOG_MARKERS.has(word)),
+  )
+  return hits.size
+}
+
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload)
   res.writeHead(status, {
@@ -79,8 +95,14 @@ const server = createServer((req, res) => {
       await readyPromise
       if (!transcriber) throw new Error('model is not loaded')
       const audio = pcmFloat32(Buffer.concat(chunks))
-      const out = await transcriber(audio, { chunk_length_s: 30 })
-      sendJson(res, 200, { text: (out.text || '').trim() })
+      const english = (
+        await transcriber(audio, { chunk_length_s: 30, language: 'english' })
+      ).text.trim()
+      const tagalog = (
+        await transcriber(audio, { chunk_length_s: 30, language: 'tagalog' })
+      ).text.trim()
+      const text = tagalogMarkerCount(tagalog) >= 2 ? tagalog : english
+      sendJson(res, 200, { text })
     } catch (error) {
       console.error('transcribe failed:', error)
       sendJson(res, 500, { error: 'transcription failed' })
