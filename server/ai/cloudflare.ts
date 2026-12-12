@@ -46,7 +46,14 @@ async function runCloudflare(model: string, body: unknown, timeoutMs: number) {
     })
 
     if (!response.ok) {
-      throw new Error(`Cloudflare AI request failed with status ${response.status}`)
+      const payload = (await response.json().catch(() => null)) as {
+        errors?: { code?: number; message?: string }[]
+      } | null
+      const upstream = payload?.errors?.[0]
+      const detail = upstream
+        ? ` (code ${upstream.code ?? '?'}: ${upstream.message ?? 'no message'})`
+        : ''
+      throw new Error(`Cloudflare AI request failed with status ${response.status}${detail}`)
     }
 
     const payload = (await response.json()) as {

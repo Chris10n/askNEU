@@ -306,7 +306,9 @@ export async function processAsk(
       totalMs: elapsed(),
     })
 
-    return { status: 503, body: { error: 'Ask service unavailable' } }
+    const detail = error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200)
+
+    return { status: 503, body: { error: 'Ask service unavailable', stage, detail } }
   }
 }
 
