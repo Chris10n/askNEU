@@ -2,18 +2,6 @@ import { synthesizeEdgeSpeech } from './edgeTts.js'
 
 const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4/accounts'
 
-export class SpeechQuotaError extends Error {
-  constructor() {
-    super('Cloudflare’s daily audio quota is exhausted. It resets daily at 8:00 a.m. Philippine time.')
-  }
-}
-
-class CloudflareAudioError extends Error {
-  constructor(readonly status: number) {
-    super(`Cloudflare AI request failed with status ${status}`)
-  }
-}
-
 function getCloudflareUrl(model: string) {
   const accountId = process.env.CF_ACCOUNT_ID
 
@@ -67,55 +55,6 @@ async function runCloudflare(model: string, body: unknown, timeoutMs: number) {
     }
 
     return payload.result
-  } finally {
-    clearTimeout(timeout)
-  }
-}
-
-async function runCloudflareBinary(
-  model: string,
-  body: unknown,
-  timeoutMs: number,
-) {
-  const token = process.env.CF_API_TOKEN
-
-  if (!token) {
-    throw new Error('CF_API_TOKEN is not configured')
-  }
-
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), timeoutMs)
-
-  try {
-    const response = await fetch(getCloudflareUrl(model), {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    })
-
-    if (!response.ok) {
-      if (response.status === 429) {
-        const payload = await response.json().catch(() => null) as {
-          errors?: { code?: number; message?: string }[]
-        } | null
-        if (payload?.errors?.some(({ code, message }) =>
-          code === 3036 || message?.includes('daily free allocation'),
-        )) {
-          throw new SpeechQuotaError()
-        }
-      }
-      throw new CloudflareAudioError(response.status)
-    }
-
-    const audio = Buffer.from(await response.arrayBuffer())
-    if (!response.headers.get('content-type')?.startsWith('audio/') || !audio.length) {
-      throw new CloudflareAudioError(502)
-    }
-    return audio
   } finally {
     clearTimeout(timeout)
   }
@@ -237,61 +176,19 @@ export async function pickFaq(system: string, user: string) {
   throw new Error('FAQ picker returned an invalid response')
 }
 
-function canUseSpeechFallback(error: unknown) {
-  if (error instanceof CloudflareAudioError) {
-    return error.status === 408 || error.status === 429 || error.status >= 500
-  }
-  return error instanceof Error && (error.name === 'AbortError' || error instanceof TypeError)
-}
-
-// The single AskNEU voice: one young female narrator for every published
-// answer clip, on every kiosk. Never switch speakers per-answer. Luna is
-// the Aura fallback voice; the primary publish voice is Edge's warm
-// assistant narrator (see synthesizeSpeech).
-export const ASKNEU_VOICE = 'luna'
+// The single AskNEU voice: one female narrator for every spoken word
+// the kiosk ever produces. Tagalog is for detection only (transcription
+// and matching); nothing Tagalog is ever spoken back.
 
 export async function synthesizeSpeech(text: string) {
   if (!text.trim()) {
     throw new Error('Cannot synthesize empty text')
   }
 
-  // Edge TTS first: it costs no Cloudflare neurons. The free daily pool is
-  // 10,000 neurons account-wide, and Aura publishes (~2,727 neurons per 1k
-  // chars) drain it in one batch, after which Whisper transcription
-  // fast-fails with 429 (code 4006) for the rest of the day. Publishing
-  // must not spend the pool that transcription needs.
-  try {
-    return await synthesizeEdgeSpeech(text)
-  } catch (error) {
-    console.warn('Edge TTS unavailable for FAQ audio, falling back to Aura:', String(error))
-  }
-
-  const input = { text, speaker: ASKNEU_VOICE, encoding: 'mp3' }
-  try {
-    const audio = await runCloudflareBinary('@cf/deepgram/aura-2-en', input, 10000)
-    return { audio, voice: `aura-2-en-${ASKNEU_VOICE}` }
-  } catch (error) {
-    if (error instanceof SpeechQuotaError) {
-      console.warn('Aura 2 daily quota exhausted, falling back to Aura 1 with the same voice:', error.message)
-    } else if (!canUseSpeechFallback(error)) {
-      throw error
-    } else {
-      console.warn('Aura 2 unavailable for FAQ audio:', String(error))
-    }
-  }
-
-  try {
-    const audio = await runCloudflareBinary('@cf/deepgram/aura-1', input, 10000)
-    return { audio, voice: `aura-1-${ASKNEU_VOICE}` }
-  } catch (error) {
-    if (error instanceof SpeechQuotaError) {
-      console.warn('Aura 1 daily quota exhausted:', error.message)
-    } else if (!canUseSpeechFallback(error)) {
-      throw error
-    } else {
-      console.warn('Aura 1 unavailable for FAQ audio:', String(error))
-    }
-
-    throw error
-  }
+  // Edge only, deliberately: every clip (published answers, fallbacks,
+  // referrals) is spoken by the same single narrator, with no fallback
+  // voice - a different speaker is worse than a synthesis failure staff
+  // can retry. Edge also costs no Cloudflare neurons, reserving the
+  // daily pool for transcription.
+  return synthesizeEdgeSpeech(text)
 }

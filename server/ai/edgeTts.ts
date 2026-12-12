@@ -3,7 +3,8 @@
 // Publishing goes through Edge first because it costs no Cloudflare
 // neurons: the shared free daily pool (10,000 neurons) is reserved for
 // transcription, which fast-fails for the rest of the day once Aura
-// publishes drain it. Aura remains the fallback if Edge is unreachable.
+// publishes drain it. There is deliberately no fallback voice: if Edge
+// is unreachable, synthesis fails instead of switching speakers.
 // The voice is a single warm, natural female assistant narrator
 // (en-US-JennyNeural, the closest Edge voice to a polished Siri-style
 // delivery) at a slightly slower rate and lifted pitch for smooth

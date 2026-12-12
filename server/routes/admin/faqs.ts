@@ -5,7 +5,6 @@ import { del } from '@vercel/blob'
 import { db } from '../../db/index.js'
 import { faqAudio, faqEntries } from '../../db/tables/app.js'
 import { audioMatchesAnswer, needsAudioRegeneration } from '../../../packages/core/src/answer.js'
-import { SpeechQuotaError } from '../../ai/cloudflare.js'
 import { ensureAudio } from '../../faqAudio.js'
 import { requireSession, type AuthEnv } from '../../middleware/session.js'
 
@@ -27,8 +26,8 @@ export const adminFaqsRoutes = new Hono<AuthEnv>()
 
 adminFaqsRoutes.use('*', requireSession)
 
-function audioErrorMessage(error: unknown) {
-  return error instanceof SpeechQuotaError ? error.message : 'FAQ audio generation failed'
+function audioErrorMessage(_error: unknown) {
+  return 'FAQ audio generation failed'
 }
 
 async function getAudioUrl(id: number, answer: string) {
