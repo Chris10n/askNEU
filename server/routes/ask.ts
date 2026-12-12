@@ -131,14 +131,12 @@ askRoutes.post('/ask-text', async (c) => {
 })
 
 // Mirrors the finished turn onto the TV. The device never sends the answer, so
-// what the TV prints is exactly the body the kiosk was given. A busy turn
-// (503, e.g. the transcription quota is spent) publishes a busy card instead
-// of nothing, so the big screen explains itself rather than resetting mute.
-// Every spoken turn carries MP3 audio in the single publish voice (synthesised
-// on the fly for fallbacks/referrals that have no published clip), so the TV
-// never falls back to its browser's built-in voice.
-const BUSY_ANSWER = 'Sorry, AskNEU is busy right now. Please try again in a moment.'
-
+// what the TV prints is exactly the body the kiosk was given. Failed turns
+// (503) publish nothing: the TV stays on its processing state and resolves
+// through its own timeout fallback if no answer ever arrives. Every spoken
+// turn carries MP3 audio in the single publish voice (synthesised on the fly
+// for fallbacks/referrals that have no published clip), so the TV never
+// falls back to its browser's built-in voice.
 async function publishTurn(result: AskResult) {
   const body = result.body
   const text = (key: string) =>
@@ -168,14 +166,6 @@ async function publishTurn(result: AskResult) {
       answer: text('text'),
       office: (body.office as { name: string; room: string; hours: string } | null) ?? null,
       audioUrl: await ensureSpokenAudio(text('text') ?? ''),
-    })
-  }
-
-  if (result.status === 503) {
-    await publishTv({
-      state: 'answer',
-      answer: BUSY_ANSWER,
-      audioUrl: await ensureSpokenAudio(BUSY_ANSWER),
     })
   }
 }
