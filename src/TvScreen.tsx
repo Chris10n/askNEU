@@ -255,6 +255,8 @@ export default function TvScreen() {
     }
   }, [])
 
+  const lockedVoice = useRef<SpeechSynthesisVoice | null>(null)
+
   const speak = useCallback((text: string) => {
     if (!('speechSynthesis' in window)) return
 
@@ -265,21 +267,27 @@ export default function TvScreen() {
     utterance.volume = 1
 
     const voices = window.speechSynthesis.getVoices()
-    const langOf = (candidate: SpeechSynthesisVoice) => candidate.lang?.toLowerCase() ?? ''
-    const FEMALE_NAME =
-      /female|maria|filipina|rosa|jenny|aria|zira|samantha|kate|serena|fiona|moira|veena|lekha|heera|kalpana|swara|priya|ananya|allison|ava|joanna|kendra|kimberly|salli|amy|emma/i
-    const isFemale = (candidate: SpeechSynthesisVoice) => FEMALE_NAME.test(candidate.name)
-    const voice =
-      voices.find((c) => (langOf(c).startsWith('fil') || langOf(c).startsWith('tl')) && isFemale(c)) ??
-      voices.find((c) => langOf(c).startsWith('fil') || langOf(c).startsWith('tl')) ??
-      voices.find((c) => langOf(c).startsWith('en-ph') && isFemale(c)) ??
-      voices.find((c) => langOf(c).startsWith('en-ph')) ??
-      voices.find((c) => langOf(c).startsWith('en') && isFemale(c)) ??
-      voices.find((c) => langOf(c).startsWith('en')) ??
-      voices.find((c) => c.default)
-    if (voice) {
-      utterance.voice = voice
-      utterance.lang = voice.lang
+    if (lockedVoice.current && !voices.includes(lockedVoice.current)) {
+      lockedVoice.current = null
+    }
+    if (!lockedVoice.current) {
+      const langOf = (candidate: SpeechSynthesisVoice) => candidate.lang?.toLowerCase() ?? ''
+      const FEMALE_NAME =
+        /female|maria|filipina|rosa|jenny|aria|zira|samantha|kate|serena|fiona|moira|veena|lekha|heera|kalpana|swara|priya|ananya|allison|ava|joanna|kendra|kimberly|salli|amy|emma/i
+      const isFemale = (candidate: SpeechSynthesisVoice) => FEMALE_NAME.test(candidate.name)
+      lockedVoice.current =
+        voices.find((c) => (langOf(c).startsWith('fil') || langOf(c).startsWith('tl')) && isFemale(c)) ??
+        voices.find((c) => langOf(c).startsWith('fil') || langOf(c).startsWith('tl')) ??
+        voices.find((c) => langOf(c).startsWith('en-ph') && isFemale(c)) ??
+        voices.find((c) => langOf(c).startsWith('en-ph')) ??
+        voices.find((c) => langOf(c).startsWith('en') && isFemale(c)) ??
+        voices.find((c) => langOf(c).startsWith('en')) ??
+        voices.find((c) => c.default) ??
+        null
+    }
+    if (lockedVoice.current) {
+      utterance.voice = lockedVoice.current
+      utterance.lang = lockedVoice.current.lang
     } else {
       utterance.lang = 'en-US'
     }
@@ -351,7 +359,7 @@ export default function TvScreen() {
             return
           }
 
-          if (data.message.state === 'thinking') {
+          if (data.message.state === 'thinking' || data.message.state === 'idle') {
             audioRef.current?.pause()
             window.speechSynthesis?.cancel()
             return

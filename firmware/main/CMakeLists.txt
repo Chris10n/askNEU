@@ -17,7 +17,6 @@ idf_component_register(
         "wifi_creds.c"
         "wifi_setup.c"
     INCLUDE_DIRS "."
-    EMBED_FILES "listening.wav"
 )
 
 # Stamped once per configure so the clock can start at a time inside the HTTPS

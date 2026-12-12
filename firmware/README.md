@@ -123,18 +123,24 @@ python -m esptool -p COM3 erase_region 0x9000 0x6000
 
 The devkit screen has **one locked layout** in every state — idle,
 listening, processing, and alert all use the same dark maroon stage, white
-card, header (logo, wordmark, status pill, bell), and footer. Only the orb
+card, header (logo, wordmark, status pill), and footer. Only the orb
 contents (microphone glyph, side sound-wave bars, spinner), the pill
 word/colour, and the caption/hint text change; nothing moves or resizes.
 
 * **Single microphone control**: the orb is the only talk trigger on the
   whole screen. It shows a microphone glyph at idle and while listening.
-* **Audio routing**: the devkit is input-only. It records, posts the clip,
-  and never plays the answer — its speaker is used only for the start/stop
-  cues. The answer text and its pre-generated MP3 (`audio_urls[0]`) are
-  published to the TV by the backend, and the TV display speaks them through
-  the TV's own speaker while showing the answer card. The devkit returns to
-  the idle screen as soon as the backend accepts the clip.
+* **Audio routing**: the devkit is input-only and its speaker stays silent —
+  no cues and no answer audio. It records, posts the clip, and lets the TV
+  do all the talking: published answers play their pre-generated MP3
+  (`audio_urls[0]`, one consistent server voice) through the TV speaker,
+  and referrals fall back to the TV's locked-out device voice (Filipina/
+  female preferred, the same voice for the whole session). The devkit
+  returns to the idle screen as soon as the backend accepts the clip.
+* **Push-to-interrupt (barge-in)**: pressing the orb while the TV is
+  speaking posts `idle` (interrupt) then `thinking` from the capture-begin
+  handler. The TV cancels its speech/audio the moment either lands, shows
+  Processing, and the devkit captures the next question straight away —
+  no waiting for the previous answer to finish.
 * **Too short**: a tap that records under 300 ms records nothing and shows
   "that was too quick - ask again" instead of asking the backend.
 * **Answer**: the devkit returns to the idle screen as soon as the backend
