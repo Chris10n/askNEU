@@ -45,7 +45,7 @@ typedef enum {
     CUE_STOP,
 } cue_kind_t;
 
-static int16_t s_cue[CUE_MAX_SAMPLES];
+static int16_t *s_cue;
 static cue_kind_t s_cue_kind = CUE_NONE;
 static size_t s_cue_frames;
 
@@ -243,13 +243,21 @@ static void crystal_note_add(int16_t *dst, size_t total, size_t start, float hz,
 
 static size_t build_crystal_chime(int16_t *dst)
 {
-    static int16_t echo_src[CUE_MAX_SAMPLES];
+    static int16_t *echo_src;
     const size_t total = CUE_MAX_SAMPLES;
     const size_t second = AUDIO_SAMPLE_RATE * 210 / 1000;
 
     memset(dst, 0, total * sizeof(int16_t));
     crystal_note_add(dst, total, 0, 880.0f, 0.26f);
     crystal_note_add(dst, total, second, 1318.51f, 0.22f);
+
+    if (echo_src == NULL) {
+        echo_src = heap_caps_malloc(total * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    }
+
+    if (echo_src == NULL) {
+        return total;
+    }
 
     memcpy(echo_src, dst, total * sizeof(int16_t));
 
@@ -489,6 +497,13 @@ esp_err_t audio_init(void)
 
     if (s_clip == NULL) {
         ESP_LOGE(TAG, "clip buffer allocation failed");
+        return ESP_ERR_NO_MEM;
+    }
+
+    s_cue = heap_caps_malloc(CUE_MAX_SAMPLES * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+
+    if (s_cue == NULL) {
+        ESP_LOGE(TAG, "cue buffer allocation failed");
         return ESP_ERR_NO_MEM;
     }
 
