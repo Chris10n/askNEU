@@ -245,15 +245,6 @@ referral when the picker declines to choose one.
 }
 ```
 
-## Deploy
-
-1. Push `master`. Vercel builds the staff console (`npm run build` → `dist`) and the
-   `api/index.ts` function.
-2. Add the environment variables above to the Vercel project (Production).
-3. Apply migrations against the production database: `npx drizzle-kit migrate`.
-4. Check `https://<domain>/api/health` and `/api/health/db`.
-5. Point the kiosk at the deployment: `ASKNEU_API_BASE_URL=https://<domain>` and the same
-   `DEVICE_TOKEN`, then rebuild and flash the firmware.
 
 ## Security notes
 
