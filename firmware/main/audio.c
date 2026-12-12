@@ -28,7 +28,7 @@ static const char *TAG = "askneu_audio";
 #define TASK_STACK 16384
 #define TASK_PRIORITY 5
 
-#define START_CUE_MS (180 + 25 + 260)
+#define START_CUE_MS 950
 #define STOP_CUE_MS (150 + 20 + 230)
 #define CUE_MAX_MS (START_CUE_MS > STOP_CUE_MS ? START_CUE_MS : STOP_CUE_MS)
 #define CUE_MAX_SAMPLES (AUDIO_SAMPLE_RATE * CUE_MAX_MS / 1000)
@@ -220,12 +220,65 @@ static size_t build_swells(int16_t *dst, const swell_t *notes, size_t count, siz
     return pos;
 }
 
+static void crystal_note_add(int16_t *dst, size_t total, size_t start, float hz, float amp)
+{
+    for (size_t i = start; i < total; i++) {
+        float t = (float)(i - start) / (float)AUDIO_SAMPLE_RATE;
+        float attack = 1.0f - expf(-t * 90.0f);
+        float tone = sinf(2.0f * PI_F * hz * t) * expf(-t * 3.0f) +
+                     0.35f * sinf(4.0f * PI_F * hz * t) * expf(-t * 7.0f) +
+                     0.18f * sinf(5.52f * PI_F * hz * t) * expf(-t * 11.0f) +
+                     0.07f * sinf(10.8f * PI_F * hz * t) * expf(-t * 18.0f);
+        float value = (float)dst[i] + attack * tone * amp * 32767.0f;
+
+        if (value > 30000.0f) {
+            value = 30000.0f;
+        } else if (value < -30000.0f) {
+            value = -30000.0f;
+        }
+
+        dst[i] = (int16_t)value;
+    }
+}
+
+static size_t build_crystal_chime(int16_t *dst)
+{
+    static int16_t echo_src[CUE_MAX_SAMPLES];
+    const size_t total = CUE_MAX_SAMPLES;
+    const size_t second = AUDIO_SAMPLE_RATE * 210 / 1000;
+
+    memset(dst, 0, total * sizeof(int16_t));
+    crystal_note_add(dst, total, 0, 880.0f, 0.26f);
+    crystal_note_add(dst, total, second, 1318.51f, 0.22f);
+
+    memcpy(echo_src, dst, total * sizeof(int16_t));
+
+    const size_t delay1 = AUDIO_SAMPLE_RATE * 90 / 1000;
+    const size_t delay2 = AUDIO_SAMPLE_RATE * 180 / 1000;
+
+    for (size_t i = 0; i < total; i++) {
+        float value = (float)echo_src[i];
+
+        if (i >= delay1) {
+            value += (float)echo_src[i - delay1] * 0.12f;
+        }
+        if (i >= delay2) {
+            value += (float)echo_src[i - delay2] * 0.06f;
+        }
+        if (value > 30000.0f) {
+            value = 30000.0f;
+        } else if (value < -30000.0f) {
+            value = -30000.0f;
+        }
+
+        dst[i] = (int16_t)value;
+    }
+
+    return total;
+}
+
 static void use_cue(cue_kind_t kind)
 {
-    static const swell_t start[] = {
-        { .hz = 440.00f, .ms = 180, .amp = 0.32f },
-        { .hz = 554.37f, .ms = 260, .amp = 0.36f },
-    };
     static const swell_t stop[] = {
         { .hz = 554.37f, .ms = 150, .amp = 0.28f },
         { .hz = 440.00f, .ms = 230, .amp = 0.25f },
@@ -235,7 +288,7 @@ static void use_cue(cue_kind_t kind)
         return;
     }
 
-    s_cue_frames = kind == CUE_START ? build_swells(s_cue, start, 2, 25)
+    s_cue_frames = kind == CUE_START ? build_crystal_chime(s_cue)
                                      : build_swells(s_cue, stop, 2, 20);
     s_cue_kind = kind;
 }

@@ -68,13 +68,13 @@ The same value must be set as `DEVICE_TOKEN` on the server. If the two differ,
 
 ### Start cue
 
-`audio.c` synthesises two glassy two-note swells into one 15 KB buffer on the
-audio worker: **A4 -> C#5** before the microphones open, and **C#5 -> A4** as
-soon as a real clip ends (a stray tap gets no chime). Each note is a cosine
-swell with a soft octave shimmer, 45 ms attack and 140 ms release, so the small
-speaker neither clicks nor distorts. The ascending cue plays **before** the
-microphones open, so it is never part of the uploaded clip; the countdown rail
-waits for `audio_listen_prompt_ms()` and then covers exactly the 8 s window.
+`audio.c` synthesises the cues into a shared buffer: the start cue is a
+premium two-note crystal chime (**A5 -> E6**, overlapping bell partials with a
+fading echo tail, ~950 ms, soft peak), and the stop cue is the falling
+two-note swell (**C#5 -> A4**) as soon as a real clip ends (a stray tap gets
+no stop chime). Both play from their own task while the microphones are
+already recording, so the start chime never delays capture; the countdown
+rail covers the full 8 s window from the tap.
 
 The spoken "Listening." lives in `main/listening.wav` (16 kHz, mono, 16-bit
 PCM, embedded at link time) and plays after the chime by default
@@ -82,9 +82,9 @@ PCM, embedded at link time) and plays after the chime by default
 (no spoken cue) or `ASKNEU_CUE_VOICE` to drop the chime. A spoken cue is slower:
 the microphones only open after it finishes.
 
-The bundled file is Microsoft Zira at rate 1, trimmed to 1.32 s and normalised
-to about -1.4 dBFS. Replace it and rebuild to change the wording; keep it
-16 kHz mono 16-bit PCM, otherwise the firmware logs a warning and skips it.
+The bundled file is spoken by the same Jenny narrator as the TV answers.
+Replace it and rebuild to change the wording; keep it 16 kHz mono 16-bit
+PCM, otherwise the firmware logs a warning and skips it.
 
 ## Build and flash
 
