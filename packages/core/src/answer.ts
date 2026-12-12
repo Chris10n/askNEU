@@ -51,7 +51,7 @@ export const NO_CATCH_TEXT =
 
 export function referralText(office?: ReferralOffice | null) {
   if (!office) {
-    return "Sorry, I couldn't find an answer. Please try asking another question."
+    return "Sorry, I couldn't find an answer. Please try asking the Information Desk on the 2nd Floor."
   }
 
   const place = office.building ? `${office.room}, ${office.building}` : office.room

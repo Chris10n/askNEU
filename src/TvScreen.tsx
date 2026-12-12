@@ -42,35 +42,6 @@ const PROCESSING_TIMEOUT_MS = 12_000
 
 const FALLBACK_RESET_MS = 12_000
 
-const OFFICE_DIRECTORY = [
-  {
-    name: 'Registrar',
-    place: null,
-    detail:
-      'Student records and enrollment verification. See the enrollment steps, or ask at the Information Desk.',
-  },
-  {
-    name: 'Admissions Office',
-    place: 'Room M106, 1st Floor, Main Building',
-    detail: 'New applicants and transferees submit and validate admission requirements here.',
-  },
-  {
-    name: 'Cashier',
-    place: 'Room 202 (M201–M202), 2nd Floor, Main Building',
-    detail: 'Payments for tuition and miscellaneous fees; issuance of your Certificate of Matriculation.',
-  },
-  {
-    name: 'University Clinic',
-    place: 'Room M235, 2nd Floor, Main Building',
-    detail: 'Medical consultations and clearance.',
-  },
-  {
-    name: 'Student Affairs (OSA)',
-    place: null,
-    detail: 'Student concerns and campus conduct. For visitor dress code, see the visitor guidelines.',
-  },
-]
-
 function SvgIcon({ children }: { children: ReactNode }) {
   return (
     <svg
@@ -224,8 +195,6 @@ export default function TvScreen() {
   const [soundBlocked, setSoundBlocked] = useState(false)
   const [override, setOverride] = useState<DisplayOverride | null>(null)
 
-  const [selectedOffice, setSelectedOffice] = useState<string | null>(null)
-  const [selectedAt, setSelectedAt] = useState<number | null>(null)
   const lastId = useRef<number | null>(null)
 
   const shownAt = useRef<{ id: number; at: number } | null>(null)
@@ -313,8 +282,6 @@ export default function TvScreen() {
           setMessage(data.message)
           setOverride(null)
           shownAt.current = { id: data.message.id, at: Date.now() }
-          setSelectedOffice(null)
-          setSelectedAt(null)
 
           if (firstPoll) {
             return
@@ -358,11 +325,6 @@ export default function TvScreen() {
       document.removeEventListener('visibilitychange', repollIfVisible)
     }
   }, [playMessage])
-
-  function selectOffice(office: (typeof OFFICE_DIRECTORY)[number]) {
-    setSelectedOffice(office.name)
-    setSelectedAt(Date.now())
-  }
 
   function toggleSound() {
 
@@ -414,11 +376,7 @@ export default function TvScreen() {
     !override && polledState === 'referral' && message?.answer === NO_CATCH_TEXT
   const isGenericFallback =
     !override && polledState === 'referral' && message !== null && !message.office
-  const fallbackShownMs =
-    selectedOffice && selectedAt ? now - selectedAt : shownMs
-  const fallbackExpired = isGenericFallback && fallbackShownMs > FALLBACK_RESET_MS
-  const selectedOfficeInfo =
-    OFFICE_DIRECTORY.find((office) => office.name === selectedOffice) ?? null
+  const fallbackExpired = isGenericFallback && shownMs > FALLBACK_RESET_MS
   const thinkingTimedOut =
     !override && polledState === 'thinking' && shownMs > PROCESSING_TIMEOUT_MS
   const thinkingExpired =
@@ -499,7 +457,7 @@ export default function TvScreen() {
   const answerText = override
     ? override.text || ''
     : showNoMatch
-      ? "Sorry, I couldn't find an answer. Please try asking another question."
+      ? "Sorry, I couldn't find an answer. Please try asking the Information Desk on the 2nd Floor."
       : message?.answer || ''
   const answerSteps = override ? override.steps || [] : officeSteps
 
@@ -624,41 +582,9 @@ export default function TvScreen() {
                   {fallbackKind === 'nocatch'
                     ? 'Please tap the devkit and speak clearly, then try again.'
                     : fallbackKind === 'nomatch'
-                      ? "Sorry, I couldn't find an answer. Please try asking another question."
+                      ? "Sorry, I couldn't find an answer. Please try asking the Information Desk on the 2nd Floor."
                       : 'Please try again in a moment, or visit the Information Desk / Student Affairs Office for assistance.'}
                 </p>
-                {selectedOfficeInfo ? (
-                  <>
-                    <p className="tv-fallback-office-name">{selectedOfficeInfo.name}</p>
-                    {selectedOfficeInfo.place && (
-                      <p className="tv-card-text">{selectedOfficeInfo.place}</p>
-                    )}
-                    <p className="tv-card-text">{selectedOfficeInfo.detail}</p>
-                    <button
-                      type="button"
-                      className="tv-fallback-back"
-                      onClick={() => {
-                        setSelectedOffice(null)
-                        setSelectedAt(null)
-                      }}
-                    >
-                      Back to all offices
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <p className="tv-fallback-offices-label">You can also visit — tap an office</p>
-                    <ul className="tv-fallback-offices">
-                      {OFFICE_DIRECTORY.map((office) => (
-                        <li key={office.name}>
-                          <button type="button" onClick={() => selectOffice(office)}>
-                            {office.name}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
                 <p className="tv-fallback-reset">Returning to the welcome screen in a few seconds…</p>
               </div>
             </div>
