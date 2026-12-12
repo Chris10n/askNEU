@@ -135,6 +135,57 @@ const FAQS: SeedFaq[] = [
     category: VISITORS,
     office: 'Admissions Office',
   },
+  {
+    question: 'How do I request an NEU institutional email?',
+    answer:
+      'If you do not have an NEU institutional email yet, please request one through the CSD Helpdesk. You may scan the CSD Helpdesk QR code on the NEU website, or open this form: https://docs.google.com/forms/d/e/1FAIpQLSf8z0UY30L4fIM60N4gDgu5-vLHmUCCcv0QXZbdY98-ep3G6A/viewform',
+    category: STUDENTS,
+  },
+  {
+    question: 'How do I submit my picture and signature for the Integrated School ID?',
+    answer:
+      'Integrated School students may submit their picture and signature through the Integrated School ID Submission Form: https://docs.google.com/forms/d/e/1FAIpQLScLQfr-4flh0oCUM7XczwpARjA_Bv3-D4mJK2vL0ccTrN3uZw/viewform',
+    category: STUDENTS,
+  },
+  {
+    question: 'How do I submit my picture and signature for my College ID?',
+    answer:
+      'College students may submit their picture and signature through the College ID Submission Form: https://docs.google.com/forms/d/e/1FAIpQLSfYtMn4LxeHXPv5JIEBMj9Bui_RPKeEE7Q5H6sZxpMi5ZqpDQ/viewform',
+    category: STUDENTS,
+  },
+  {
+    question: 'Where is New Era University located?',
+    answer: 'New Era University is located at #9 Central Avenue, New Era, Quezon City, 1107.',
+    category: BOTH,
+  },
+  {
+    question: 'How can I contact New Era University?',
+    answer:
+      'You may reach New Era University through its trunkline (02) 8981-4221, by email at info@neu.edu.ph, or through its website neu.edu.ph.',
+    category: BOTH,
+  },
+  {
+    question: 'What are the campuses of New Era University?',
+    answer: 'New Era University has four campuses: Quezon City (Main), Pampanga, Lipa, and General Santos.',
+    category: BOTH,
+  },
+  {
+    question: 'What is New Era University?',
+    answer:
+      'New Era University is a private, non-stock, non-profit, non-sectarian institution established in 1975 to provide Quality education anchored on Christian Values, with selfless service to Humanity and bringing honor and Glory to God.',
+    category: 'About NEU',
+  },
+  {
+    question: 'What online resources are available for students?',
+    answer:
+      'Students can use the online resources of New Era University: NEUVLE, NEU Automate, Library Resources, and Research, available through the NEU website.',
+    category: STUDENTS,
+  },
+  {
+    question: 'What is the motto of New Era University?',
+    answer: 'Godliness is the foundation of knowledge.',
+    category: 'About NEU',
+  },
 ]
 
 const args = process.argv.slice(2)
