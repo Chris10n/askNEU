@@ -66,7 +66,7 @@ test('names the room and building in a referral', () => {
 test('falls back to a generic referral without an office', () => {
   assert.equal(
     referralText(null),
-    'Please try rephrasing your question, or visit the Information Desk / Student Affairs Office for assistance.',
+    'Please try rephrasing your question, or visit the Information Desk.',
   )
 })
 
