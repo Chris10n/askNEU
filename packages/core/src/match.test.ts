@@ -39,6 +39,18 @@ const faqs: MatchableFaq[] = [
     answer: 'Request one through the CSD Helpdesk via the Enrollment Procedure page on neu.edu.ph.',
     office: null,
   },
+  {
+    id: 36,
+    question: "Where is the CCR Dean's Office located?",
+    answer: 'The College of Criminology (CCR) Deans Office is located at Room M418 on the 4th Floor.',
+    office: { name: 'College of Criminology (CCR)' },
+  },
+  {
+    id: 11,
+    question: 'Where can I buy school supplies?',
+    answer: 'Visit the Temporary NEU Bookstore at Room 112 to check available school supplies.',
+    office: { name: 'NEU Bookstore' },
+  },
 ]
 
 const offices: MatchableOffice[] = [
@@ -146,6 +158,18 @@ test('filipino-accent spelling variants still resolve', () => {
   const result = matchFaqs('saan ang klinik', faqs, offices)
   assert.equal(result.kind, 'faq')
   if (result.kind === 'faq') assert.equal(result.faq.id, 4)
+})
+
+test('cr means the restroom, never the CCR office', () => {
+  const result = matchFaqs('Saan ang CR?', faqs, offices)
+  assert.equal(result.kind, 'faq')
+  if (result.kind === 'faq') assert.equal(result.faq.id, 12)
+})
+
+test('a tagalog buying question resolves to the bookstore', () => {
+  const result = matchFaqs('Saan ako makakabili ng libro?', faqs, offices)
+  assert.equal(result.kind, 'faq')
+  if (result.kind === 'faq') assert.equal(result.faq.id, 11)
 })
 
 test('a bare tagalog location word lists location FAQs', () => {

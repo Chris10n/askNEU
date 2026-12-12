@@ -65,11 +65,13 @@ function stem(word: string): string {
 // letters collapse. Applied to query and FAQ tokens alike, so equivalent
 // pronunciations land on the same token.
 function fold(word: string): string {
-  return word
+  const folded = word
     .replace(/ph/g, 'f')
     .replace(/k/g, 'c')
     .replace(/c(?=[eiy])/g, 's')
-    .replace(/(.)\1+/g, '$1')
+  // Collapse doubled letters only on longer words: short acronyms must
+  // survive intact (CCR must never fold onto CR).
+  return folded.length >= 5 ? folded.replace(/(.)\1+/g, '$1') : folded
 }
 
 const CANONICAL = new Map<string, string>()
@@ -187,8 +189,12 @@ export function matchFaqs<TFaq extends MatchableFaq, TOffice extends MatchableOf
       const officeTokens = new Set(faq.office ? contentTokens(faq.office.name) : [])
       let score = 0
       for (const token of tokens) {
-        if (tokenMatches(token, questionTokens)) score += 3
-        else if (tokenMatches(token, officeTokens)) score += 3
+        // "located" (from saan/nasaan or the word itself) only nudges:
+        // every location FAQ contains it, so it must never outvote the
+        // topic token that actually identifies the answer.
+        const weight = token === 'located' ? 1 : 3
+        if (tokenMatches(token, questionTokens)) score += weight
+        else if (tokenMatches(token, officeTokens)) score += weight
         else if (tokenMatches(token, answerTokens)) score += 1
       }
       return { faq, score }
