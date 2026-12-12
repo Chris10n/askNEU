@@ -1,3 +1,5 @@
+import { synthesizeEdgeSpeech } from './edgeTts.js'
+
 const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4/accounts'
 
 export class SpeechQuotaError extends Error {
@@ -238,6 +240,18 @@ export async function synthesizeSpeech(text: string) {
     }
   }
 
-  const audio = await runCloudflareBinary('@cf/deepgram/aura-1', input, 10000)
-  return { audio, voice: `aura-1-${ASKNEU_VOICE}` }
+  try {
+    const audio = await runCloudflareBinary('@cf/deepgram/aura-1', input, 10000)
+    return { audio, voice: `aura-1-${ASKNEU_VOICE}` }
+  } catch (error) {
+    if (error instanceof SpeechQuotaError) {
+      console.warn('Aura 1 daily quota exhausted, falling back to Edge TTS (Filipina voice):', error.message)
+    } else if (!canUseSpeechFallback(error)) {
+      throw error
+    } else {
+      console.warn('Aura 1 unavailable for FAQ audio, falling back to Edge TTS:', String(error))
+    }
+  }
+
+  return synthesizeEdgeSpeech(text)
 }
