@@ -1,6 +1,13 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { looksGarbled, matchFaqs, type MatchableFaq, type MatchableOffice } from './match.js'
+import {
+  detectLanguage,
+  looksGarbled,
+  matchFaqs,
+  normalizeQuestion,
+  type MatchableFaq,
+  type MatchableOffice,
+} from './match.js'
 
 const faqs: MatchableFaq[] = [
   {
@@ -176,6 +183,18 @@ test('a tagalog buying question resolves to the bookstore', () => {
   const result = matchFaqs('Saan ako makakabili ng libro?', faqs, offices)
   assert.equal(result.kind, 'faq')
   if (result.kind === 'faq') assert.equal(result.faq.id, 11)
+})
+
+test('language detection tags filipino, english, and taglish', () => {
+  assert.equal(detectLanguage('Saan ang cashier?'), 'fil')
+  assert.equal(detectLanguage('Where is the cashier?'), 'en')
+  assert.equal(detectLanguage('Where is ang cashier?'), 'taglish')
+  assert.equal(detectLanguage('zzzz'), 'unknown')
+})
+
+test('normalization canonicalizes tagalog and misspellings', () => {
+  assert.match(normalizeQuestion('Nasaan ang klinika?'), /clinic/)
+  assert.match(normalizeQuestion('where is the clinik'), /clinic/)
 })
 
 test('repetition loops look garbled, normal questions do not', () => {

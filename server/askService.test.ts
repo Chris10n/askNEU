@@ -326,6 +326,35 @@ test('without a picker, a bare generic location word gets no forced suggestion',
   assert.deepEqual(result.body.audio_urls, [])
 })
 
+test('responses carry the original transcript, language, and normalized question', async () => {
+  const { deps } = harness({ transcribe: async () => 'Saan ang cashier?' })
+  delete deps.pick
+
+  const result = await ask(deps)
+
+  assert.equal(result.body.transcript, 'Saan ang cashier?')
+  assert.equal(result.body.language, 'fil')
+  assert.match(String(result.body.normalized_question), /cashier/)
+})
+
+test('picker-reported language and normalization are surfaced', async () => {
+  const { deps, events } = harness({
+    pick: async () =>
+      JSON.stringify({
+        id: 6,
+        confidence: 'high',
+        language: 'taglish',
+        normalized_question: 'Where is the cashier?',
+      }),
+  })
+
+  const result = await ask(deps)
+
+  assert.equal(result.body.language, 'taglish')
+  assert.equal(result.body.normalized_question, 'Where is the cashier?')
+  assert.equal(events[0].modelId, 'gpt-oss-20b')
+})
+
 test('semantic matching never fires for intent-less generic words', async () => {
   const { deps } = harness({
     transcribe: async () => 'building',

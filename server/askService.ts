@@ -9,7 +9,13 @@ import {
   parsePickResult,
   SYSTEM_PROMPT,
 } from '../packages/core/src/pick.js'
-import { looksGarbled, matchFaqs, topicTokens } from '../packages/core/src/match.js'
+import {
+  detectLanguage,
+  looksGarbled,
+  matchFaqs,
+  normalizeQuestion,
+  topicTokens,
+} from '../packages/core/src/match.js'
 import { semanticBestMatch, type EmbedFn } from './ai/semantic.js'
 
 export type AskOutcome = 'answer' | 'hedged' | 'route' | 'busy'
@@ -54,6 +60,7 @@ export type AskDeps = {
   // Optional hosted-model picker. When omitted (the production default),
   // matching is purely local keyword/synonym scoring — see pick stage below.
   pick?: (system: string, user: string) => Promise<unknown>
+  pickModelId?: string
   // Optional multilingual embeddings used to rescue questions the local
   // keyword matcher cannot place (Tagalog/Taglish, rewordings). When
   // omitted or failing, the local result stands.
@@ -105,6 +112,54 @@ export async function processAsk(
   const elapsed = () => Date.now() - startedAt
   const latency = () => ({ stt: sttMs, model: modelMs, total: elapsed() })
 
+  // Per-question debug trail, logged structured at every exit and echoed
+  // into 200 bodies for client-side debugging. The original transcript
+  // is always preserved; language/normalized never alter the answer,
+  // which always comes from a published FAQ row.
+  const debug: {
+    transcript: string | null
+    language: string | null
+    normalizedQuestion: string | null
+    candidates: Array<{ faqId: number; score: number }> | null
+    selectedFaqId: number | null
+    confidence: string | null
+    reason: string | null
+  } = {
+    transcript: null,
+    language: null,
+    normalizedQuestion: null,
+    candidates: null,
+    selectedFaqId: null,
+    confidence: null,
+    reason: null,
+  }
+
+  const done = (result: AskResult): AskResult => {
+    if (result.status === 200) {
+      result.body.transcript = debug.transcript
+      result.body.language = debug.language
+      result.body.normalized_question = debug.normalizedQuestion
+      if (debug.reason) result.body.reason = debug.reason
+    }
+    console.log(
+      JSON.stringify({
+        event: 'ask',
+        transcript: debug.transcript,
+        language: debug.language,
+        normalizedQuestion: debug.normalizedQuestion,
+        candidates: debug.candidates,
+        selectedFaqId: debug.selectedFaqId,
+        confidence: debug.confidence,
+        outcome: typeof result.body.outcome === 'string' ? result.body.outcome : null,
+        status: result.status,
+        finalAnswer: typeof result.body.text === 'string' ? result.body.text : null,
+        reason: debug.reason,
+        stage: result.status === 503 ? stage : undefined,
+      }),
+    )
+    return result
+  }
+
   try {
     const faqs = await deps.listFaqs()
 
@@ -119,7 +174,9 @@ export async function processAsk(
         totalMs: elapsed(),
       })
 
-      return { status: 503, body: { error: 'No published FAQs available' } }
+      debug.reason = 'no_published_faqs'
+
+      return done({ status: 503, body: { error: 'No published FAQs available' } })
     }
 
     const offices = await deps.listOffices()
@@ -128,6 +185,9 @@ export async function processAsk(
     const sttStartedAt = Date.now()
     const transcript = await deps.transcribe(audio)
     sttMs = Date.now() - sttStartedAt
+    debug.transcript = transcript
+    debug.language = detectLanguage(transcript)
+    debug.normalizedQuestion = normalizeQuestion(transcript)
 
     if (!transcript) {
       await deps.record({
@@ -142,10 +202,12 @@ export async function processAsk(
 
       // No usable transcript: do not query the picker at all. The distinct
       // text lets the TV show "Didn't catch that" instead of "No match".
-      return {
+      debug.reason = 'empty_transcript'
+
+      return done({
         status: 200,
         body: { ...routeResponse(null, ''), text: NO_CATCH_TEXT, latency_ms: latency() },
-      }
+      })
     }
 
     stage = 'pick'
@@ -173,7 +235,11 @@ export async function processAsk(
           totalMs: elapsed(),
         })
 
-        return {
+        debug.selectedFaqId = match.faq.id
+        debug.confidence = match.confidence
+        debug.candidates = [{ faqId: match.faq.id, score: match.score }]
+
+        return done({
           status: 200,
           body: {
             outcome,
@@ -187,7 +253,7 @@ export async function processAsk(
             updated_at: match.faq.updatedAt.toISOString().slice(0, 10),
             latency_ms: latency(),
           },
-        }
+        })
       }
 
       if (match.kind === 'ambiguous') {
@@ -209,7 +275,11 @@ export async function processAsk(
                 totalMs: elapsed(),
               })
 
-              return {
+              debug.selectedFaqId = semantic.faq.id
+              debug.confidence = semantic.confidence
+              debug.candidates = semantic.candidates
+
+              return done({
                 status: 200,
                 body: {
                   outcome,
@@ -223,7 +293,7 @@ export async function processAsk(
                   updated_at: semantic.faq.updatedAt.toISOString().slice(0, 10),
                   latency_ms: latency(),
                 },
-              }
+              })
             }
           } catch (error) {
             console.warn(
@@ -258,7 +328,11 @@ export async function processAsk(
               totalMs: elapsed(),
             })
 
-            return {
+            debug.selectedFaqId = semantic.faq.id
+            debug.confidence = semantic.confidence
+            debug.candidates = semantic.candidates
+
+            return done({
               status: 200,
               body: {
                 outcome,
@@ -272,7 +346,7 @@ export async function processAsk(
                 updated_at: semantic.faq.updatedAt.toISOString().slice(0, 10),
                 latency_ms: latency(),
               },
-            }
+            })
           }
         } catch (error) {
           console.warn(
@@ -291,6 +365,8 @@ export async function processAsk(
       const unclear =
         garbled || match.kind === 'ambiguous' || topicTokens(transcript).length === 0
 
+      debug.reason = unclear ? 'unclear_speech' : office ? null : 'no_matching_faq'
+
       await deps.record({
         outcome: 'route',
         faqId: null,
@@ -302,16 +378,16 @@ export async function processAsk(
       })
 
       if (unclear) {
-        return {
+        return done({
           status: 200,
           body: { ...routeResponse(null, ''), text: NO_CATCH_TEXT, latency_ms: latency() },
-        }
+        })
       }
 
-      return {
+      return done({
         status: 200,
         body: { ...routeResponse(office, transcript), latency_ms: latency() },
-      }
+      })
     }
 
     const modelOutput = await deps.pick(
@@ -329,6 +405,13 @@ export async function processAsk(
       new Set(faqs.map((faq) => faq.id)),
       new Set(offices.map((office) => office.id)),
     )
+    if (picked.language) debug.language = picked.language
+    if (picked.normalizedQuestion) debug.normalizedQuestion = picked.normalizedQuestion
+    debug.confidence = picked.confidence
+    debug.candidates =
+      picked.id !== null
+        ? [{ faqId: picked.id, score: picked.confidence === 'high' ? 1 : 0.5 }]
+        : []
     const selected = picked.id === null
       ? null
       : faqs.find((faq) => faq.id === picked.id)
@@ -336,20 +419,22 @@ export async function processAsk(
     if (!selected) {
       const office = offices.find((row) => row.id === picked.officeId) ?? null
 
+      debug.reason = office ? null : 'picker_declined'
+
       await deps.record({
         outcome: 'route',
         faqId: null,
         confidence: picked.confidence,
-        modelId: 'gpt-oss-20b',
+        modelId: deps.pickModelId ?? 'gpt-oss-20b',
         sttMs,
         modelMs,
         totalMs: elapsed(),
       })
 
-      return {
+      return done({
         status: 200,
         body: { ...routeResponse(office, transcript), latency_ms: latency() },
-      }
+      })
     }
 
     const outcome = picked.confidence === 'high' ? 'answer' : 'hedged'
@@ -358,13 +443,15 @@ export async function processAsk(
       outcome,
       faqId: selected.id,
       confidence: picked.confidence,
-      modelId: 'gpt-oss-20b',
+      modelId: deps.pickModelId ?? 'gpt-oss-20b',
       sttMs,
       modelMs,
       totalMs: elapsed(),
     })
 
-    return {
+    debug.selectedFaqId = selected.id
+
+    return done({
       status: 200,
       body: {
         outcome,
@@ -378,7 +465,7 @@ export async function processAsk(
         updated_at: selected.updatedAt.toISOString().slice(0, 10),
         latency_ms: latency(),
       },
-    }
+    })
   } catch (error) {
     console.error(
       `Ask pipeline failed at ${stage} after ${elapsed()} ms:`,
@@ -397,7 +484,9 @@ export async function processAsk(
 
     const detail = error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200)
 
-    return { status: 503, body: { error: 'Ask service unavailable', stage, detail } }
+    debug.reason = `pipeline_failed:${stage}`
+
+    return done({ status: 503, body: { error: 'Ask service unavailable', stage, detail } })
   }
 }
 

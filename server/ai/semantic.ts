@@ -37,11 +37,18 @@ function cosine(a: number[], b: number[]): number {
   return denom === 0 ? 0 : dot / denom
 }
 
+export type SemanticCandidate = { faqId: number; score: number }
+
 export async function semanticBestMatch(
   transcript: string,
   faqs: AskFaq[],
   embed: EmbedFn,
-): Promise<{ faq: AskFaq; score: number; confidence: 'high' | 'low' } | null> {
+): Promise<{
+  faq: AskFaq
+  score: number
+  confidence: 'high' | 'low'
+  candidates: SemanticCandidate[]
+} | null> {
   const missing = faqs.filter((faq) => !cache.has(faqCacheKey(faq)))
   let queryVector: number[]
 
@@ -58,13 +65,14 @@ export async function semanticBestMatch(
     queryVector = vector
   }
 
-  let best: { faq: AskFaq; score: number } | null = null
+  const scored: Array<{ faq: AskFaq; score: number }> = []
   for (const faq of faqs) {
     const vector = cache.get(faqCacheKey(faq))
     if (!vector) continue
-    const score = cosine(queryVector, vector)
-    if (!best || score > best.score) best = { faq, score }
+    scored.push({ faq, score: cosine(queryVector, vector) })
   }
+  scored.sort((a, b) => b.score - a.score)
+  const [best] = scored
 
   if (!best || best.score < SEMANTIC_HEDGE_THRESHOLD) return null
 
@@ -72,5 +80,8 @@ export async function semanticBestMatch(
     faq: best.faq,
     score: best.score,
     confidence: best.score >= SEMANTIC_ANSWER_THRESHOLD ? 'high' : 'low',
+    candidates: scored
+      .slice(0, 3)
+      .map((entry) => ({ faqId: entry.faq.id, score: Math.round(entry.score * 1000) / 1000 })),
   }
 }

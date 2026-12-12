@@ -11,6 +11,7 @@ import {
   offices,
 } from '../db/tables/app.js'
 import { embedTexts, pickFaq, transcribeAudio } from '../ai/cloudflare.js'
+import { openRouterModelId, pickFaqOpenRouter } from '../ai/openRouter.js'
 import { ensureSpokenAudio } from '../faqAudio.js'
 import { requireDeviceToken, type DeviceEnv } from '../middleware/device.js'
 import { publishTv } from './tv.js'
@@ -82,14 +83,21 @@ async function record(event: AskEvent) {
   }
 }
 
-// Local keyword matching is the default; the hosted picker is wired only
-// when ASKNEU_AI_PICKER=1 is set in the environment.
+// Local keyword matching is the default. A hosted intent picker joins
+// only when explicitly enabled: OpenRouter when OPENROUTER_API_KEY is
+// set (takes precedence), otherwise Cloudflare when ASKNEU_AI_PICKER=1.
 function askDeps(): AskDeps {
+  const picker = process.env.OPENROUTER_API_KEY
+    ? { pick: pickFaqOpenRouter, pickModelId: `openrouter:${openRouterModelId()}` }
+    : process.env.ASKNEU_AI_PICKER === '1'
+      ? { pick: pickFaq, pickModelId: 'gpt-oss-20b' }
+      : {}
+
   return {
     listFaqs,
     listOffices,
     transcribe: transcribeAudio,
-    ...(process.env.ASKNEU_AI_PICKER === '1' ? { pick: pickFaq } : {}),
+    ...picker,
     // Multilingual embeddings rescue questions the keyword matcher cannot
     // place; failures (e.g. daily quota) fall back to the local result.
     ...(process.env.ASKNEU_SEMANTIC === '0' ? {} : { embed: embedTexts }),

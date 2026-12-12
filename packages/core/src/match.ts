@@ -153,6 +153,35 @@ export function topicTokens(transcript: string): string[] {
   return contentTokens(transcript).filter((token) => !GENERIC_CONCEPTS.has(token))
 }
 
+// Canonical normalized form of a question (stemmed, folded, synonym- and
+// Tagalog-lexicon-mapped tokens) used for debugging logs. The original
+// transcript is always preserved alongside it.
+export function normalizeQuestion(transcript: string): string {
+  return contentTokens(transcript).join(' ')
+}
+
+const FILIPINO_MARKERS = new Set(
+  'ang ng sa po saan nasaan ano anong kailan paano bakit sino magkano ilan ako ko kong mo ka yung yong ito iyon mga para ba daw raw ay si ni kay dito doon'.split(' '),
+)
+const ENGLISH_MARKERS = new Set(
+  'the is are was were do does did can could please tell me what where when how why who which in on at of for to from i you it this that and or'.split(' '),
+)
+
+// Best-effort spoken-language tag for logs: Filipino, English, code-switched
+// Taglish, or unknown. Detection only - answers are always in English.
+export function detectLanguage(transcript: string): 'en' | 'fil' | 'taglish' | 'unknown' {
+  let filipino = 0
+  let english = 0
+  for (const token of rawTokens(transcript)) {
+    if (FILIPINO_MARKERS.has(token)) filipino += 1
+    else if (ENGLISH_MARKERS.has(token)) english += 1
+  }
+  if (filipino > 0 && english > 0) return 'taglish'
+  if (filipino > 0) return 'fil'
+  if (english > 0) return 'en'
+  return 'unknown'
+}
+
 // STT hallucination loops (a syllable repeated dozens of times when the
 // audio is unclear) must read as unclear speech, not as a question to
 // guess at.

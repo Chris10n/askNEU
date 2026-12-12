@@ -87,6 +87,22 @@ test('accepts JSON as a string', () => {
   )
 })
 
+test('keeps reported language and normalized question when present', () => {
+  assert.deepEqual(
+    parsePickResult(
+      '{"id":4,"confidence":"high","language":"taglish","normalized_question":"Where is the cashier?"}',
+      new Set([4]),
+    ),
+    {
+      id: 4,
+      confidence: 'high',
+      officeId: null,
+      language: 'taglish',
+      normalizedQuestion: 'Where is the cashier?',
+    },
+  )
+})
+
 test('turns malformed model output into a safe refusal', () => {
   assert.deepEqual(
     parsePickResult('not json', new Set([4])),
