@@ -68,13 +68,13 @@ The same value must be set as `DEVICE_TOKEN` on the server. If the two differ,
 
 ### Start cue
 
-`audio.c` synthesises the cues into a shared buffer: the start cue is a
-premium two-note crystal chime (**A5 -> E6**, overlapping bell partials with a
-fading echo tail, ~950 ms, soft peak), and the stop cue is the falling
-two-note swell (**C#5 -> A4**) as soon as a real clip ends (a stray tap gets
-no stop chime). Both play from their own task while the microphones are
-already recording, so the start chime never delays capture; the countdown
-rail covers the full 8 s window from the tap.
+`audio.c` synthesises one premium two-note crystal chime (**A5 -> E6**,
+overlapping bell partials with a fading echo tail, ~950 ms, soft peak) into a
+prebuilt buffer at boot. The same identical chime plays on tap (from its own
+task while the microphones are already recording, so it never delays capture)
+and again as the processing cue as soon as a real clip ends (a stray tap gets
+no processing chime); the countdown rail covers the full 8 s window from the
+tap. The speaker stays open from init, so both sounds start instantly.
 
 The spoken "Listening." lives in `main/listening.wav` (16 kHz, mono, 16-bit
 PCM, embedded at link time) and plays after the chime by default

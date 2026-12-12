@@ -29,9 +29,7 @@ static const char *TAG = "askneu_audio";
 #define TASK_PRIORITY 5
 
 #define START_CUE_MS 950
-#define STOP_CUE_MS (150 + 20 + 230)
-#define CUE_MAX_MS (START_CUE_MS > STOP_CUE_MS ? START_CUE_MS : STOP_CUE_MS)
-#define CUE_MAX_SAMPLES (AUDIO_SAMPLE_RATE * CUE_MAX_MS / 1000)
+#define CUE_MAX_SAMPLES (AUDIO_SAMPLE_RATE * START_CUE_MS / 1000)
 #define CUE_PAUSE_MS 40
 #define CUE_GUARD_MS 120
 #define PI_F 3.14159265f
@@ -40,9 +38,7 @@ extern const uint8_t listening_wav_start[] asm("_binary_listening_wav_start");
 extern const uint8_t listening_wav_end[] asm("_binary_listening_wav_end");
 
 static int16_t *s_cue_start;
-static int16_t *s_cue_stop;
 static size_t s_cue_start_frames;
-static size_t s_cue_stop_frames;
 
 static esp_codec_dev_handle_t s_speaker;
 static esp_codec_dev_handle_t s_microphone;
@@ -158,63 +154,6 @@ void audio_stream_end(void)
     esp_codec_dev_close(s_speaker);
 }
 
-typedef struct {
-    float hz;
-    uint16_t ms;
-    float amp;
-} swell_t;
-
-static void swell_fill(int16_t *dst, size_t frames, float hz, float amp)
-{
-    const size_t attack = AUDIO_SAMPLE_RATE * 45 / 1000;
-    size_t release = AUDIO_SAMPLE_RATE * 140 / 1000;
-
-    if (release > frames) {
-        release = frames;
-    }
-
-    for (size_t i = 0; i < frames; i++) {
-        float env = 1.0f;
-
-        if (i < attack) {
-            env = 0.5f * (1.0f - cosf(PI_F * (float)i / (float)attack));
-        } else if (i + release > frames) {
-            env = 0.5f * (1.0f - cosf(PI_F * (float)(frames - i) / (float)release));
-        }
-
-        float t = (float)i / (float)AUDIO_SAMPLE_RATE;
-        float sample = (sinf(2.0f * PI_F * hz * t) + 0.22f * sinf(4.0f * PI_F * hz * t)) * amp * env;
-
-        if (sample > 1.0f) {
-            sample = 1.0f;
-        } else if (sample < -1.0f) {
-            sample = -1.0f;
-        }
-
-        dst[i] = (int16_t)(sample * 32767.0f);
-    }
-}
-
-static size_t build_swells(int16_t *dst, const swell_t *notes, size_t count, size_t gap_ms)
-{
-    size_t pos = 0;
-    const size_t gap = AUDIO_SAMPLE_RATE * gap_ms / 1000;
-
-    for (size_t n = 0; n < count; n++) {
-        size_t frames = AUDIO_SAMPLE_RATE * notes[n].ms / 1000;
-
-        swell_fill(dst + pos, frames, notes[n].hz, notes[n].amp);
-        pos += frames;
-
-        if (n + 1 < count) {
-            memset(dst + pos, 0, gap * sizeof(int16_t));
-            pos += gap;
-        }
-    }
-
-    return pos;
-}
-
 static void crystal_note_add(int16_t *dst, size_t total, size_t start, float hz, float amp)
 {
     for (size_t i = start; i < total; i++) {
@@ -278,16 +217,6 @@ static size_t build_crystal_chime(int16_t *dst)
     }
 
     return total;
-}
-
-static size_t build_stop_cue(int16_t *dst)
-{
-    static const swell_t stop[] = {
-        { .hz = 554.37f, .ms = 150, .amp = 0.28f },
-        { .hz = 440.00f, .ms = 230, .amp = 0.25f },
-    };
-
-    return build_swells(dst, stop, 2, 20);
 }
 
 static esp_err_t write_pcm(const int16_t *pcm, size_t frames, const volatile bool *abort)
@@ -412,10 +341,12 @@ static void cue_worker(void *arg)
     vTaskDelete(NULL);
 }
 
+// The processing sound is the same crystal bell as the tap-to-ask
+// chime: one identical prebuilt buffer for both moments.
 void audio_play_stop_cue(void)
 {
-    ESP_LOGD(TAG, "stop cue");
-    play_pcm(s_cue_stop, s_cue_stop_frames);
+    ESP_LOGD(TAG, "processing cue");
+    play_pcm(s_cue_start, s_cue_start_frames);
 }
 
 uint32_t audio_listen_prompt_ms(void)
@@ -474,9 +405,8 @@ esp_err_t audio_init(void)
     }
 
     s_cue_start = heap_caps_malloc(CUE_MAX_SAMPLES * sizeof(int16_t), MALLOC_CAP_SPIRAM);
-    s_cue_stop = heap_caps_malloc(CUE_MAX_SAMPLES * sizeof(int16_t), MALLOC_CAP_SPIRAM);
 
-    if (s_cue_start == NULL || s_cue_stop == NULL) {
+    if (s_cue_start == NULL) {
         ESP_LOGE(TAG, "cue buffer allocation failed");
         return ESP_ERR_NO_MEM;
     }
@@ -488,11 +418,10 @@ esp_err_t audio_init(void)
         return ESP_ERR_NO_MEM;
     }
 
-    // Prebuild both cues so every tap plays the identical samples with
-    // no synthesis delay, and keep the speaker open so playback starts
-    // the moment the tap lands.
+    // Prebuild the chime so every tap (and the processing cue) plays
+    // the identical samples with no synthesis delay, and keep the
+    // speaker open so playback starts the moment the tap lands.
     s_cue_start_frames = build_crystal_chime(s_cue_start);
-    s_cue_stop_frames = build_stop_cue(s_cue_stop);
 
     if (audio_stream_begin(AUDIO_SAMPLE_RATE) != ESP_OK) {
         ESP_LOGW(TAG, "speaker pre-open failed, cues will be silent");
