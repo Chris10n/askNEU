@@ -127,8 +127,9 @@ askRoutes.post('/ask-text', async (c) => {
 })
 
 // Mirrors the finished turn onto the TV. The device never sends the answer, so
-// what the TV prints is exactly the body the kiosk was given. Failures are the
-// device's business: it clears the screen itself when a turn never completes.
+// what the TV prints is exactly the body the kiosk was given. A busy turn
+// (503, e.g. the transcription quota is spent) publishes a busy card instead
+// of nothing, so the big screen explains itself rather than resetting mute.
 async function publishTurn(result: AskResult) {
   const body = result.body
   const text = (key: string) =>
@@ -153,6 +154,13 @@ async function publishTurn(result: AskResult) {
       question: text('question'),
       answer: text('text'),
       office: (body.office as { name: string; room: string; hours: string } | null) ?? null,
+    })
+  }
+
+  if (result.status === 503) {
+    await publishTv({
+      state: 'answer',
+      answer: 'Sorry, AskNEU is busy right now. Please try again in a moment.',
     })
   }
 }

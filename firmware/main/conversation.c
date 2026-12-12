@@ -55,7 +55,6 @@ static void on_clip(const uint8_t *pcm, size_t bytes)
 
     if (ask_send(pcm, bytes, duration_ms, &answer) != ESP_OK) {
         ui_set_status(UI_STATUS_ERROR);
-        ask_notify_state("idle");
         return;
     }
 
