@@ -215,20 +215,24 @@ function canUseSpeechFallback(error: unknown) {
   return error instanceof Error && (error.name === 'AbortError' || error instanceof TypeError)
 }
 
+// The single AskNEU voice: one young female narrator for every published
+// answer clip, on every kiosk. Never switch speakers per-answer.
+export const ASKNEU_VOICE = 'luna'
+
 export async function synthesizeSpeech(text: string) {
   if (!text.trim()) {
     throw new Error('Cannot synthesize empty text')
   }
 
-  const input = { text, speaker: 'luna', encoding: 'mp3' }
+  const input = { text, speaker: ASKNEU_VOICE, encoding: 'mp3' }
   try {
     const audio = await runCloudflareBinary('@cf/deepgram/aura-2-en', input, 10000)
-    return { audio, voice: 'aura-2-en-luna' }
+    return { audio, voice: `aura-2-en-${ASKNEU_VOICE}` }
   } catch (error) {
     if (!canUseSpeechFallback(error)) throw error
     console.warn('Aura 2 unavailable for FAQ audio:', String(error))
   }
 
   const audio = await runCloudflareBinary('@cf/deepgram/aura-1', input, 10000)
-  return { audio, voice: 'aura-1-luna' }
+  return { audio, voice: `aura-1-${ASKNEU_VOICE}` }
 }

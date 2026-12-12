@@ -260,18 +260,28 @@ export default function TvScreen() {
 
     window.speechSynthesis.cancel()
     const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = 'en-US'
-    utterance.rate = 0.95
-    utterance.pitch = 1
+    utterance.rate = 0.98
+    utterance.pitch = 1.05
     utterance.volume = 1
 
     const voices = window.speechSynthesis.getVoices()
+    const langOf = (candidate: SpeechSynthesisVoice) => candidate.lang?.toLowerCase() ?? ''
+    const FEMALE_NAME =
+      /female|maria|filipina|rosa|jenny|aria|zira|samantha|kate|serena|fiona|moira|veena|lekha|heera|kalpana|swara|priya|ananya|allison|ava|joanna|kendra|kimberly|salli|amy|emma/i
+    const isFemale = (candidate: SpeechSynthesisVoice) => FEMALE_NAME.test(candidate.name)
     const voice =
-      voices.find((candidate) => candidate.lang?.toLowerCase() === 'en-us') ??
-      voices.find((candidate) => candidate.lang?.toLowerCase().startsWith('en')) ??
-      voices.find((candidate) => candidate.default)
+      voices.find((c) => (langOf(c).startsWith('fil') || langOf(c).startsWith('tl')) && isFemale(c)) ??
+      voices.find((c) => langOf(c).startsWith('fil') || langOf(c).startsWith('tl')) ??
+      voices.find((c) => langOf(c).startsWith('en-ph') && isFemale(c)) ??
+      voices.find((c) => langOf(c).startsWith('en-ph')) ??
+      voices.find((c) => langOf(c).startsWith('en') && isFemale(c)) ??
+      voices.find((c) => langOf(c).startsWith('en')) ??
+      voices.find((c) => c.default)
     if (voice) {
       utterance.voice = voice
+      utterance.lang = voice.lang
+    } else {
+      utterance.lang = 'en-US'
     }
     utterance.onerror = (event) => {
       console.warn('AskNEU TV speech failed:', event.error)

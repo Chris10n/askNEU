@@ -60,7 +60,11 @@ then call `AskNEUDisplay.showAnswer({...})` / `AskNEUDisplay.setListening()`
    `GET /api/tv/latest` every 1.2 s and renders the answer, the office details and the time.
 3. The TV plays the pre-generated MP3 through its own speaker. Referrals without a clip fall
    back to the browser's speech synthesis. The devkit never plays the answer; its speaker is
-   used only for the short listening cues.
+   used only for the short listening cues. Every spoken answer uses one consistent young
+   female voice persona: published clips are generated with the single server voice
+   (`ASKNEU_VOICE` in `server/ai/cloudflare.ts`), and the synthesis fallback prefers a
+   Filipina/female device voice over any male default, so the kiosk sounds the same on the
+   devkit cues and on the TV.
 4. If the turn fails before reaching the backend, the kiosk posts `idle` so the TV does not
    keep waiting on a question that was never sent.
 

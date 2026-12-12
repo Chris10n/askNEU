@@ -22,7 +22,7 @@ static const char *TAG = "askneu_audio";
 
 #define SPEAKER_MAX_DB 4.0f
 
-#define MIC_GAIN_DB 42.0f
+#define MIC_GAIN_DB 36.0f
 
 #define TASK_STACK 16384
 #define TASK_PRIORITY 5
