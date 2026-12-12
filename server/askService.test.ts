@@ -277,15 +277,29 @@ test('semantic matching breaks a keyword tie when its signal is strong', async (
   assert.equal(events[0].modelId, 'bge-m3')
 })
 
-test('without a picker, a bare location word lists matching topics', async () => {
+test('without a picker, a bare generic location word gets no forced suggestion', async () => {
   const { deps } = harness({ transcribe: async () => 'building' })
   delete deps.pick
 
   const result = await ask(deps)
 
   assert.equal(result.status, 200)
-  assert.equal(result.body.outcome, 'hedged')
-  assert.match(String(result.body.text), /related topics/)
+  assert.equal(result.body.outcome, 'route')
+  assert.match(String(result.body.text), /couldn't find an answer/)
   assert.equal(result.body.question, 'building')
   assert.deepEqual(result.body.audio_urls, [])
+})
+
+test('semantic matching never fires for intent-less generic words', async () => {
+  const { deps } = harness({
+    transcribe: async () => 'building',
+    pick: undefined,
+    embed: async (texts) => texts.map(() => [1, 0]),
+  })
+
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'route')
+  assert.match(String(result.body.text), /couldn't find an answer/)
 })

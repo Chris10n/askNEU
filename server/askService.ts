@@ -9,7 +9,7 @@ import {
   parsePickResult,
   SYSTEM_PROMPT,
 } from '../packages/core/src/pick.js'
-import { formatMatchList, matchFaqs } from '../packages/core/src/match.js'
+import { formatMatchList, matchFaqs, topicTokens } from '../packages/core/src/match.js'
 import { semanticBestMatch, type EmbedFn } from './ai/semantic.js'
 
 export type AskOutcome = 'answer' | 'hedged' | 'route' | 'busy'
@@ -254,7 +254,9 @@ export async function processAsk(
         }
       }
 
-      if (match.kind === 'none' && deps.embed) {
+      // No topic token, no rescue: intent-less questions ("building")
+      // must never be force-matched to whatever FAQ is nearest.
+      if (match.kind === 'none' && deps.embed && topicTokens(transcript).length > 0) {
         try {
           const semantic = await semanticBestMatch(transcript, faqs, deps.embed)
 

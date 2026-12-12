@@ -76,15 +76,21 @@ test('registrar resolves to the enrollment steps', () => {
   if (result.kind === 'faq') assert.equal(result.faq.id, 9)
 })
 
-test('a bare generic location word lists location FAQs instead of picking one', () => {
-  for (const text of ['building', 'main building', 'where is the building']) {
-    const result = matchFaqs(text, faqs, offices)
-    assert.equal(result.kind, 'list', text)
-    if (result.kind === 'list') {
-      assert.ok(result.faqs.some((faq) => faq.id === 4), text)
-      assert.ok(result.faqs.some((faq) => faq.id === 7), text)
-    }
+test('generic location words alone match nothing', () => {
+  for (const text of ['building', 'main building', 'where is the building', 'saan ang gusali']) {
+    assert.deepEqual(matchFaqs(text, faqs, offices), { kind: 'none' }, text)
   }
+})
+
+test('generic tokens never drag in unrelated location FAQs', () => {
+  assert.deepEqual(matchFaqs('kasia main building', faqs, offices), { kind: 'none' })
+  assert.deepEqual(matchFaqs('anong oras', faqs, offices), { kind: 'none' })
+})
+
+test('the restroom question answers directly, never as a list', () => {
+  const result = matchFaqs('Where is the restroom?', faqs, offices)
+  assert.equal(result.kind, 'faq')
+  if (result.kind === 'faq') assert.equal(result.faq.id, 12)
 })
 
 test('a tied keyword lists the tied topics', () => {
@@ -172,11 +178,6 @@ test('a tagalog buying question resolves to the bookstore', () => {
   if (result.kind === 'faq') assert.equal(result.faq.id, 11)
 })
 
-test('a bare tagalog location word lists location FAQs', () => {
-  const result = matchFaqs('saan ang gusali', faqs, offices)
-  assert.equal(result.kind, 'list')
-  if (result.kind === 'list') {
-    assert.ok(result.faqs.some((faq) => faq.id === 4))
-    assert.ok(result.faqs.some((faq) => faq.id === 7))
-  }
+test('a bare tagalog location word matches nothing', () => {
+  assert.deepEqual(matchFaqs('saan ang gusali', faqs, offices), { kind: 'none' })
 })

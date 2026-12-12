@@ -142,23 +142,15 @@ function tokenMatches(token: string, candidates: ReadonlySet<string>): boolean {
   return false
 }
 
-const GENERIC_LOCATION_WORDS = new Set([
-  'where', 'is', 'the', 'a', 'an', 'main', 'building', 'floor', 'room', 'rooms',
-  'location', 'located', 'find', 'tell', 'me', 'know', 'show', 'give', 'please', 'what',
-  'saan', 'nasaan', 'ang', 'sa', 'gusali', 'palapag', 'silid', 'lokasyon', 'kinaroroonan',
-])
-const LOCATION_NOUNS = new Set([
-  'building', 'floor', 'room', 'rooms', 'location', 'main',
-  'gusali', 'palapag', 'silid', 'lokasyon',
-])
+// Concepts that carry no topic intent on their own. A FAQ may only be
+// answered or suggested when the question shares a real topic token
+// with it; generic words like building/located/office must never drag
+// in unrelated FAQs (strict relevance: better no suggestion than a
+// wrong one).
+const GENERIC_CONCEPTS = new Set(['located', 'building', 'office', 'main', 'hours'])
 
-function isGenericLocationQuestion(text: string): boolean {
-  const tokens = rawTokens(text)
-  return (
-    tokens.length > 0 &&
-    tokens.every((token) => GENERIC_LOCATION_WORDS.has(token)) &&
-    tokens.some((token) => LOCATION_NOUNS.has(token))
-  )
+export function topicTokens(transcript: string): string[] {
+  return contentTokens(transcript).filter((token) => !GENERIC_CONCEPTS.has(token))
 }
 
 const MATCH_THRESHOLD = 3
@@ -168,15 +160,6 @@ export function matchFaqs<TFaq extends MatchableFaq, TOffice extends MatchableOf
   faqs: TFaq[],
   offices: TOffice[] = [],
 ): MatchResult<TFaq, TOffice> {
-  if (isGenericLocationQuestion(transcript)) {
-    const locations = faqs
-      .filter((faq) => /where (is|can i)/i.test(faq.question))
-      .slice(0, 5)
-    if (locations.length > 0) {
-      return { kind: 'list', faqs: locations }
-    }
-  }
-
   const tokens = contentTokens(transcript)
   if (tokens.length === 0) {
     return { kind: 'none' }
@@ -188,22 +171,32 @@ export function matchFaqs<TFaq extends MatchableFaq, TOffice extends MatchableOf
       const answerTokens = new Set(contentTokens(faq.answer))
       const officeTokens = new Set(faq.office ? contentTokens(faq.office.name) : [])
       let score = 0
+      let topicHits = 0
+      let answerHits = 0
       for (const token of tokens) {
-        // "located" (from saan/nasaan or the word itself) only nudges:
-        // every location FAQ contains it, so it must never outvote the
-        // topic token that actually identifies the answer.
-        const weight = token === 'located' ? 1 : 3
-        if (tokenMatches(token, questionTokens)) score += weight
-        else if (tokenMatches(token, officeTokens)) score += weight
-        else if (tokenMatches(token, answerTokens)) score += 1
+        const generic = GENERIC_CONCEPTS.has(token)
+        if (tokenMatches(token, questionTokens) || tokenMatches(token, officeTokens)) {
+          // "located" (from saan/nasaan or the word itself) only nudges:
+          // every location FAQ contains it, so it must never outvote the
+          // topic token that actually identifies the answer.
+          score += token === 'located' ? 1 : 3
+          if (!generic) topicHits += 1
+        } else if (tokenMatches(token, answerTokens)) {
+          score += 1
+          if (!generic) answerHits += 1
+        }
       }
-      return { faq, score }
+      // Strict relevance: a real topic hit on the question/office, or at
+      // least two distinct topic words landing in the answer. Generic
+      // words alone (building/main/located/office/hours) never qualify.
+      const eligible = topicHits >= 1 || answerHits >= 2
+      return { faq, score, eligible }
     })
-    .filter((entry) => entry.score > 0)
+    .filter((entry) => entry.score >= MATCH_THRESHOLD && entry.eligible)
     .sort((a, b) => b.score - a.score || a.faq.id - b.faq.id)
 
   const [best, second] = scored
-  if (best && best.score >= MATCH_THRESHOLD) {
+  if (best) {
     const tied = scored.filter((entry) => entry.score === best.score)
     if (tied.length > 1) {
       return { kind: 'list', faqs: tied.slice(0, 4).map((entry) => entry.faq) }
