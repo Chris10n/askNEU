@@ -229,8 +229,13 @@ export async function synthesizeSpeech(text: string) {
     const audio = await runCloudflareBinary('@cf/deepgram/aura-2-en', input, 10000)
     return { audio, voice: `aura-2-en-${ASKNEU_VOICE}` }
   } catch (error) {
-    if (!canUseSpeechFallback(error)) throw error
-    console.warn('Aura 2 unavailable for FAQ audio:', String(error))
+    if (error instanceof SpeechQuotaError) {
+      console.warn('Aura 2 daily quota exhausted, falling back to Aura 1 with the same voice:', error.message)
+    } else if (!canUseSpeechFallback(error)) {
+      throw error
+    } else {
+      console.warn('Aura 2 unavailable for FAQ audio:', String(error))
+    }
   }
 
   const audio = await runCloudflareBinary('@cf/deepgram/aura-1', input, 10000)
