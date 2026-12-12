@@ -129,10 +129,6 @@ word/colour, and the caption/hint text change; nothing moves or resizes.
 
 * **Single microphone control**: the orb is the only talk trigger on the
   whole screen. It shows a microphone glyph at idle and while listening.
-* **Header bell (icon only)**: tap it to mute/unmute the listening cues. It
-  has no text label, shows a red slash while muted, answers with a short
-  English toast ("Sound enabled." / "Sound muted."), and the choice persists
-  in NVS (`sound_on_v2`, default on).
 * **Audio routing**: the devkit is input-only. It records, posts the clip,
   and never plays the answer — its speaker is used only for the start/stop
   cues. The answer text and its pre-generated MP3 (`audio_urls[0]`) are

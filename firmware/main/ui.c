@@ -12,7 +12,6 @@
 #include "bsp/esp-bsp.h"
 #include "esp_log.h"
 #include "lvgl.h"
-#include "nvs.h"
 #include "prov_qr.h"
 
 static const char *TAG = "askneu_ui";
@@ -78,11 +77,6 @@ static lv_obj_t *s_wave_l;
 static lv_obj_t *s_wave_r;
 static lv_obj_t *s_wave_bars[14];
 static lv_obj_t *s_glow;
-static lv_obj_t *s_bell_slash;
-static lv_obj_t *s_toast;
-static lv_obj_t *s_toast_label;
-static lv_timer_t *s_toast_timer;
-static bool s_sound_on = true;
 static lv_obj_t *s_breathe;
 static lv_obj_t *s_pulse_a;
 static lv_obj_t *s_pulse_b;
@@ -102,7 +96,6 @@ static lv_obj_t *s_setup_code;
 static bool s_capturing;
 
 static void on_talk_button(lv_event_t *event);
-static void on_sound_button(lv_event_t *event);
 static void build_card(lv_obj_t *screen);
 static void build_setup_screen(lv_obj_t *screen);
 
@@ -467,54 +460,7 @@ static void build_header(lv_obj_t *screen)
     s_pill_label = make_label(s_pill, "READY", COLOR_GREEN_DARK, &lv_font_montserrat_14);
     lv_obj_align(s_pill_label, LV_ALIGN_LEFT_MID, 24, 0);
 
-    lv_obj_t *bell = make_obj(s_header);
-    lv_obj_set_size(bell, 30, 30);
-    lv_obj_set_style_radius(bell, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(bell, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_set_style_bg_opa(bell, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(bell, 1, 0);
-    lv_obj_set_style_border_color(bell, lv_color_hex(COLOR_BORDER), 0);
-    lv_obj_set_style_border_opa(bell, LV_OPA_COVER, 0);
-    lv_obj_align_to(bell, s_pill, LV_ALIGN_OUT_LEFT_MID, -8, 0);
-    lv_obj_add_event_cb(bell, on_sound_button, LV_EVENT_CLICKED, NULL);
 
-    lv_obj_t *knob = make_circle(bell, 4, COLOR_TEXT, LV_OPA_COVER);
-    lv_obj_align(knob, LV_ALIGN_CENTER, 0, -10);
-
-    lv_obj_t *dome = lv_arc_create(bell);
-    lv_obj_set_size(dome, 18, 18);
-    lv_obj_remove_style(dome, NULL, LV_PART_KNOB);
-    lv_obj_set_style_bg_opa(dome, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(dome, 0, 0);
-    lv_obj_set_style_pad_all(dome, 0, 0);
-    lv_obj_set_style_arc_opa(dome, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(dome, 2, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(dome, lv_color_hex(COLOR_TEXT), LV_PART_INDICATOR);
-    lv_obj_set_style_arc_opa(dome, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_clickable(dome, false);
-    lv_arc_set_bg_angles(dome, 0, 360);
-    lv_arc_set_angles(dome, 180, 360);
-    lv_obj_align(dome, LV_ALIGN_CENTER, 0, -4);
-
-    lv_obj_t *skirt = make_decor(bell);
-    lv_obj_set_size(skirt, 20, 2);
-    lv_obj_set_style_radius(skirt, 1, 0);
-    lv_obj_set_style_bg_color(skirt, lv_color_hex(COLOR_TEXT), 0);
-    lv_obj_set_style_bg_opa(skirt, LV_OPA_COVER, 0);
-    lv_obj_align(skirt, LV_ALIGN_CENTER, 0, 5);
-
-    lv_obj_t *clapper = make_circle(bell, 5, COLOR_TEXT, LV_OPA_COVER);
-    lv_obj_align(clapper, LV_ALIGN_CENTER, 0, 8);
-
-    static const lv_point_precise_t slash_points[] = {{0, 0}, {20, 20}};
-    s_bell_slash = lv_line_create(bell);
-    lv_line_set_points(s_bell_slash, slash_points, 2);
-    lv_obj_set_size(s_bell_slash, 20, 20);
-    lv_obj_set_style_line_width(s_bell_slash, 2, 0);
-    lv_obj_set_style_line_color(s_bell_slash, lv_color_hex(COLOR_RED), 0);
-    lv_obj_set_style_line_opa(s_bell_slash, LV_OPA_COVER, 0);
-    lv_obj_center(s_bell_slash);
-    lv_obj_set_hidden(s_bell_slash, s_sound_on);
 }
 
 static void build_orb(lv_obj_t *stage)
@@ -783,17 +729,6 @@ static void build_idle_screen(void)
     build_card(screen);
     build_setup_screen(screen);
 
-    s_toast = make_obj(screen);
-    lv_obj_set_size(s_toast, 170, 26);
-    lv_obj_set_style_radius(s_toast, 13, 0);
-    lv_obj_set_style_bg_color(s_toast, lv_color_hex(0x111827), 0);
-    lv_obj_set_style_bg_opa(s_toast, LV_OPA_90, 0);
-    lv_obj_align(s_toast, LV_ALIGN_CENTER, 0, 72);
-    lv_obj_set_hidden(s_toast, true);
-
-    s_toast_label = make_label(s_toast, "", 0xFFFFFF, &lv_font_montserrat_14);
-    lv_obj_center(s_toast_label);
-
     orb_apply(ORB_IDLE);
 }
 
@@ -968,54 +903,6 @@ void ui_set_status(ui_status_t status)
 /* Talk button                                                               */
 /* ------------------------------------------------------------------------- */
 
-static void toast_hide_cb(lv_timer_t *timer)
-{
-    (void)timer;
-
-    if (s_toast != NULL) {
-        lv_obj_set_hidden(s_toast, true);
-    }
-    if (s_toast_timer != NULL) {
-        lv_timer_del(s_toast_timer);
-        s_toast_timer = NULL;
-    }
-}
-
-static void toast_show(const char *text)
-{
-    if (s_toast == NULL) {
-        return;
-    }
-
-    lv_label_set_text(s_toast_label, text);
-    lv_obj_set_hidden(s_toast, false);
-
-    if (s_toast_timer != NULL) {
-        lv_timer_del(s_toast_timer);
-    }
-    s_toast_timer = lv_timer_create(toast_hide_cb, 1800, NULL);
-    lv_timer_set_repeat_count(s_toast_timer, 1);
-}
-
-static void on_sound_button(lv_event_t *event)
-{
-    (void)event;
-    s_sound_on = !s_sound_on;
-    audio_set_cues_enabled(s_sound_on);
-    if (s_bell_slash != NULL) {
-        lv_obj_set_hidden(s_bell_slash, s_sound_on);
-    }
-    toast_show(s_sound_on ? "Sound enabled." : "Sound muted.");
-
-    nvs_handle_t nvs;
-
-    if (nvs_open("askneu", NVS_READWRITE, &nvs) == ESP_OK) {
-        nvs_set_u8(nvs, "sound_on_v2", s_sound_on ? 1 : 0);
-        nvs_commit(nvs);
-        nvs_close(nvs);
-    }
-}
-
 static void on_talk_button(lv_event_t *event)
 {
     (void)event;
@@ -1134,18 +1021,6 @@ esp_err_t ui_start(void)
         ESP_LOGE(TAG, "display init failed");
         return ESP_FAIL;
     }
-
-    nvs_handle_t nvs;
-
-    if (nvs_open("askneu", NVS_READONLY, &nvs) == ESP_OK) {
-        uint8_t saved = 1;
-
-        if (nvs_get_u8(nvs, "sound_on_v2", &saved) == ESP_OK) {
-            s_sound_on = saved != 0;
-        }
-        nvs_close(nvs);
-    }
-    audio_set_cues_enabled(s_sound_on);
 
     if (bsp_display_lock(0)) {
         build_idle_screen();
