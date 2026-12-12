@@ -1,9 +1,11 @@
-// Fallback speech synthesis via Microsoft Edge's online TTS service.
+// Primary speech synthesis via Microsoft Edge's online TTS service.
 //
-// Used only when the Cloudflare Aura quota is exhausted, so publishing a
-// FAQ never hard-fails on a daily limit. The voice is a single young
-// Filipina narrator (fil-PH-BlessicaNeural) for the same warm, consistent
-// persona as the primary Luna clips. Protocol and Sec-MS-GEC v2 token
+// Publishing goes through Edge first because it costs no Cloudflare
+// neurons: the shared free daily pool (10,000 neurons) is reserved for
+// transcription, which fast-fails for the rest of the day once Aura
+// publishes drain it. Aura remains the fallback if Edge is unreachable.
+// The voice is a single young Filipina narrator (fil-PH-BlessicaNeural)
+// for a warm, consistent persona. Protocol and Sec-MS-GEC v2 token
 // generation follow the maintained Python edge-tts client (including its
 // custom SHA-256/CS64 digests) — see edgeTts.test.ts for fixed vectors.
 

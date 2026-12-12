@@ -225,12 +225,25 @@ function canUseSpeechFallback(error: unknown) {
 }
 
 // The single AskNEU voice: one young female narrator for every published
-// answer clip, on every kiosk. Never switch speakers per-answer.
+// answer clip, on every kiosk. Never switch speakers per-answer. Luna is
+// the Aura fallback voice; the primary publish voice is Edge's Filipina
+// narrator (see synthesizeSpeech).
 export const ASKNEU_VOICE = 'luna'
 
 export async function synthesizeSpeech(text: string) {
   if (!text.trim()) {
     throw new Error('Cannot synthesize empty text')
+  }
+
+  // Edge TTS first: it costs no Cloudflare neurons. The free daily pool is
+  // 10,000 neurons account-wide, and Aura publishes (~2,727 neurons per 1k
+  // chars) drain it in one batch, after which Whisper transcription
+  // fast-fails with 429 (code 4006) for the rest of the day. Publishing
+  // must not spend the pool that transcription needs.
+  try {
+    return await synthesizeEdgeSpeech(text)
+  } catch (error) {
+    console.warn('Edge TTS unavailable for FAQ audio, falling back to Aura:', String(error))
   }
 
   const input = { text, speaker: ASKNEU_VOICE, encoding: 'mp3' }
@@ -252,13 +265,13 @@ export async function synthesizeSpeech(text: string) {
     return { audio, voice: `aura-1-${ASKNEU_VOICE}` }
   } catch (error) {
     if (error instanceof SpeechQuotaError) {
-      console.warn('Aura 1 daily quota exhausted, falling back to Edge TTS (Filipina voice):', error.message)
+      console.warn('Aura 1 daily quota exhausted:', error.message)
     } else if (!canUseSpeechFallback(error)) {
       throw error
     } else {
-      console.warn('Aura 1 unavailable for FAQ audio, falling back to Edge TTS:', String(error))
+      console.warn('Aura 1 unavailable for FAQ audio:', String(error))
     }
-  }
 
-  return synthesizeEdgeSpeech(text)
+    throw error
+  }
 }
