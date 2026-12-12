@@ -11,6 +11,7 @@ import {
 } from '../packages/core/src/pick.js'
 import {
   detectLanguage,
+  hasTopicSignal,
   looksGarbled,
   matchFaqs,
   normalizeQuestion,
@@ -311,10 +312,20 @@ export async function processAsk(
 
       // No topic token, no rescue: intent-less questions ("building")
       // must never be force-matched to whatever FAQ is nearest.
+      const topicTokenList = topicTokens(transcript)
+      // Fast NEU-scope guardrail: a coherent English question whose
+      // topic words match nothing published is refused outright -
+      // no embedding or generation call is spent on it.
+      const clearlyUnrelated =
+        detectLanguage(transcript) === 'en' &&
+        topicTokenList.length >= 2 &&
+        !hasTopicSignal(transcript, faqs, offices)
+
       if (
         (match.kind === 'none' || match.kind === 'ambiguous') &&
         deps.embed &&
-        topicTokens(transcript).length > 0
+        topicTokenList.length > 0 &&
+        !clearlyUnrelated
       ) {
         try {
           const semantic = await semanticBestMatch(transcript, faqs, deps.embed)
@@ -420,9 +431,15 @@ export async function processAsk(
       // suggestions. A clear question with no matching FAQ keeps the
       // honest no-answer referral below.
       const unclear =
-        garbled || match.kind === 'ambiguous' || topicTokens(transcript).length === 0
+        garbled || match.kind === 'ambiguous' || topicTokenList.length === 0
 
-      debug.reason = unclear ? 'unclear_speech' : office ? null : 'no_matching_faq'
+      debug.reason = unclear
+        ? 'unclear_speech'
+        : office
+          ? null
+          : clearlyUnrelated
+            ? 'out_of_scope'
+            : 'no_matching_faq'
 
       await deps.record({
         outcome: 'route',

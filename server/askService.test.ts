@@ -356,6 +356,32 @@ test('a grounded-generation refusal falls through to the no-answer referral', as
   assert.match(String(result.body.text), /Information Desk/)
 })
 
+test('clearly unrelated English questions are refused without semantic or generation calls', async () => {
+  let embedCalled = false
+  let generated = false
+  const { deps } = harness({
+    transcribe: async () => 'Who is the president of the Philippines?',
+    pick: undefined,
+    embed: async (texts) => {
+      embedCalled = true
+      return texts.map(() => [1, 0])
+    },
+    generateAnswer: async () => {
+      generated = true
+      return 'A fabricated answer.'
+    },
+  })
+
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'route')
+  assert.match(String(result.body.text), /Information Desk/)
+  assert.equal(result.body.reason, 'out_of_scope')
+  assert.equal(embedCalled, false)
+  assert.equal(generated, false)
+})
+
 test('without a picker, a bare generic location word gets no forced suggestion', async () => {
   const { deps } = harness({ transcribe: async () => 'building' })
   delete deps.pick

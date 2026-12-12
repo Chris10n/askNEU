@@ -153,6 +153,28 @@ export function topicTokens(transcript: string): string[] {
   return contentTokens(transcript).filter((token) => !GENERIC_CONCEPTS.has(token))
 }
 
+// True when at least one topic token in the transcript matches a
+// published FAQ question or office name (exact, canonical, or fuzzy).
+// Used as a fast scope check: a coherent question with no topic signal
+// at all is out of scope for this kiosk.
+export function hasTopicSignal(
+  transcript: string,
+  faqs: MatchableFaq[],
+  offices: MatchableOffice[] = [],
+): boolean {
+  const signals = new Set<string>()
+  for (const faq of faqs) {
+    for (const token of contentTokens(faq.question)) signals.add(token)
+    if (faq.office) {
+      for (const token of contentTokens(faq.office.name)) signals.add(token)
+    }
+  }
+  for (const office of offices) {
+    for (const token of contentTokens(office.name)) signals.add(token)
+  }
+  return topicTokens(transcript).some((token) => tokenMatches(token, signals))
+}
+
 // Canonical normalized form of a question (stemmed, folded, synonym- and
 // Tagalog-lexicon-mapped tokens) used for debugging logs. The original
 // transcript is always preserved alongside it.

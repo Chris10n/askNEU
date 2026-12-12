@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import {
   detectLanguage,
+  hasTopicSignal,
   looksGarbled,
   matchFaqs,
   normalizeQuestion,
@@ -183,6 +184,12 @@ test('a tagalog buying question resolves to the bookstore', () => {
   const result = matchFaqs('Saan ako makakabili ng libro?', faqs, offices)
   assert.equal(result.kind, 'faq')
   if (result.kind === 'faq') assert.equal(result.faq.id, 11)
+})
+
+test('topic signal separates NEU questions from unrelated ones', () => {
+  assert.equal(hasTopicSignal('Where is the cashier?', faqs, offices), true)
+  assert.equal(hasTopicSignal('Who is the president of the Philippines?', faqs, offices), false)
+  assert.equal(hasTopicSignal('kasia main building', faqs, offices), false)
 })
 
 test('language detection tags filipino, english, and taglish', () => {
