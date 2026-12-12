@@ -477,7 +477,13 @@ export default function TvScreen() {
     !override && polledState === 'thinking' && thinkingTimedOut && !thinkingExpired
   const showFallback = isNoCatch && !fallbackExpired
   const showNoMatch = isGenericFallback && !isNoCatch && !fallbackExpired
-  const fallbackKind = showTimeoutFallback ? 'timeout' : showFallback ? 'nocatch' : null
+  const fallbackKind = showTimeoutFallback
+    ? 'timeout'
+    : showFallback
+      ? 'nocatch'
+      : showNoMatch
+        ? 'nomatch'
+        : null
   const amberPill =
     online &&
     !override &&
@@ -537,7 +543,7 @@ export default function TvScreen() {
   const answerText = override
     ? override.text || ''
     : showNoMatch
-      ? 'Please try rephrasing your question, or visit the Information Desk.'
+      ? "Sorry, I couldn't find an answer. Please try asking another question."
       : message?.answer || ''
   const answerSteps = override ? override.steps || [] : officeSteps
 
@@ -633,7 +639,13 @@ export default function TvScreen() {
               <span className="tv-card-symbol" aria-hidden="true">
                 <WarningIcon />
               </span>
-              <h2>{fallbackKind === 'nocatch' ? "Didn't Catch That" : 'Taking Too Long'}</h2>
+              <h2>
+                {fallbackKind === 'nocatch'
+                  ? "Didn't Catch That"
+                  : fallbackKind === 'nomatch'
+                    ? 'No Answer Found'
+                    : 'Taking Too Long'}
+              </h2>
               {message && (
                 <time className="tv-card-time" dateTime={message.createdAt}>
                   {formatTime(new Date(message.createdAt))}
@@ -648,12 +660,16 @@ export default function TvScreen() {
                 <h3>
                   {fallbackKind === 'nocatch'
                     ? "Didn't catch that."
-                    : 'Sorry, this is taking too long.'}
+                    : fallbackKind === 'nomatch'
+                      ? 'No match found.'
+                      : 'Sorry, this is taking too long.'}
                 </h3>
                 <p className="tv-card-text">
                   {fallbackKind === 'nocatch'
                     ? 'Please tap the devkit and speak clearly, then try again.'
-                    : 'Please try again in a moment, or visit the Information Desk / Student Affairs Office for assistance.'}
+                    : fallbackKind === 'nomatch'
+                      ? "Sorry, I couldn't find an answer. Please try asking another question."
+                      : 'Please try again in a moment, or visit the Information Desk / Student Affairs Office for assistance.'}
                 </p>
                 {selectedOfficeInfo ? (
                   <>
@@ -693,7 +709,7 @@ export default function TvScreen() {
           </article>
         )}
 
-        {(state === 'answer' || state === 'referral') && !showFallback && !fallbackExpired && (
+        {(state === 'answer' || state === 'referral') && !showFallback && !showNoMatch && !fallbackExpired && (
           <article className={turnClass(answerText)}>
             <div className="tv-card-head">
               <span className="tv-card-symbol" aria-hidden="true">

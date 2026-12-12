@@ -10,7 +10,7 @@ import {
   faqEntries,
   offices,
 } from '../db/tables/app.js'
-import { pickFaq, transcribeAudio } from '../ai/cloudflare.js'
+import { embedTexts, pickFaq, transcribeAudio } from '../ai/cloudflare.js'
 import { requireDeviceToken, type DeviceEnv } from '../middleware/device.js'
 import { publishTv } from './tv.js'
 
@@ -89,6 +89,9 @@ function askDeps(): AskDeps {
     listOffices,
     transcribe: transcribeAudio,
     ...(process.env.ASKNEU_AI_PICKER === '1' ? { pick: pickFaq } : {}),
+    // Multilingual embeddings rescue questions the keyword matcher cannot
+    // place; failures (e.g. daily quota) fall back to the local result.
+    ...(process.env.ASKNEU_SEMANTIC === '0' ? {} : { embed: embedTexts }),
     record,
   }
 }

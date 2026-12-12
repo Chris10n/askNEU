@@ -22,21 +22,34 @@ export type MatchResult<TFaq extends MatchableFaq, TOffice extends MatchableOffi
   | { kind: 'none' }
 
 const STOPWORDS = new Set(
-  'a an the is are was were do does did can could please tell me what where when how why who which in on at of for to from near find show give know i you it this that and or'.split(' '),
+  (
+    'a an the is are was were do does did can could please tell me what where when how why who which in on at of for to from near find show give know i you it this that and or ' +
+    // Tagalog/Taglish function and question words: the topic words carry
+    // the intent, so these are dropped before scoring.
+    'ang ng sa ay si ni kay ko kong mo ka po ba daw raw naman lang pala kasi yung yong iyong ito iyan iyon dito diyan doon mga para ano anong kailan bakit sino paano magkano ilan ako paki'
+  ).split(' '),
 )
 
 const SYNONYM_GROUPS: Record<string, string[]> = {
-  clinic: ['clinic', 'infirmary', 'nurse', 'doctor'],
-  cashier: ['cashier', 'payment', 'pay', 'tuition', 'fees', 'fee', 'bayad', 'matriculation'],
-  enrollment: ['enroll', 'enrollment', 'enrolment', 'enrol', 'register', 'registration', 'registrar'],
-  admission: ['admission', 'admissions', 'apply', 'application', 'applicant'],
-  bookstore: ['bookstore', 'book', 'books', 'supplies'],
-  restroom: ['restroom', 'toilet', 'bathroom', 'cr'],
-  announcement: ['announcement', 'announcements', 'news', 'update', 'updates', 'bulletin'],
+  clinic: ['clinic', 'infirmary', 'nurse', 'doctor', 'klinika'],
+  cashier: ['cashier', 'payment', 'pay', 'tuition', 'fees', 'fee', 'bayad', 'bayaran', 'magbayad', 'matriculation', 'matrikula'],
+  enrollment: ['enroll', 'enrollment', 'enrolment', 'enrol', 'register', 'registration', 'registrar', 'magpatala', 'pagpapatala'],
+  admission: ['admission', 'admissions', 'apply', 'application', 'applicant', 'freshman', 'transferee'],
+  bookstore: ['bookstore', 'book', 'books', 'supplies', 'libro'],
+  library: ['library', 'aklatan'],
+  restroom: ['restroom', 'toilet', 'bathroom', 'cr', 'banyo', 'palikuran'],
+  announcement: ['announcement', 'announcements', 'news', 'update', 'updates', 'bulletin', 'anunsyo', 'balita'],
   multimedia: ['multimedia'],
   osd: ['osd'],
-  building: ['building', 'floor', 'room', 'rooms'],
-  dress: ['dress', 'attire', 'wear', 'wearing', 'clothes', 'uniform'],
+  building: ['building', 'floor', 'room', 'rooms', 'gusali', 'palapag', 'silid'],
+  dress: ['dress', 'attire', 'wear', 'wearing', 'clothes', 'uniform', 'suot', 'damit', 'pananamit'],
+  located: ['located', 'location', 'saan', 'nasaan', 'lokasyon', 'kinaroroonan'],
+  office: ['office', 'opisina', 'tanggapan'],
+  guidance: ['guidance', 'counseling', 'counselling', 'tagapayo'],
+  hours: ['hours', 'hour', 'open', 'oras', 'iskedyul'],
+  contact: ['contact', 'phone', 'number', 'numero', 'tawag', 'tumawag', 'kontakin'],
+  email: ['email', 'institutional'],
+  id: ['id', 'picture', 'signature', 'larawan', 'litrato', 'lagda', 'pirma'],
 }
 
 function stem(word: string): string {
@@ -47,17 +60,29 @@ function stem(word: string): string {
   return word
 }
 
+// Pronunciation folding for Filipino-accented speech and STT errors:
+// ph/f, k/c and c-before-front-vowel/s spellings heard alike, and doubled
+// letters collapse. Applied to query and FAQ tokens alike, so equivalent
+// pronunciations land on the same token.
+function fold(word: string): string {
+  return word
+    .replace(/ph/g, 'f')
+    .replace(/k/g, 'c')
+    .replace(/c(?=[eiy])/g, 's')
+    .replace(/(.)\1+/g, '$1')
+}
+
 const CANONICAL = new Map<string, string>()
-for (const [canonical, aliases] of Object.entries(SYNONYM_GROUPS)) {
-  CANONICAL.set(stem(canonical), canonical)
+for (const [canonicalName, aliases] of Object.entries(SYNONYM_GROUPS)) {
+  CANONICAL.set(fold(stem(canonicalName)), canonicalName)
   for (const alias of aliases) {
-    CANONICAL.set(stem(alias), canonical)
+    CANONICAL.set(fold(stem(alias)), canonicalName)
   }
 }
 
 function canonical(word: string): string {
-  const stemmed = stem(word)
-  return CANONICAL.get(stemmed) ?? stemmed
+  const folded = fold(stem(word))
+  return CANONICAL.get(folded) ?? folded
 }
 
 function rawTokens(text: string): string[] {
@@ -102,9 +127,15 @@ function editDistance(a: string, b: string): number {
 
 function tokenMatches(token: string, candidates: ReadonlySet<string>): boolean {
   if (candidates.has(token)) return true
-  if (token.length < 5) return false
+  if (token.length < 4) return false
   for (const candidate of candidates) {
-    if (candidate.length >= 5 && editDistance(token, candidate) <= 1) return true
+    if (
+      candidate.length >= 4 &&
+      candidate[0] === token[0] &&
+      editDistance(token, candidate) <= 1
+    ) {
+      return true
+    }
   }
   return false
 }
@@ -112,8 +143,12 @@ function tokenMatches(token: string, candidates: ReadonlySet<string>): boolean {
 const GENERIC_LOCATION_WORDS = new Set([
   'where', 'is', 'the', 'a', 'an', 'main', 'building', 'floor', 'room', 'rooms',
   'location', 'located', 'find', 'tell', 'me', 'know', 'show', 'give', 'please', 'what',
+  'saan', 'nasaan', 'ang', 'sa', 'gusali', 'palapag', 'silid', 'lokasyon', 'kinaroroonan',
 ])
-const LOCATION_NOUNS = new Set(['building', 'floor', 'room', 'rooms', 'location', 'main'])
+const LOCATION_NOUNS = new Set([
+  'building', 'floor', 'room', 'rooms', 'location', 'main',
+  'gusali', 'palapag', 'silid', 'lokasyon',
+])
 
 function isGenericLocationQuestion(text: string): boolean {
   const tokens = rawTokens(text)

@@ -113,7 +113,7 @@ test('falls back to a generic referral when the picker declines an office', asyn
 
   assert.equal(result.body.outcome, 'route')
   assert.equal(result.body.office, null)
-  assert.match(String(result.body.text), /rephrasing your question/)
+  assert.match(String(result.body.text), /couldn't find an answer/)
 })
 
 test('an empty transcript routes without calling the picker', async () => {
@@ -199,6 +199,54 @@ test('without a picker, the local matcher answers a bare keyword', async () => {
   assert.equal(result.body.outcome, 'answer')
   assert.equal(result.body.faq_id, 6)
   assert.equal(events[0].modelId, null)
+})
+
+test('semantic matching rescues a question the keywords miss', async () => {
+  const { deps, events } = harness({
+    transcribe: async () => 'gusto kong bumili ng aklat',
+    pick: undefined,
+    embed: async (texts) =>
+      texts.map((text) => (text.startsWith('gusto') ? [0.9, 0.1] : [1, 0])),
+  })
+
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'answer')
+  assert.equal(result.body.faq_id, 6)
+  assert.equal(events[0].outcome, 'answer')
+  assert.equal(events[0].modelId, 'bge-m3')
+})
+
+test('semantic matching below threshold keeps the no-answer referral', async () => {
+  const { deps } = harness({
+    transcribe: async () => 'zzzzqqqq',
+    pick: undefined,
+    embed: async (texts) =>
+      texts.map((text) => (text.startsWith('zzzz') ? [0, 1] : [1, 0])),
+  })
+
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'route')
+  assert.match(String(result.body.text), /couldn't find an answer/)
+})
+
+test('a failing embedder falls back to the local no-answer referral', async () => {
+  const { deps } = harness({
+    transcribe: async () => 'gusto kong bumili ng aklat',
+    pick: undefined,
+    embed: async () => {
+      throw new Error('429 quota')
+    },
+  })
+
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'route')
+  assert.match(String(result.body.text), /couldn't find an answer/)
 })
 
 test('without a picker, a bare location word lists matching topics', async () => {

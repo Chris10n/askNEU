@@ -126,9 +126,10 @@ export async function transcribeAudio(audio: ArrayBuffer) {
     '@cf/openai/whisper-large-v3-turbo',
     {
       audio: Buffer.from(audio).toString('base64'),
-      // The kiosk answers in English; pin it so noise is not "detected" as
-      // another language. VAD + no previous text keep silence from hallucinating.
-      language: 'en',
+      // No language pin: Whisper auto-detects, so Tagalog/Taglish speech
+      // transcribes as spoken and the matcher maps meaning onto the
+      // English FAQ set. VAD + no previous text keep silence from
+      // hallucinating.
       vad_filter: true,
       condition_on_previous_text: false,
     },
@@ -145,6 +146,25 @@ export async function transcribeAudio(audio: ArrayBuffer) {
   }
 
   return result.text.trim()
+}
+
+// Multilingual embeddings (bge-m3) for semantic FAQ matching: a Tagalog
+// or paraphrased question lands near the intended English FAQ even when
+// no keywords overlap. Cost is ~1 neuron per million-token scale, i.e.
+// negligible against the daily pool.
+export async function embedTexts(texts: string[]) {
+  const result = await runCloudflare('@cf/baai/bge-m3', { text: texts }, 15000)
+  const data = (result as { data?: unknown })?.data
+
+  if (
+    !Array.isArray(data) ||
+    data.length !== texts.length ||
+    !data.every((vector) => Array.isArray(vector) && vector.every((n) => typeof n === 'number'))
+  ) {
+    throw new Error('Embedding model returned an invalid response')
+  }
+
+  return data as number[][]
 }
 
 export async function pickFaq(system: string, user: string) {

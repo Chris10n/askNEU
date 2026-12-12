@@ -33,6 +33,12 @@ const faqs: MatchableFaq[] = [
     answer: 'The restrooms are located at the very far end of the building.',
     office: null,
   },
+  {
+    id: 15,
+    question: 'How do I request an NEU institutional email?',
+    answer: 'Request one through the CSD Helpdesk via the Enrollment Procedure page on neu.edu.ph.',
+    office: null,
+  },
 ]
 
 const offices: MatchableOffice[] = [
@@ -106,4 +112,47 @@ test('a full question still wins outright', () => {
 test('unrelated words match nothing', () => {
   assert.deepEqual(matchFaqs('cafeteria menu', faqs, offices), { kind: 'none' })
   assert.deepEqual(matchFaqs('', faqs, offices), { kind: 'none' })
+})
+
+test('tagalog where-questions resolve to the english FAQ', () => {
+  const cashier = matchFaqs('Saan ang cashier?', faqs, offices)
+  assert.equal(cashier.kind, 'faq')
+  if (cashier.kind === 'faq') assert.equal(cashier.faq.id, 7)
+
+  const clinic = matchFaqs('Nasaan ang klinika?', faqs, offices)
+  assert.equal(clinic.kind, 'faq')
+  if (clinic.kind === 'faq') assert.equal(clinic.faq.id, 4)
+
+  const cr = matchFaqs('Saan ang CR?', faqs, offices)
+  assert.equal(cr.kind, 'faq')
+  if (cr.kind === 'faq') assert.equal(cr.faq.id, 12)
+})
+
+test('tagalog intent words keep the topic token', () => {
+  const enroll = matchFaqs('Paano mag-enroll?', faqs, offices)
+  assert.equal(enroll.kind, 'faq')
+  if (enroll.kind === 'faq') assert.equal(enroll.faq.id, 9)
+
+  const email = matchFaqs('humingi ng institutional email', faqs, offices)
+  assert.equal(email.kind, 'faq')
+  if (email.kind === 'faq') assert.equal(email.faq.id, 15)
+
+  const hours = matchFaqs('anong oras ang clinic', faqs, offices)
+  assert.equal(hours.kind, 'faq')
+  if (hours.kind === 'faq') assert.equal(hours.faq.id, 4)
+})
+
+test('filipino-accent spelling variants still resolve', () => {
+  const result = matchFaqs('saan ang klinik', faqs, offices)
+  assert.equal(result.kind, 'faq')
+  if (result.kind === 'faq') assert.equal(result.faq.id, 4)
+})
+
+test('a bare tagalog location word lists location FAQs', () => {
+  const result = matchFaqs('saan ang gusali', faqs, offices)
+  assert.equal(result.kind, 'list')
+  if (result.kind === 'list') {
+    assert.ok(result.faqs.some((faq) => faq.id === 4))
+    assert.ok(result.faqs.some((faq) => faq.id === 7))
+  }
 })

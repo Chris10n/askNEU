@@ -10,6 +10,7 @@ import {
   SYSTEM_PROMPT,
 } from '../packages/core/src/pick.js'
 import { formatMatchList, matchFaqs } from '../packages/core/src/match.js'
+import { semanticBestMatch, type EmbedFn } from './ai/semantic.js'
 
 export type AskOutcome = 'answer' | 'hedged' | 'route' | 'busy'
 export type AskStatus = 200 | 400 | 413 | 503
@@ -53,6 +54,10 @@ export type AskDeps = {
   // Optional hosted-model picker. When omitted (the production default),
   // matching is purely local keyword/synonym scoring — see pick stage below.
   pick?: (system: string, user: string) => Promise<unknown>
+  // Optional multilingual embeddings used to rescue questions the local
+  // keyword matcher cannot place (Tagalog/Taglish, rewordings). When
+  // omitted or failing, the local result stands.
+  embed?: EmbedFn
   record: (event: AskEvent) => Promise<void>
 }
 
@@ -204,6 +209,48 @@ export async function processAsk(
             office: null,
             audio_urls: [],
           },
+        }
+      }
+
+      if (match.kind === 'none' && deps.embed) {
+        try {
+          const semantic = await semanticBestMatch(transcript, faqs, deps.embed)
+
+          if (semantic) {
+            const outcome = semantic.confidence === 'high' ? 'answer' : 'hedged'
+            modelMs = Date.now() - modelStartedAt
+
+            await deps.record({
+              outcome,
+              faqId: semantic.faq.id,
+              confidence: semantic.confidence,
+              modelId: 'bge-m3',
+              sttMs,
+              modelMs,
+              totalMs: elapsed(),
+            })
+
+            return {
+              status: 200,
+              body: {
+                outcome,
+                text: semantic.faq.answer,
+                question: semantic.faq.question,
+                office: semantic.faq.office,
+                audio_urls: audioMatchesAnswer(semantic.faq.audioHash, semantic.faq.answer)
+                  ? [semantic.faq.audioUrl]
+                  : [],
+                faq_id: semantic.faq.id,
+                updated_at: semantic.faq.updatedAt.toISOString().slice(0, 10),
+                latency_ms: latency(),
+              },
+            }
+          }
+        } catch (error) {
+          console.warn(
+            'Semantic matching unavailable, keeping the local result:',
+            error instanceof Error ? error.message : String(error),
+          )
         }
       }
 
