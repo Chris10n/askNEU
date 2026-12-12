@@ -9,7 +9,7 @@ import {
   parsePickResult,
   SYSTEM_PROMPT,
 } from '../packages/core/src/pick.js'
-import { formatMatchList, matchFaqs, topicTokens } from '../packages/core/src/match.js'
+import { looksGarbled, matchFaqs, topicTokens } from '../packages/core/src/match.js'
 import { semanticBestMatch, type EmbedFn } from './ai/semantic.js'
 
 export type AskOutcome = 'answer' | 'hedged' | 'route' | 'busy'
@@ -152,11 +152,12 @@ export async function processAsk(
     const modelStartedAt = Date.now()
 
     // Default path (no hosted picker wired): local keyword/synonym matching
-    // against the published FAQs. Short words like "clinic" or "building"
-    // resolve to an answer or a short topic list instead of a blind
-    // no-match, and nothing leaves the server for this step.
+    // against the published FAQs. Short words like "clinic" resolve to an
+    // answer; ambiguous or garbled speech asks the user to rephrase
+    // instead of showing guesses, and nothing leaves the server here.
     if (!deps.pick) {
-      const match = matchFaqs(transcript, faqs, offices)
+      const garbled = looksGarbled(transcript)
+      const match = garbled ? { kind: 'none' as const } : matchFaqs(transcript, faqs, offices)
       modelMs = Date.now() - modelStartedAt
 
       if (match.kind === 'faq') {
@@ -189,7 +190,7 @@ export async function processAsk(
         }
       }
 
-      if (match.kind === 'list') {
+      if (match.kind === 'ambiguous') {
         if (deps.embed) {
           try {
             const semantic = await semanticBestMatch(transcript, match.faqs, deps.embed)
@@ -226,37 +227,20 @@ export async function processAsk(
             }
           } catch (error) {
             console.warn(
-              'Semantic tie-break unavailable, keeping the topic list:',
+              'Semantic tie-break unavailable, keeping the tie unresolved:',
               error instanceof Error ? error.message : String(error),
             )
           }
-        }
-
-        await deps.record({
-          outcome: 'hedged',
-          faqId: null,
-          confidence: 'low',
-          modelId: null,
-          sttMs,
-          modelMs,
-          totalMs: elapsed(),
-        })
-
-        return {
-          status: 200,
-          body: {
-            outcome: 'hedged',
-            text: formatMatchList(match.faqs),
-            question: transcript,
-            office: null,
-            audio_urls: [],
-          },
         }
       }
 
       // No topic token, no rescue: intent-less questions ("building")
       // must never be force-matched to whatever FAQ is nearest.
-      if (match.kind === 'none' && deps.embed && topicTokens(transcript).length > 0) {
+      if (
+        (match.kind === 'none' || match.kind === 'ambiguous') &&
+        deps.embed &&
+        topicTokens(transcript).length > 0
+      ) {
         try {
           const semantic = await semanticBestMatch(transcript, faqs, deps.embed)
 
@@ -300,6 +284,13 @@ export async function processAsk(
 
       const office = match.kind === 'office' ? match.office : null
 
+      // Unclear speech (garbled loop, tied intents, or no topic at all)
+      // asks the user to speak again - never a guess, never a list of
+      // suggestions. A clear question with no matching FAQ keeps the
+      // honest no-answer referral below.
+      const unclear =
+        garbled || match.kind === 'ambiguous' || topicTokens(transcript).length === 0
+
       await deps.record({
         outcome: 'route',
         faqId: null,
@@ -309,6 +300,13 @@ export async function processAsk(
         modelMs,
         totalMs: elapsed(),
       })
+
+      if (unclear) {
+        return {
+          status: 200,
+          body: { ...routeResponse(null, ''), text: NO_CATCH_TEXT, latency_ms: latency() },
+        }
+      }
 
       return {
         status: 200,

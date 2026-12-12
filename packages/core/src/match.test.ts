@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { matchFaqs, type MatchableFaq, type MatchableOffice } from './match.js'
+import { looksGarbled, matchFaqs, type MatchableFaq, type MatchableOffice } from './match.js'
 
 const faqs: MatchableFaq[] = [
   {
@@ -93,10 +93,10 @@ test('the restroom question answers directly, never as a list', () => {
   if (result.kind === 'faq') assert.equal(result.faq.id, 12)
 })
 
-test('a tied keyword lists the tied topics', () => {
+test('a tied keyword is ambiguous, never a suggestion list', () => {
   const result = matchFaqs('cashier', faqs, offices)
-  assert.equal(result.kind, 'list')
-  if (result.kind === 'list') {
+  assert.equal(result.kind, 'ambiguous')
+  if (result.kind === 'ambiguous') {
     assert.deepEqual(result.faqs.map((faq) => faq.id).sort(), [7, 8])
   }
 })
@@ -112,8 +112,8 @@ test('synonyms resolve: cr means restroom, payment means the payment FAQ', () =>
 
   // "pay tuition" only says the cashier concept, which two FAQs cover.
   const tuition = matchFaqs('how do i pay tuition', faqs, offices)
-  assert.equal(tuition.kind, 'list')
-  if (tuition.kind === 'list') {
+  assert.equal(tuition.kind, 'ambiguous')
+  if (tuition.kind === 'ambiguous') {
     assert.deepEqual(tuition.faqs.map((faq) => faq.id).sort(), [7, 8])
   }
 })
@@ -176,6 +176,12 @@ test('a tagalog buying question resolves to the bookstore', () => {
   const result = matchFaqs('Saan ako makakabili ng libro?', faqs, offices)
   assert.equal(result.kind, 'faq')
   if (result.kind === 'faq') assert.equal(result.faq.id, 11)
+})
+
+test('repetition loops look garbled, normal questions do not', () => {
+  assert.equal(looksGarbled(`Listening. Where is the OSA${' S'.repeat(40)}?`), true)
+  assert.equal(looksGarbled('Where is the cashier in the Main Building?'), false)
+  assert.equal(looksGarbled('Saan ang cashier?'), false)
 })
 
 test('a bare tagalog location word matches nothing', () => {

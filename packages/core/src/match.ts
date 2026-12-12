@@ -17,7 +17,7 @@ export type MatchableOffice = {
 
 export type MatchResult<TFaq extends MatchableFaq, TOffice extends MatchableOffice> =
   | { kind: 'faq'; faq: TFaq; score: number; confidence: 'high' | 'low' }
-  | { kind: 'list'; faqs: TFaq[] }
+  | { kind: 'ambiguous'; faqs: TFaq[] }
   | { kind: 'office'; office: TOffice }
   | { kind: 'none' }
 
@@ -153,6 +153,21 @@ export function topicTokens(transcript: string): string[] {
   return contentTokens(transcript).filter((token) => !GENERIC_CONCEPTS.has(token))
 }
 
+// STT hallucination loops (a syllable repeated dozens of times when the
+// audio is unclear) must read as unclear speech, not as a question to
+// guess at.
+export function looksGarbled(transcript: string): boolean {
+  const tokens = rawTokens(transcript)
+  if (tokens.length < 8) return false
+  const counts = new Map<string, number>()
+  for (const token of tokens) {
+    const count = (counts.get(token) ?? 0) + 1
+    if (count >= 6) return true
+    counts.set(token, count)
+  }
+  return counts.size / tokens.length < 0.3
+}
+
 const MATCH_THRESHOLD = 3
 
 export function matchFaqs<TFaq extends MatchableFaq, TOffice extends MatchableOffice>(
@@ -199,7 +214,7 @@ export function matchFaqs<TFaq extends MatchableFaq, TOffice extends MatchableOf
   if (best) {
     const tied = scored.filter((entry) => entry.score === best.score)
     if (tied.length > 1) {
-      return { kind: 'list', faqs: tied.slice(0, 4).map((entry) => entry.faq) }
+      return { kind: 'ambiguous', faqs: tied.slice(0, 4).map((entry) => entry.faq) }
     }
     const confident = best.score >= 6 || !second || best.score - second.score >= 3
     return {
@@ -230,7 +245,4 @@ export function matchFaqs<TFaq extends MatchableFaq, TOffice extends MatchableOf
   return { kind: 'none' }
 }
 
-export function formatMatchList(faqs: Array<{ question: string }>): string {
-  const lines = faqs.map((faq) => `• ${faq.question}`)
-  return `I found a few related topics. Please ask about one of these in full:\n${lines.join('\n')}`
-}
+

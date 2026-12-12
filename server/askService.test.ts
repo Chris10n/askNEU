@@ -277,6 +277,43 @@ test('semantic matching breaks a keyword tie when its signal is strong', async (
   assert.equal(events[0].modelId, 'bge-m3')
 })
 
+test('a keyword tie without semantic confidence asks the user to rephrase', async () => {
+  const cashierFaq = { ...faq, question: 'Where is the cashier in the Main Building?' }
+  const paymentFaq: AskFaq = {
+    ...faq,
+    id: 8,
+    question: 'What are the payment options available?',
+    answer: 'Payment options answer.',
+    audioUrl: null,
+    audioHash: null,
+    office: { name: 'Cashier', room: '202', hours: '8:00-17:00' },
+  }
+  const { deps } = harness({
+    listFaqs: async () => [cashierFaq, paymentFaq],
+    transcribe: async () => 'cashier',
+    pick: undefined,
+  })
+
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'route')
+  assert.equal(result.body.text, NO_CATCH_TEXT)
+})
+
+test('a garbled repetition loop is treated as unclear speech', async () => {
+  const { deps } = harness({
+    transcribe: async () => `Listening. Where is the OSA${' S'.repeat(40)}?`,
+    pick: undefined,
+  })
+
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'route')
+  assert.equal(result.body.text, NO_CATCH_TEXT)
+})
+
 test('without a picker, a bare generic location word gets no forced suggestion', async () => {
   const { deps } = harness({ transcribe: async () => 'building' })
   delete deps.pick
@@ -285,8 +322,7 @@ test('without a picker, a bare generic location word gets no forced suggestion',
 
   assert.equal(result.status, 200)
   assert.equal(result.body.outcome, 'route')
-  assert.match(String(result.body.text), /couldn't find an answer/)
-  assert.equal(result.body.question, 'building')
+  assert.equal(result.body.text, NO_CATCH_TEXT)
   assert.deepEqual(result.body.audio_urls, [])
 })
 
@@ -301,5 +337,5 @@ test('semantic matching never fires for intent-less generic words', async () => 
 
   assert.equal(result.status, 200)
   assert.equal(result.body.outcome, 'route')
-  assert.match(String(result.body.text), /couldn't find an answer/)
+  assert.equal(result.body.text, NO_CATCH_TEXT)
 })
