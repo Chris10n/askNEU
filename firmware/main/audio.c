@@ -91,17 +91,22 @@ static void log_clip_level(void)
              (unsigned long)(count ? sqrt((double)sum_sq / count) : 0));
 }
 
-static void capture(void)
+static void record_chunk(void)
 {
-    esp_codec_dev_sample_info_t format = clip_format();
-
-    s_clip_len = 0;
-
-    if (esp_codec_dev_open(s_microphone, &format) != ESP_OK) {
-        ESP_LOGE(TAG, "microphone open failed");
+    if (!s_recording || (s_clip_len + READ_CHUNK) > AUDIO_MAX_BYTES) {
         return;
     }
 
+    if (esp_codec_dev_read(s_microphone, s_clip + s_clip_len, READ_CHUNK) != ESP_OK) {
+        ESP_LOGW(TAG, "microphone read failed");
+        return;
+    }
+
+    s_clip_len += READ_CHUNK;
+}
+
+static void record_until_stop(void)
+{
     while (s_recording && (s_clip_len + READ_CHUNK) <= AUDIO_MAX_BYTES) {
         if (esp_codec_dev_read(s_microphone, s_clip + s_clip_len, READ_CHUNK) != ESP_OK) {
             ESP_LOGE(TAG, "microphone read failed");
@@ -110,10 +115,6 @@ static void capture(void)
 
         s_clip_len += READ_CHUNK;
     }
-
-    esp_codec_dev_close(s_microphone);
-
-    log_clip_level();
 }
 
 static void apply_speaker_volume(void)
@@ -274,6 +275,33 @@ static esp_err_t play_pcm(const int16_t *pcm, size_t frames, uint32_t sample_rat
     return err;
 }
 
+static esp_err_t play_pcm_while_recording(const int16_t *pcm, size_t frames, uint32_t sample_rate)
+{
+    int16_t chunk[256];
+    esp_err_t err = audio_stream_begin(sample_rate);
+
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    for (size_t done = 0; done < frames && s_recording; done += 256) {
+        size_t count = frames - done > 256 ? 256 : frames - done;
+
+        memcpy(chunk, pcm + done, count * sizeof(int16_t));
+
+        if (audio_stream_write(chunk, count) != ESP_OK) {
+            err = ESP_FAIL;
+            break;
+        }
+
+        record_chunk();
+    }
+
+    audio_stream_end();
+
+    return err;
+}
+
 static bool voice_info(wav_info_t *info)
 {
     size_t len = (size_t)(listening_wav_end - listening_wav_start);
@@ -316,21 +344,41 @@ static void play_voice(void)
              info.pcm_bytes / sizeof(int16_t), info.sample_rate);
 }
 
-static void play_listen_prompt(void)
+static void play_voice_while_recording(void)
+{
+    wav_info_t info;
+
+    if (!voice_info(&info)) {
+        return;
+    }
+
+    play_pcm_while_recording((const int16_t *)(listening_wav_start + info.pcm_offset),
+                             info.pcm_bytes / sizeof(int16_t), info.sample_rate);
+}
+
+static void play_listen_prompt_recording(void)
 {
     ESP_LOGD(TAG, "start cue");
 
 #if CONFIG_ASKNEU_CUE_CHIME || CONFIG_ASKNEU_CUE_CHIME_VOICE
     use_cue(CUE_START);
-    play_pcm(s_cue, s_cue_frames, AUDIO_SAMPLE_RATE);
+    play_pcm_while_recording(s_cue, s_cue_frames, AUDIO_SAMPLE_RATE);
 #endif
 
 #if CONFIG_ASKNEU_CUE_VOICE || CONFIG_ASKNEU_CUE_CHIME_VOICE
-    vTaskDelay(pdMS_TO_TICKS(CUE_PAUSE_MS));
-    play_voice();
+    for (int waited = 0; waited < CUE_PAUSE_MS && s_recording; waited += 32) {
+        record_chunk();
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+    if (s_recording) {
+        play_voice_while_recording();
+    }
 #endif
 
-    vTaskDelay(pdMS_TO_TICKS(CUE_GUARD_MS));
+    for (int waited = 0; waited < CUE_GUARD_MS && s_recording; waited += 32) {
+        record_chunk();
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
 }
 
 void audio_play_stop_cue(void)
@@ -357,13 +405,23 @@ uint32_t audio_listen_prompt_ms(void)
 
 static void audio_worker(void *arg)
 {
-    play_listen_prompt();
+    esp_codec_dev_sample_info_t format = clip_format();
 
-    if (s_begin_handler != NULL) {
-        s_begin_handler();
+    s_clip_len = 0;
+
+    if (esp_codec_dev_open(s_microphone, &format) != ESP_OK) {
+        ESP_LOGE(TAG, "microphone open failed");
+    } else {
+        play_listen_prompt_recording();
+
+        if (s_begin_handler != NULL) {
+            s_begin_handler();
+        }
+
+        record_until_stop();
+        esp_codec_dev_close(s_microphone);
+        log_clip_level();
     }
-
-    capture();
 
     if (s_clip_handler != NULL) {
         s_clip_handler(s_clip, s_clip_len);

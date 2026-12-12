@@ -350,7 +350,10 @@ static void start_countdown(void)
     lv_anim_set_values(&anim, 1, COUNT_WIDTH);
 
     lv_anim_set_delay(&anim, 0);
-    lv_anim_set_duration(&anim, AUDIO_MAX_SECONDS * 1000);
+    {
+        int32_t remaining = AUDIO_MAX_SECONDS * 1000 - (int32_t)audio_listen_prompt_ms();
+        lv_anim_set_duration(&anim, remaining < 1000 ? 1000 : (uint32_t)remaining);
+    }
     lv_anim_set_path_cb(&anim, lv_anim_path_linear);
     lv_anim_set_exec_cb(&anim, count_anim_cb);
     lv_anim_start(&anim);
