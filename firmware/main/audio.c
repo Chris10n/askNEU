@@ -39,15 +39,10 @@ static const char *TAG = "askneu_audio";
 extern const uint8_t listening_wav_start[] asm("_binary_listening_wav_start");
 extern const uint8_t listening_wav_end[] asm("_binary_listening_wav_end");
 
-typedef enum {
-    CUE_NONE,
-    CUE_START,
-    CUE_STOP,
-} cue_kind_t;
-
-static int16_t *s_cue;
-static cue_kind_t s_cue_kind = CUE_NONE;
-static size_t s_cue_frames;
+static int16_t *s_cue_start;
+static int16_t *s_cue_stop;
+static size_t s_cue_start_frames;
+static size_t s_cue_stop_frames;
 
 static esp_codec_dev_handle_t s_speaker;
 static esp_codec_dev_handle_t s_microphone;
@@ -285,20 +280,14 @@ static size_t build_crystal_chime(int16_t *dst)
     return total;
 }
 
-static void use_cue(cue_kind_t kind)
+static size_t build_stop_cue(int16_t *dst)
 {
     static const swell_t stop[] = {
         { .hz = 554.37f, .ms = 150, .amp = 0.28f },
         { .hz = 440.00f, .ms = 230, .amp = 0.25f },
     };
 
-    if (s_cue_kind == kind) {
-        return;
-    }
-
-    s_cue_frames = kind == CUE_START ? build_crystal_chime(s_cue)
-                                     : build_swells(s_cue, stop, 2, 20);
-    s_cue_kind = kind;
+    return build_swells(dst, stop, 2, 20);
 }
 
 static esp_err_t write_pcm(const int16_t *pcm, size_t frames, const volatile bool *abort)
@@ -342,18 +331,10 @@ static void write_silence(size_t frames, const volatile bool *abort)
     }
 }
 
-static esp_err_t play_pcm(const int16_t *pcm, size_t frames, uint32_t sample_rate)
+static esp_err_t play_pcm(const int16_t *pcm, size_t frames)
 {
-    esp_err_t err;
-
     xSemaphoreTake(s_speaker_lock, portMAX_DELAY);
-    err = audio_stream_begin(sample_rate);
-
-    if (err == ESP_OK) {
-        err = write_pcm(pcm, frames, NULL);
-    }
-
-    audio_stream_end();
+    esp_err_t err = write_pcm(pcm, frames, NULL);
     xSemaphoreGive(s_speaker_lock);
 
     return err;
@@ -391,18 +372,12 @@ static uint32_t voice_ms(void)
 
 static void play_listen_cue(void)
 {
-    if (xSemaphoreTake(s_speaker_lock, pdMS_TO_TICKS(500)) != pdTRUE) {
-        return;
-    }
-
-    if (audio_stream_begin(AUDIO_SAMPLE_RATE) != ESP_OK) {
-        xSemaphoreGive(s_speaker_lock);
-        return;
-    }
+    // Speaker stays open and both cues are prebuilt at boot, so the
+    // first sample leaves immediately and identically on every tap.
+    xSemaphoreTake(s_speaker_lock, portMAX_DELAY);
 
 #if CONFIG_ASKNEU_CUE_CHIME || CONFIG_ASKNEU_CUE_CHIME_VOICE
-    use_cue(CUE_START);
-    write_pcm(s_cue, s_cue_frames, &s_cue_abort);
+    write_pcm(s_cue_start, s_cue_start_frames, &s_cue_abort);
 #endif
 
 #if CONFIG_ASKNEU_CUE_VOICE || CONFIG_ASKNEU_CUE_CHIME_VOICE
@@ -427,7 +402,6 @@ static void play_listen_cue(void)
         write_silence(AUDIO_SAMPLE_RATE * 40 / 1000, &s_cue_abort);
     }
 
-    audio_stream_end();
     xSemaphoreGive(s_speaker_lock);
 }
 
@@ -441,8 +415,7 @@ static void cue_worker(void *arg)
 void audio_play_stop_cue(void)
 {
     ESP_LOGD(TAG, "stop cue");
-    use_cue(CUE_STOP);
-    play_pcm(s_cue, s_cue_frames, AUDIO_SAMPLE_RATE);
+    play_pcm(s_cue_stop, s_cue_stop_frames);
 }
 
 uint32_t audio_listen_prompt_ms(void)
@@ -500,9 +473,10 @@ esp_err_t audio_init(void)
         return ESP_ERR_NO_MEM;
     }
 
-    s_cue = heap_caps_malloc(CUE_MAX_SAMPLES * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    s_cue_start = heap_caps_malloc(CUE_MAX_SAMPLES * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    s_cue_stop = heap_caps_malloc(CUE_MAX_SAMPLES * sizeof(int16_t), MALLOC_CAP_SPIRAM);
 
-    if (s_cue == NULL) {
+    if (s_cue_start == NULL || s_cue_stop == NULL) {
         ESP_LOGE(TAG, "cue buffer allocation failed");
         return ESP_ERR_NO_MEM;
     }
@@ -512,6 +486,16 @@ esp_err_t audio_init(void)
     if (s_speaker_lock == NULL) {
         ESP_LOGE(TAG, "speaker lock allocation failed");
         return ESP_ERR_NO_MEM;
+    }
+
+    // Prebuild both cues so every tap plays the identical samples with
+    // no synthesis delay, and keep the speaker open so playback starts
+    // the moment the tap lands.
+    s_cue_start_frames = build_crystal_chime(s_cue_start);
+    s_cue_stop_frames = build_stop_cue(s_cue_stop);
+
+    if (audio_stream_begin(AUDIO_SAMPLE_RATE) != ESP_OK) {
+        ESP_LOGW(TAG, "speaker pre-open failed, cues will be silent");
     }
 
     esp_codec_dev_set_in_gain(s_microphone, MIC_GAIN_DB);
