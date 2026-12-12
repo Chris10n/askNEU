@@ -3,8 +3,7 @@ import { put } from '@vercel/blob'
 import { and, eq } from 'drizzle-orm'
 import { db } from './db/index.js'
 import { faqAudio } from './db/tables/app.js'
-import { synthesizeSpeech } from './ai/cloudflare.js'
-import { EDGE_VOICE } from './ai/edgeTts.js'
+import { activeSpeechVoice, synthesizeSpeech } from './ai/cloudflare.js'
 
 // Synthesises the answer once per distinct text. The Blob path contains the
 // hash, so an edited answer gets a new URL and the kiosk never plays stale
@@ -19,7 +18,7 @@ export async function ensureAudio(id: number, answer: string, force = false) {
   // Only the current single publish voice is reusable; older clips in
   // other voices are regenerated so every answer is spoken by the
   // same narrator.
-  if (!force && existing?.textHash === textHash && existing.voice === `edge-${EDGE_VOICE}`) {
+  if (!force && existing?.textHash === textHash && existing.voice === activeSpeechVoice()) {
     return existing.blobUrl
   }
 

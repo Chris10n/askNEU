@@ -314,6 +314,48 @@ test('a garbled repetition loop is treated as unclear speech', async () => {
   assert.equal(result.body.text, NO_CATCH_TEXT)
 })
 
+test('hedged semantic retrieval is re-expressed by grounded generation', async () => {
+  let generatedFrom: number[] = []
+  const { deps, events } = harness({
+    transcribe: async () => 'gusto kong bumili ng aklat',
+    pick: undefined,
+    embed: async (texts) =>
+      texts.map((text) => (text.startsWith('gusto') ? [0.52, 0.85] : [1, 0])),
+    generateAnswer: async (_transcript, candidates) => {
+      generatedFrom = candidates.map((candidate) => candidate.id)
+      return 'The Cashier is on the 2nd Floor, Room 202.'
+    },
+    generateModelId: 'openai:test-model',
+  })
+
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'hedged')
+  assert.equal(result.body.text, 'The Cashier is on the 2nd Floor, Room 202.')
+  assert.equal(result.body.faq_id, 6)
+  assert.deepEqual(result.body.audio_urls, [])
+  assert.deepEqual(generatedFrom, [6])
+  assert.equal(events[0].modelId, 'openai:test-model')
+})
+
+test('a grounded-generation refusal falls through to the no-answer referral', async () => {
+  const { deps } = harness({
+    transcribe: async () => 'gusto kong bumili ng aklat',
+    pick: undefined,
+    embed: async (texts) =>
+      texts.map((text) => (text.startsWith('gusto') ? [0.52, 0.85] : [1, 0])),
+    generateAnswer: async () => null,
+  })
+
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'route')
+  assert.match(String(result.body.text), /couldn't find an answer/)
+  assert.match(String(result.body.text), /Information Desk/)
+})
+
 test('without a picker, a bare generic location word gets no forced suggestion', async () => {
   const { deps } = harness({ transcribe: async () => 'building' })
   delete deps.pick

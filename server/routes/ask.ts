@@ -11,6 +11,7 @@ import {
   offices,
 } from '../db/tables/app.js'
 import { embedTexts, pickFaq, transcribeAudio } from '../ai/cloudflare.js'
+import { generateGroundedAnswer, openAIModelId } from '../ai/openai.js'
 import { openRouterModelId, pickFaqOpenRouter } from '../ai/openRouter.js'
 import { ensureSpokenAudio } from '../faqAudio.js'
 import { requireDeviceToken, type DeviceEnv } from '../middleware/device.js'
@@ -83,9 +84,12 @@ async function record(event: AskEvent) {
   }
 }
 
-// Local keyword matching is the default. A hosted intent picker joins
-// only when explicitly enabled: OpenRouter when OPENROUTER_API_KEY is
-// set (takes precedence), otherwise Cloudflare when ASKNEU_AI_PICKER=1.
+// Local keyword matching is the default. OpenAI (when OPENAI_API_KEY
+// is set) enables grounded RAG generation over retrieved passages
+// without displacing the deterministic matcher; a hosted intent
+// picker joins only when explicitly enabled: OpenRouter when
+// OPENROUTER_API_KEY is set, otherwise Cloudflare when
+// ASKNEU_AI_PICKER=1.
 function askDeps(): AskDeps {
   const picker = process.env.OPENROUTER_API_KEY
     ? { pick: pickFaqOpenRouter, pickModelId: `openrouter:${openRouterModelId()}` }
@@ -93,11 +97,16 @@ function askDeps(): AskDeps {
       ? { pick: pickFaq, pickModelId: 'gpt-oss-20b' }
       : {}
 
+  const generation = process.env.OPENAI_API_KEY
+    ? { generateAnswer: generateGroundedAnswer, generateModelId: `openai:${openAIModelId()}` }
+    : {}
+
   return {
     listFaqs,
     listOffices,
     transcribe: transcribeAudio,
     ...picker,
+    ...generation,
     // Multilingual embeddings rescue questions the keyword matcher cannot
     // place; failures (e.g. daily quota) fall back to the local result.
     ...(process.env.ASKNEU_SEMANTIC === '0' ? {} : { embed: embedTexts }),

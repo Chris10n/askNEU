@@ -1,4 +1,5 @@
-import { synthesizeEdgeSpeech } from './edgeTts.js'
+import { synthesizeEdgeSpeech, EDGE_VOICE } from './edgeTts.js'
+import { elevenLabsVoiceId, synthesizeElevenLabs } from './elevenLabs.js'
 
 const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4/accounts'
 
@@ -180,15 +181,24 @@ export async function pickFaq(system: string, user: string) {
 // the kiosk ever produces. Tagalog is for detection only (transcription
 // and matching); nothing Tagalog is ever spoken back.
 
+// The one voice this deployment speaks in: ElevenLabs when a key is
+// configured, otherwise the Edge narrator. Mode is fixed by env per
+// deployment, so every clip ever served in one deployment is the
+// same speaker; there is deliberately no cross-provider fallback.
+export function activeSpeechVoice() {
+  return process.env.ELEVENLABS_API_KEY
+    ? `elevenlabs-${elevenLabsVoiceId()}`
+    : `edge-${EDGE_VOICE}`
+}
+
 export async function synthesizeSpeech(text: string) {
   if (!text.trim()) {
     throw new Error('Cannot synthesize empty text')
   }
 
-  // Edge only, deliberately: every clip (published answers, fallbacks,
-  // referrals) is spoken by the same single narrator, with no fallback
-  // voice - a different speaker is worse than a synthesis failure staff
-  // can retry. Edge also costs no Cloudflare neurons, reserving the
-  // daily pool for transcription.
+  if (process.env.ELEVENLABS_API_KEY) {
+    return synthesizeElevenLabs(text)
+  }
+
   return synthesizeEdgeSpeech(text)
 }

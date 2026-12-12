@@ -65,6 +65,11 @@ export type AskDeps = {
   // keyword matcher cannot place (Tagalog/Taglish, rewordings). When
   // omitted or failing, the local result stands.
   embed?: EmbedFn
+  // Optional grounded generation over retrieved passages (RAG), used
+  // only for hedged semantic retrievals. Null means the passages do
+  // not answer the question, so the turn falls through to clarify.
+  generateAnswer?: (transcript: string, candidates: AskFaq[]) => Promise<string | null>
+  generateModelId?: string
   record: (event: AskEvent) => Promise<void>
 }
 
@@ -315,38 +320,90 @@ export async function processAsk(
           const semantic = await semanticBestMatch(transcript, faqs, deps.embed)
 
           if (semantic) {
-            const outcome = semantic.confidence === 'high' ? 'answer' : 'hedged'
-            modelMs = Date.now() - modelStartedAt
+            // RAG: a hedged (fuzzy) retrieval may be re-expressed from
+            // the top passages by the grounded generator; a refusal
+            // means the passages do not answer, so fall through to the
+            // clarify/no-match handling below instead of guessing.
+            let generated: string | null = null
+            let generationRefused = false
 
-            await deps.record({
-              outcome,
-              faqId: semantic.faq.id,
-              confidence: semantic.confidence,
-              modelId: 'bge-m3',
-              sttMs,
-              modelMs,
-              totalMs: elapsed(),
-            })
+            if (deps.generateAnswer && semantic.confidence === 'low') {
+              const byId = new Map(faqs.map((candidate) => [candidate.id, candidate]))
+              const topPassages = semantic.candidates
+                .map((candidate) => byId.get(candidate.faqId))
+                .filter((candidate): candidate is AskFaq => candidate !== undefined)
+              generated = await deps.generateAnswer(transcript, topPassages)
+              generationRefused = generated === null
+            }
 
-            debug.selectedFaqId = semantic.faq.id
-            debug.confidence = semantic.confidence
-            debug.candidates = semantic.candidates
+            if (generated) {
+              modelMs = Date.now() - modelStartedAt
 
-            return done({
-              status: 200,
-              body: {
+              await deps.record({
+                outcome: 'hedged',
+                faqId: semantic.faq.id,
+                confidence: semantic.confidence,
+                modelId: deps.generateModelId ?? 'openai:rag',
+                sttMs,
+                modelMs,
+                totalMs: elapsed(),
+              })
+
+              debug.selectedFaqId = semantic.faq.id
+              debug.confidence = semantic.confidence
+              debug.candidates = semantic.candidates
+
+              return done({
+                status: 200,
+                body: {
+                  outcome: 'hedged',
+                  text: generated,
+                  question: semantic.faq.question,
+                  office: semantic.faq.office,
+                  audio_urls: [],
+                  faq_id: semantic.faq.id,
+                  updated_at: semantic.faq.updatedAt.toISOString().slice(0, 10),
+                  latency_ms: latency(),
+                },
+              })
+            }
+
+            if (generationRefused) {
+              debug.reason = 'grounded_generation_refused'
+            } else {
+              const outcome = semantic.confidence === 'high' ? 'answer' : 'hedged'
+              modelMs = Date.now() - modelStartedAt
+
+              await deps.record({
                 outcome,
-                text: semantic.faq.answer,
-                question: semantic.faq.question,
-                office: semantic.faq.office,
-                audio_urls: audioMatchesAnswer(semantic.faq.audioHash, semantic.faq.answer)
-                  ? [semantic.faq.audioUrl]
-                  : [],
-                faq_id: semantic.faq.id,
-                updated_at: semantic.faq.updatedAt.toISOString().slice(0, 10),
-                latency_ms: latency(),
-              },
-            })
+                faqId: semantic.faq.id,
+                confidence: semantic.confidence,
+                modelId: 'bge-m3',
+                sttMs,
+                modelMs,
+                totalMs: elapsed(),
+              })
+
+              debug.selectedFaqId = semantic.faq.id
+              debug.confidence = semantic.confidence
+              debug.candidates = semantic.candidates
+
+              return done({
+                status: 200,
+                body: {
+                  outcome,
+                  text: semantic.faq.answer,
+                  question: semantic.faq.question,
+                  office: semantic.faq.office,
+                  audio_urls: audioMatchesAnswer(semantic.faq.audioHash, semantic.faq.answer)
+                    ? [semantic.faq.audioUrl]
+                    : [],
+                  faq_id: semantic.faq.id,
+                  updated_at: semantic.faq.updatedAt.toISOString().slice(0, 10),
+                  latency_ms: latency(),
+                },
+              })
+            }
           }
         } catch (error) {
           console.warn(
