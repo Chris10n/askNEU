@@ -1,0 +1,16 @@
+{
+  "name": "askneu-local-stt",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline LAN speech-to-text fallback for AskNEU when the cloud transcription quota or internet is unavailable.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.5.0"
+  }
+}
