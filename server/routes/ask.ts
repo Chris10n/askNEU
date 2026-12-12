@@ -11,6 +11,7 @@ import {
   offices,
 } from '../db/tables/app.js'
 import { embedTexts, pickFaq, transcribeAudio } from '../ai/cloudflare.js'
+import { ensureSpokenAudio } from '../faqAudio.js'
 import { requireDeviceToken, type DeviceEnv } from '../middleware/device.js'
 import { publishTv } from './tv.js'
 
@@ -133,6 +134,11 @@ askRoutes.post('/ask-text', async (c) => {
 // what the TV prints is exactly the body the kiosk was given. A busy turn
 // (503, e.g. the transcription quota is spent) publishes a busy card instead
 // of nothing, so the big screen explains itself rather than resetting mute.
+// Every spoken turn carries MP3 audio in the single publish voice (synthesised
+// on the fly for fallbacks/referrals that have no published clip), so the TV
+// never falls back to its browser's built-in voice.
+const BUSY_ANSWER = 'Sorry, AskNEU is busy right now. Please try again in a moment.'
+
 async function publishTurn(result: AskResult) {
   const body = result.body
   const text = (key: string) =>
@@ -140,13 +146,17 @@ async function publishTurn(result: AskResult) {
 
   if (result.status === 200 && (body.outcome === 'answer' || body.outcome === 'hedged')) {
     const urls = Array.isArray(body.audio_urls) ? body.audio_urls : []
+    const answerText = text('text')
 
     await publishTv({
       state: 'answer',
       question: text('question'),
-      answer: text('text'),
+      answer: answerText,
       office: (body.office as { name: string; room: string; hours: string } | null) ?? null,
-      audioUrl: typeof urls[0] === 'string' ? urls[0] : null,
+      audioUrl:
+        typeof urls[0] === 'string'
+          ? urls[0]
+          : await ensureSpokenAudio(answerText ?? ''),
     })
 
     return
@@ -157,13 +167,15 @@ async function publishTurn(result: AskResult) {
       question: text('question'),
       answer: text('text'),
       office: (body.office as { name: string; room: string; hours: string } | null) ?? null,
+      audioUrl: await ensureSpokenAudio(text('text') ?? ''),
     })
   }
 
   if (result.status === 503) {
     await publishTv({
       state: 'answer',
-      answer: 'Sorry, AskNEU is busy right now. Please try again in a moment.',
+      answer: BUSY_ANSWER,
+      audioUrl: await ensureSpokenAudio(BUSY_ANSWER),
     })
   }
 }

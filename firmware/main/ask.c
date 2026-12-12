@@ -92,7 +92,7 @@ static void parse_answer(const char *json, ask_answer_t *out)
     cJSON_Delete(root);
 }
 
-static esp_err_t ask_send_once(const uint8_t *pcm, size_t pcm_bytes, uint32_t duration_ms, ask_answer_t *out)
+static esp_err_t ask_send_once(const uint8_t *pcm, size_t pcm_bytes, uint32_t duration_ms, ask_answer_t *out, bool *replied)
 {
     if (pcm == NULL || pcm_bytes == 0 || out == NULL) {
         return ESP_ERR_INVALID_ARG;
@@ -142,6 +142,10 @@ static esp_err_t ask_send_once(const uint8_t *pcm, size_t pcm_bytes, uint32_t du
     if (esp_http_client_fetch_headers(client) < 0) {
         ESP_LOGE(TAG, "no response headers");
         goto cleanup;
+    }
+
+    if (replied != NULL) {
+        *replied = true;
     }
 
     int status = esp_http_client_get_status_code(client);
@@ -305,7 +309,8 @@ static esp_err_t ask_send_text_once(const char *text, ask_answer_t *out)
 
 esp_err_t ask_send(const uint8_t *pcm, size_t pcm_bytes, uint32_t duration_ms, ask_answer_t *out)
 {
-    esp_err_t err = ask_send_once(pcm, pcm_bytes, duration_ms, out);
+    bool replied = false;
+    esp_err_t err = ask_send_once(pcm, pcm_bytes, duration_ms, out, &replied);
 
     if (err == ESP_OK) {
         return ESP_OK;
@@ -330,9 +335,14 @@ esp_err_t ask_send(const uint8_t *pcm, size_t pcm_bytes, uint32_t duration_ms, a
         }
     }
 
+    if (replied) {
+        ESP_LOGW(TAG, "server answered with an error, not retrying");
+        return ESP_FAIL;
+    }
+
     ESP_LOGW(TAG, "request failed, retrying once");
 
-    return ask_send_once(pcm, pcm_bytes, duration_ms, out);
+    return ask_send_once(pcm, pcm_bytes, duration_ms, out, NULL);
 }
 
 esp_err_t ask_notify_state(const char *state)

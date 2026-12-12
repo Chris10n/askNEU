@@ -255,69 +255,30 @@ export default function TvScreen() {
     }
   }, [])
 
-  const lockedVoice = useRef<SpeechSynthesisVoice | null>(null)
-
-  const speak = useCallback((text: string) => {
-    if (!('speechSynthesis' in window)) return
-
-    window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.rate = 0.98
-    utterance.pitch = 1.05
-    utterance.volume = 1
-
-    const voices = window.speechSynthesis.getVoices()
-    if (lockedVoice.current && !voices.includes(lockedVoice.current)) {
-      lockedVoice.current = null
-    }
-    if (!lockedVoice.current) {
-      const langOf = (candidate: SpeechSynthesisVoice) => candidate.lang?.toLowerCase() ?? ''
-      const FEMALE_NAME =
-        /female|maria|filipina|rosa|jenny|aria|zira|samantha|kate|serena|fiona|moira|veena|lekha|heera|kalpana|swara|priya|ananya|allison|ava|joanna|kendra|kimberly|salli|amy|emma/i
-      const isFemale = (candidate: SpeechSynthesisVoice) => FEMALE_NAME.test(candidate.name)
-      lockedVoice.current =
-        voices.find((c) => (langOf(c).startsWith('fil') || langOf(c).startsWith('tl')) && isFemale(c)) ??
-        voices.find((c) => langOf(c).startsWith('fil') || langOf(c).startsWith('tl')) ??
-        voices.find((c) => langOf(c).startsWith('en-ph') && isFemale(c)) ??
-        voices.find((c) => langOf(c).startsWith('en-ph')) ??
-        voices.find((c) => langOf(c).startsWith('en') && isFemale(c)) ??
-        voices.find((c) => langOf(c).startsWith('en')) ??
-        voices.find((c) => c.default) ??
-        null
-    }
-    if (lockedVoice.current) {
-      utterance.voice = lockedVoice.current
-      utterance.lang = lockedVoice.current.lang
-    } else {
-      utterance.lang = 'en-US'
-    }
-    utterance.onerror = (event) => {
-      console.warn('AskNEU TV speech failed:', event.error)
-    }
-    window.speechSynthesis.speak(utterance)
-  }, [])
-
+  // The TV speaks only the published MP3 voice. Browser speechSynthesis
+  // is never used: it sounded like a second speaker next to the clips,
+  // and could even keep talking underneath a clip. A turn without audio
+  // shows its text silently rather than switching voices.
   const playMessage = useCallback((turn: TvMessage) => {
-    if (!soundOnRef.current) return
+    window.speechSynthesis?.cancel()
 
     const audio = audioRef.current
+    if (!audio) return
 
-    if (turn.audioUrl && audio) {
-      audio.pause()
-      audio.volume = 1
-      if (audio.src !== turn.audioUrl) {
-        audio.src = turn.audioUrl
-      }
-      audio.currentTime = 0
-      void audio
-        .play()
-        .then(() => setSoundBlocked(false))
-        .catch(() => setSoundBlocked(true))
-      return
+    audio.pause()
+
+    if (!soundOnRef.current || !turn.audioUrl) return
+
+    audio.volume = 1
+    if (audio.src !== turn.audioUrl) {
+      audio.src = turn.audioUrl
     }
-
-    if (turn.answer) speak(turn.answer)
-  }, [speak])
+    audio.currentTime = 0
+    void audio
+      .play()
+      .then(() => setSoundBlocked(false))
+      .catch(() => setSoundBlocked(true))
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -401,9 +362,6 @@ export default function TvScreen() {
   function selectOffice(office: (typeof OFFICE_DIRECTORY)[number]) {
     setSelectedOffice(office.name)
     setSelectedAt(Date.now())
-    if (soundOn) {
-      speak(`${office.name}. ${office.place ? `${office.place}. ` : ''}${office.detail}`)
-    }
   }
 
   function toggleSound() {
@@ -439,8 +397,6 @@ export default function TvScreen() {
           .play()
           .then(() => setSoundBlocked(false))
           .catch(() => setSoundBlocked(true))
-      } else if (message.answer) {
-        speak(message.answer)
       }
     }
   }

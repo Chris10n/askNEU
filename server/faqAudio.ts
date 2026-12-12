@@ -15,7 +15,10 @@ export async function ensureAudio(id: number, answer: string, force = false) {
     .from(faqAudio)
     .where(and(eq(faqAudio.faqId, id), eq(faqAudio.kind, 'answer')))
 
-  if (!force && existing?.textHash === textHash && existing.voice !== 'espeak-ng-en-us') {
+  // Only the current single publish voice (Edge Filipina) is reusable;
+  // older clips in other voices are regenerated so every answer is
+  // spoken by the same narrator.
+  if (!force && existing?.textHash === textHash && existing.voice.startsWith('edge-')) {
     return existing.blobUrl
   }
 
@@ -48,4 +51,40 @@ export async function ensureAudio(id: number, answer: string, force = false) {
     })
 
   return blob.url
+}
+
+const spokenCache = new Map<string, string>()
+
+// Spoken audio for turns without a published clip (fallbacks, referrals,
+// busy): the TV then always hears the same single narrator instead of
+// whatever voice the TV browser happens to have. Content-addressed by
+// text hash and cached per instance; failures return null and the TV
+// simply shows the text.
+export async function ensureSpokenAudio(text: string) {
+  if (!text.trim()) return null
+
+  const textHash = createHash('sha256').update(text).digest('hex')
+  const cached = spokenCache.get(textHash)
+
+  if (cached) return cached
+
+  try {
+    const { audio, voice } = await synthesizeSpeech(text)
+    const blob = await put(`spoken/${textHash}-${voice}.mp3`, audio, {
+      access: 'public',
+      contentType: 'audio/mpeg',
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      cacheControlMaxAge: 31536000,
+    })
+
+    spokenCache.set(textHash, blob.url)
+    return blob.url
+  } catch (error) {
+    console.warn(
+      'Spoken-audio synthesis failed:',
+      error instanceof Error ? error.message : String(error),
+    )
+    return null
+  }
 }
