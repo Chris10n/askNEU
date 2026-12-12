@@ -13,14 +13,40 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "wav.h"
+
 static const char *TAG = "askneu_audio";
 
 #define READ_CHUNK 1024
-#define MIC_GAIN_DB 36.0f
+#define SPEAKER_VOLUME 100
+
+#define SPEAKER_MAX_DB 4.0f
+
+#define MIC_GAIN_DB 42.0f
 
 #define TASK_STACK 16384
 #define TASK_PRIORITY 5
+
+#define START_CUE_MS (180 + 25 + 260)
+#define STOP_CUE_MS (150 + 20 + 230)
+#define CUE_MAX_MS (START_CUE_MS > STOP_CUE_MS ? START_CUE_MS : STOP_CUE_MS)
+#define CUE_MAX_SAMPLES (AUDIO_SAMPLE_RATE * CUE_MAX_MS / 1000)
+#define CUE_PAUSE_MS 40
 #define CUE_GUARD_MS 120
+#define PI_F 3.14159265f
+
+extern const uint8_t listening_wav_start[] asm("_binary_listening_wav_start");
+extern const uint8_t listening_wav_end[] asm("_binary_listening_wav_end");
+
+typedef enum {
+    CUE_NONE,
+    CUE_START,
+    CUE_STOP,
+} cue_kind_t;
+
+static int16_t s_cue[CUE_MAX_SAMPLES];
+static cue_kind_t s_cue_kind = CUE_NONE;
+static size_t s_cue_frames;
 
 static esp_codec_dev_handle_t s_speaker;
 static esp_codec_dev_handle_t s_microphone;
@@ -90,14 +116,248 @@ static void capture(void)
     log_clip_level();
 }
 
-static void settle_before_capture(void)
+static void apply_speaker_volume(void)
 {
+    static bool s_curve_set;
+
+    if (!s_curve_set) {
+        esp_codec_dev_vol_map_t map[] = {
+            { .vol = 0, .db_value = -50.0f },
+            { .vol = SPEAKER_VOLUME, .db_value = SPEAKER_MAX_DB },
+        };
+        esp_codec_dev_vol_curve_t curve = { .vol_map = map, .count = 2 };
+
+        if (esp_codec_dev_set_vol_curve(s_speaker, &curve) == ESP_CODEC_DEV_OK) {
+            s_curve_set = true;
+        } else {
+            ESP_LOGW(TAG, "speaker curve rejected, staying on the default");
+        }
+    }
+
+    esp_codec_dev_set_out_vol(s_speaker, SPEAKER_VOLUME);
+}
+
+esp_err_t audio_stream_begin(uint32_t sample_rate)
+{
+    esp_codec_dev_sample_info_t format = {
+        .sample_rate = sample_rate,
+        .channel = 1,
+        .bits_per_sample = 16,
+    };
+
+    if (esp_codec_dev_open(s_speaker, &format) != ESP_OK) {
+        ESP_LOGE(TAG, "speaker open failed at %lu Hz", (unsigned long)sample_rate);
+        return ESP_FAIL;
+    }
+
+    apply_speaker_volume();
+
+    return ESP_OK;
+}
+
+esp_err_t audio_stream_write(const int16_t *pcm, size_t frames)
+{
+    int ret = esp_codec_dev_write(s_speaker, (void *)pcm, frames * sizeof(int16_t));
+
+    if (ret != ESP_CODEC_DEV_OK) {
+        ESP_LOGE(TAG, "speaker write failed: %d", ret);
+        return ESP_FAIL;
+    }
+
+    return ESP_OK;
+}
+
+void audio_stream_end(void)
+{
+    esp_codec_dev_close(s_speaker);
+}
+
+typedef struct {
+    float hz;
+    uint16_t ms;
+    float amp;
+} swell_t;
+
+static void swell_fill(int16_t *dst, size_t frames, float hz, float amp)
+{
+    const size_t attack = AUDIO_SAMPLE_RATE * 45 / 1000;
+    size_t release = AUDIO_SAMPLE_RATE * 140 / 1000;
+
+    if (release > frames) {
+        release = frames;
+    }
+
+    for (size_t i = 0; i < frames; i++) {
+        float env = 1.0f;
+
+        if (i < attack) {
+            env = 0.5f * (1.0f - cosf(PI_F * (float)i / (float)attack));
+        } else if (i + release > frames) {
+            env = 0.5f * (1.0f - cosf(PI_F * (float)(frames - i) / (float)release));
+        }
+
+        float t = (float)i / (float)AUDIO_SAMPLE_RATE;
+        float sample = (sinf(2.0f * PI_F * hz * t) + 0.22f * sinf(4.0f * PI_F * hz * t)) * amp * env;
+
+        if (sample > 1.0f) {
+            sample = 1.0f;
+        } else if (sample < -1.0f) {
+            sample = -1.0f;
+        }
+
+        dst[i] = (int16_t)(sample * 32767.0f);
+    }
+}
+
+static size_t build_swells(int16_t *dst, const swell_t *notes, size_t count, size_t gap_ms)
+{
+    size_t pos = 0;
+    const size_t gap = AUDIO_SAMPLE_RATE * gap_ms / 1000;
+
+    for (size_t n = 0; n < count; n++) {
+        size_t frames = AUDIO_SAMPLE_RATE * notes[n].ms / 1000;
+
+        swell_fill(dst + pos, frames, notes[n].hz, notes[n].amp);
+        pos += frames;
+
+        if (n + 1 < count) {
+            memset(dst + pos, 0, gap * sizeof(int16_t));
+            pos += gap;
+        }
+    }
+
+    return pos;
+}
+
+static void use_cue(cue_kind_t kind)
+{
+    static const swell_t start[] = {
+        { .hz = 440.00f, .ms = 180, .amp = 0.32f },
+        { .hz = 554.37f, .ms = 260, .amp = 0.36f },
+    };
+    static const swell_t stop[] = {
+        { .hz = 554.37f, .ms = 150, .amp = 0.28f },
+        { .hz = 440.00f, .ms = 230, .amp = 0.25f },
+    };
+
+    if (s_cue_kind == kind) {
+        return;
+    }
+
+    s_cue_frames = kind == CUE_START ? build_swells(s_cue, start, 2, 25)
+                                     : build_swells(s_cue, stop, 2, 20);
+    s_cue_kind = kind;
+}
+
+static esp_err_t play_pcm(const int16_t *pcm, size_t frames, uint32_t sample_rate)
+{
+    int16_t chunk[256];
+    esp_err_t err = audio_stream_begin(sample_rate);
+
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    for (size_t done = 0; done < frames; done += 256) {
+        size_t count = frames - done > 256 ? 256 : frames - done;
+
+        memcpy(chunk, pcm + done, count * sizeof(int16_t));
+
+        if (audio_stream_write(chunk, count) != ESP_OK) {
+            err = ESP_FAIL;
+            break;
+        }
+    }
+
+    audio_stream_end();
+
+    return err;
+}
+
+static bool voice_info(wav_info_t *info)
+{
+    size_t len = (size_t)(listening_wav_end - listening_wav_start);
+
+    if (!wav_parse(listening_wav_start, len, info)) {
+        return false;
+    }
+
+    if (info->channels != 1 || info->bits_per_sample != 16) {
+        ESP_LOGW(TAG, "listening.wav must be 16-bit mono PCM; skipping the voice cue");
+        return false;
+    }
+
+    return true;
+}
+
+static uint32_t voice_ms(void)
+{
+    static uint32_t cached;
+    wav_info_t info;
+
+    if (cached == 0) {
+        cached = voice_info(&info)
+                     ? (uint32_t)((uint64_t)info.pcm_bytes * 1000 / (info.sample_rate * 2))
+                     : 1;
+    }
+
+    return cached;
+}
+
+static void play_voice(void)
+{
+    wav_info_t info;
+
+    if (!voice_info(&info)) {
+        return;
+    }
+
+    play_pcm((const int16_t *)(listening_wav_start + info.pcm_offset),
+             info.pcm_bytes / sizeof(int16_t), info.sample_rate);
+}
+
+static void play_listen_prompt(void)
+{
+    ESP_LOGD(TAG, "start cue");
+
+#if CONFIG_ASKNEU_CUE_CHIME || CONFIG_ASKNEU_CUE_CHIME_VOICE
+    use_cue(CUE_START);
+    play_pcm(s_cue, s_cue_frames, AUDIO_SAMPLE_RATE);
+#endif
+
+#if CONFIG_ASKNEU_CUE_VOICE || CONFIG_ASKNEU_CUE_CHIME_VOICE
+    vTaskDelay(pdMS_TO_TICKS(CUE_PAUSE_MS));
+    play_voice();
+#endif
+
     vTaskDelay(pdMS_TO_TICKS(CUE_GUARD_MS));
+}
+
+void audio_play_stop_cue(void)
+{
+    ESP_LOGD(TAG, "stop cue");
+    use_cue(CUE_STOP);
+    play_pcm(s_cue, s_cue_frames, AUDIO_SAMPLE_RATE);
+}
+
+uint32_t audio_listen_prompt_ms(void)
+{
+    uint32_t ms = CUE_GUARD_MS;
+
+#if CONFIG_ASKNEU_CUE_CHIME || CONFIG_ASKNEU_CUE_CHIME_VOICE
+    ms += START_CUE_MS;
+#endif
+
+#if CONFIG_ASKNEU_CUE_VOICE || CONFIG_ASKNEU_CUE_CHIME_VOICE
+    ms += CUE_PAUSE_MS + voice_ms();
+#endif
+
+    return ms;
 }
 
 static void audio_worker(void *arg)
 {
-    settle_before_capture();
+    play_listen_prompt();
 
     if (s_begin_handler != NULL) {
         s_begin_handler();
@@ -132,6 +392,17 @@ esp_err_t audio_init(void)
     }
 
     esp_codec_dev_set_in_gain(s_microphone, MIC_GAIN_DB);
+
+#if CONFIG_ASKNEU_CUE_VOICE
+    const char *cue = "voice only";
+#elif CONFIG_ASKNEU_CUE_CHIME_VOICE
+    const char *cue = "chime + voice";
+#else
+    const char *cue = "chime";
+#endif
+
+    ESP_LOGI(TAG, "cue: %s, microphones open %lu ms after the tap", cue,
+             (unsigned long)audio_listen_prompt_ms());
 
     ESP_LOGI(TAG, "ready (%d Hz mono, %d s max, mic gain %.1f dB)",
              AUDIO_SAMPLE_RATE, AUDIO_MAX_SECONDS, MIC_GAIN_DB);

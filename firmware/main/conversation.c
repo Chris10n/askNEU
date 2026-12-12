@@ -37,6 +37,7 @@ static void on_clip(const uint8_t *pcm, size_t bytes)
     }
 
     ui_set_status(UI_STATUS_THINKING);
+    audio_play_stop_cue();
     ask_notify_state("thinking");
 
     if (ask_send(pcm, bytes, duration_ms, &answer) != ESP_OK) {

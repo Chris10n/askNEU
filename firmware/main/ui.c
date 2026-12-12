@@ -791,7 +791,7 @@ static void build_setup_screen(lv_obj_t *screen)
     lv_obj_align(badge, LV_ALIGN_TOP_RIGHT, -16, 12);
 
     lv_obj_t *qr_card = make_obj(s_setup);
-    lv_obj_set_size(qr_card, prov_qr_image.header.w + 16, prov_qr_image.header.h + 16);
+    lv_obj_set_size(qr_card, 148, 148);
     lv_obj_set_style_bg_color(qr_card, lv_color_white(), 0);
     lv_obj_set_style_bg_opa(qr_card, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(qr_card, 12, 0);
@@ -799,28 +799,29 @@ static void build_setup_screen(lv_obj_t *screen)
 
     lv_obj_t *qr = lv_image_create(qr_card);
     lv_image_set_src(qr, &prov_qr_image);
+    lv_obj_set_size(qr, 132, 132);
     lv_obj_center(qr);
 
     lv_obj_t *lead = make_label(s_setup, "Scan with the ESP SoftAP\nProvisioning app",
                                 COLOR_ON_DARK_MUTED, &lv_font_montserrat_14);
-    lv_obj_set_width(lead, 124);
+    lv_obj_set_width(lead, 144);
     lv_label_set_long_mode(lead, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_align(lead, LV_ALIGN_TOP_LEFT, 184, 46);
+    lv_obj_align(lead, LV_ALIGN_TOP_LEFT, 168, 46);
 
     lv_obj_t *join = make_label(s_setup, "or join", COLOR_ON_DARK_MUTED, &lv_font_montserrat_14);
-    lv_obj_align(join, LV_ALIGN_TOP_LEFT, 184, 92);
+    lv_obj_align(join, LV_ALIGN_TOP_LEFT, 168, 106);
 
-    s_setup_ssid = make_label(s_setup, "", 0xFFFFFF, &lv_font_montserrat_20);
-    lv_obj_align(s_setup_ssid, LV_ALIGN_TOP_LEFT, 184, 110);
+    s_setup_ssid = make_label(s_setup, "", 0xFFFFFF, &lv_font_montserrat_14);
+    lv_obj_align(s_setup_ssid, LV_ALIGN_TOP_LEFT, 168, 126);
 
     lv_obj_t *code = make_label(s_setup, "code", COLOR_ON_DARK_MUTED, &lv_font_montserrat_14);
-    lv_obj_align(code, LV_ALIGN_TOP_LEFT, 184, 142);
+    lv_obj_align(code, LV_ALIGN_TOP_LEFT, 168, 152);
 
     s_setup_code = make_label(s_setup, "", 0xFFFFFF, &lv_font_montserrat_20);
-    lv_obj_align(s_setup_code, LV_ALIGN_TOP_LEFT, 184, 158);
+    lv_obj_align(s_setup_code, LV_ALIGN_TOP_LEFT, 168, 170);
 
     lv_obj_t *band = make_label(s_setup, "2.4 GHz only", COLOR_ON_DARK_MUTED, &lv_font_montserrat_14);
-    lv_obj_align(band, LV_ALIGN_TOP_LEFT, 184, 188);
+    lv_obj_align(band, LV_ALIGN_TOP_LEFT, 168, 202);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -850,6 +851,8 @@ static void show_idle_widgets(void)
     lv_obj_set_hidden(s_footer_bar, false);
     lv_obj_set_hidden(s_header, false);
     lv_obj_set_hidden(s_caption, false);
+    lv_obj_set_width(s_hint, 288);
+    lv_obj_align(s_hint, LV_ALIGN_TOP_MID, 0, 178);
     lv_obj_set_hidden(s_hint, false);
 }
 
@@ -992,6 +995,8 @@ void ui_show_setup(const char *ssid, const char *pop)
 
     hide_main_widgets();
     lv_obj_set_hidden(s_setup, false);
+    lv_obj_set_width(s_hint, 156);
+    lv_obj_align(s_hint, LV_ALIGN_TOP_LEFT, 8, 198);
     lv_obj_set_hidden(s_hint, false);
     hint_set("waiting for your phone...", COLOR_ON_DARK_MUTED);
 

@@ -21,4 +21,12 @@ void audio_set_begin_handler(audio_begin_handler_t handler);
 
 esp_err_t audio_clip_begin(void);
 
+uint32_t audio_listen_prompt_ms(void);
+
+void audio_play_stop_cue(void);
+
 void audio_clip_end(void);
+
+esp_err_t audio_stream_begin(uint32_t sample_rate);
+esp_err_t audio_stream_write(const int16_t *pcm, size_t frames);
+void audio_stream_end(void);
