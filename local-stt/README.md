@@ -2,8 +2,9 @@
 
 Free offline speech-to-text for AskNEU kiosks. Runs on any PC on the
 same Wi-Fi as the ESP32-S3 devkit and transcribes questions locally
-(whisper-tiny.en via transformers.js) — no cloud quota, no API key, and
-no internet needed after the one-time model download.
+(multilingual whisper-tiny via transformers.js, so Tagalog and English
+both work) — no cloud quota, no API key, and no internet needed after
+the one-time model download.
 
 ## When it is used
 
@@ -31,7 +32,7 @@ disable the fallback.
 
 ## Notes
 
-- The model (~40 MB, quantized whisper-tiny.en) is cached in
+- The model (~40 MB, quantized multilingual whisper-tiny) is cached in
   `local-stt/.cache/` after the first run; transcription is fully
   offline afterwards.
 - Tiny models are less accurate than the cloud Whisper large model:

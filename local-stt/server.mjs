@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { env, pipeline } from '@huggingface/transformers'
 
 const PORT = Number(process.env.PORT || 8787)
-const MODEL = 'Xenova/whisper-tiny.en'
+const MODEL = 'Xenova/whisper-tiny'
 const MAX_BODY = 2 * 1024 * 1024
 
 env.cacheDir = fileURLToPath(new URL('./.cache/', import.meta.url))
