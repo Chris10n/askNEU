@@ -190,6 +190,48 @@ export async function processAsk(
       }
 
       if (match.kind === 'list') {
+        if (deps.embed) {
+          try {
+            const semantic = await semanticBestMatch(transcript, match.faqs, deps.embed)
+
+            if (semantic && semantic.confidence === 'high') {
+              const outcome = 'answer'
+              modelMs = Date.now() - modelStartedAt
+
+              await deps.record({
+                outcome,
+                faqId: semantic.faq.id,
+                confidence: semantic.confidence,
+                modelId: 'bge-m3',
+                sttMs,
+                modelMs,
+                totalMs: elapsed(),
+              })
+
+              return {
+                status: 200,
+                body: {
+                  outcome,
+                  text: semantic.faq.answer,
+                  question: semantic.faq.question,
+                  office: semantic.faq.office,
+                  audio_urls: audioMatchesAnswer(semantic.faq.audioHash, semantic.faq.answer)
+                    ? [semantic.faq.audioUrl]
+                    : [],
+                  faq_id: semantic.faq.id,
+                  updated_at: semantic.faq.updatedAt.toISOString().slice(0, 10),
+                  latency_ms: latency(),
+                },
+              }
+            }
+          } catch (error) {
+            console.warn(
+              'Semantic tie-break unavailable, keeping the topic list:',
+              error instanceof Error ? error.message : String(error),
+            )
+          }
+        }
+
         await deps.record({
           outcome: 'hedged',
           faqId: null,

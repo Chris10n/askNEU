@@ -249,6 +249,34 @@ test('a failing embedder falls back to the local no-answer referral', async () =
   assert.match(String(result.body.text), /couldn't find an answer/)
 })
 
+test('semantic matching breaks a keyword tie when its signal is strong', async () => {
+  const cashierFaq = { ...faq, question: 'Where is the cashier in the Main Building?' }
+  const academicFaq: AskFaq = {
+    ...faq,
+    id: 8,
+    question: 'Where is the academic office in the Main Building?',
+    answer: 'The academic office is in Room 303.',
+    audioUrl: null,
+    audioHash: null,
+  }
+  const { deps, events } = harness({
+    listFaqs: async () => [cashierFaq, academicFaq],
+    transcribe: async () => 'kasia main building',
+    pick: undefined,
+    embed: async (texts) =>
+      texts.map((text) =>
+        text.startsWith('kasia') || text.includes('cashier') ? [1, 0] : [0, 1],
+      ),
+  })
+
+  const result = await ask(deps)
+
+  assert.equal(result.status, 200)
+  assert.equal(result.body.outcome, 'answer')
+  assert.equal(result.body.faq_id, 6)
+  assert.equal(events[0].modelId, 'bge-m3')
+})
+
 test('without a picker, a bare location word lists matching topics', async () => {
   const { deps } = harness({ transcribe: async () => 'building' })
   delete deps.pick
