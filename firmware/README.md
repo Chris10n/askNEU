@@ -68,13 +68,14 @@ The same value must be set as `DEVICE_TOKEN` on the server. If the two differ,
 
 ### Start cue
 
-`audio.c` synthesises a premium two-note crystal chime (overlapping bell
-partials with a fading echo tail, ~950 ms, soft peak) into prebuilt buffers
-at boot. On tap, the **A5 -> E6** bell plays from its own task while the
-microphones are already recording, so it never delays capture. As soon as a
-real clip ends (a stray tap gets no processing chime), the **same bell pitched
-down (E5 -> B5)** plays as the processing cue; the countdown rail covers the
-full 8 s window from the tap. The speaker stays open from init, so both
+`audio.c` synthesises a premium two-note crystal chime (medium-high,
+overlapping bell partials with a fading echo tail, ting-ting at even 300 ms
+spacing, ~950 ms, soft peak) into prebuilt buffers at boot. On tap, the
+rising **E5 -> A5** bell plays from its own task while the microphones are
+already recording, so it never delays capture. As soon as a real clip ends
+(a stray tap gets no processing chime), the **same bell in a falling
+A5 -> E5 pattern** plays as the processing cue; the countdown rail covers
+the full 8 s window from the tap. The speaker stays open from init, so both
 sounds start instantly.
 
 The spoken "Listening." lives in `main/listening.wav` (16 kHz, mono, 16-bit

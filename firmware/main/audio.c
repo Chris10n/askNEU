@@ -181,7 +181,7 @@ static size_t build_crystal_chime(int16_t *dst, float hz_first, float hz_second)
 {
     static int16_t *echo_src;
     const size_t total = CUE_MAX_SAMPLES;
-    const size_t second = AUDIO_SAMPLE_RATE * 210 / 1000;
+    const size_t second = AUDIO_SAMPLE_RATE * 300 / 1000;
 
     memset(dst, 0, total * sizeof(int16_t));
     crystal_note_add(dst, total, 0, hz_first, 0.26f);
@@ -343,9 +343,9 @@ static void cue_worker(void *arg)
     vTaskDelete(NULL);
 }
 
-// The processing sound is the same crystal bell pitched down
-// (E5 -> B5 against the tap chime's A5 -> E6): same bell character,
-// lower voice, prebuilt so it also starts instantly.
+// The processing sound is the same crystal bell in a voice-down
+// pattern (A5 -> E5 against the tap chime's rising E5 -> A5): same
+// bell character, prebuilt so it also starts instantly.
 void audio_play_stop_cue(void)
 {
     ESP_LOGD(TAG, "processing cue");
@@ -425,8 +425,8 @@ esp_err_t audio_init(void)
     // Prebuild both bells so every tap (and the processing cue) plays
     // the identical samples with no synthesis delay, and keep the
     // speaker open so playback starts the moment the tap lands.
-    s_cue_start_frames = build_crystal_chime(s_cue_start, 880.0f, 1318.51f);
-    s_cue_processing_frames = build_crystal_chime(s_cue_processing, 659.25f, 987.77f);
+    s_cue_start_frames = build_crystal_chime(s_cue_start, 659.25f, 880.0f);
+    s_cue_processing_frames = build_crystal_chime(s_cue_processing, 880.0f, 659.25f);
 
     if (audio_stream_begin(AUDIO_SAMPLE_RATE) != ESP_OK) {
         ESP_LOGW(TAG, "speaker pre-open failed, cues will be silent");
