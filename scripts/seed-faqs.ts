@@ -39,6 +39,19 @@ const OFFICES: SeedOffice[] = [
   { name: 'Cashier', room: '202 (M201–M202), 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'NEU Bookstore', room: '112', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Admissions Office', room: 'M106, 1st Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'College of Engineering and Architecture (CEA)', room: 'Room M123', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'College of Communication (COC)', room: 'Room M128', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'Guidance and Counseling Center (GCC)', room: 'Room 210', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'NSTP Office', room: 'Room 201', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'College of Arts and Sciences (CAS)', room: 'Room M325', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'Academic Inquiries', room: 'Room M303', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Office of Student Affairs and Services (OSAS)', room: 'Room 434', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Central Student Council (CSC)', room: 'Room M434', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'College of Informatics and Computing Studies (CICS)', room: 'Room M415', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'College of Criminology (CCR)', room: 'Room M418', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'College of Education (CED)', room: 'Room B421', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'College of Music (COM)', room: 'Room B437', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'School of Graduate Studies (SGS)', room: 'Room B449 (and Room B410 for Graduate Studies inquiries)', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
 ]
 
 const FAQS: SeedFaq[] = [
@@ -170,21 +183,108 @@ const FAQS: SeedFaq[] = [
     category: BOTH,
   },
   {
-    question: 'What is New Era University?',
-    answer:
-      'New Era University is a private, non-stock, non-profit, non-sectarian institution established in 1975 to provide Quality education anchored on Christian Values, with selfless service to Humanity and bringing honor and Glory to God.',
-    category: 'About NEU',
-  },
-  {
     question: 'What online resources are available for students?',
     answer:
       'Students can use the online resources of New Era University: NEUVLE, NEU Automate, Library Resources, and Research, available through the NEU website.',
     category: STUDENTS,
   },
   {
-    question: 'What is the motto of New Era University?',
-    answer: 'Godliness is the foundation of knowledge.',
-    category: 'About NEU',
+    question: 'Where is the Admissions Office located?',
+    answer:
+      'The Admissions Office is located on the 1st Floor, Room M106 of the Main Building (officially starting on June 1, 2026 for hardcopy document submission and processing).',
+    category: VISITORS,
+    office: 'Admissions Office',
+  },
+  {
+    question: "Where is the CEA Dean's Office located?",
+    answer:
+      'The College of Engineering and Architecture (CEA) Deans Office is located at Room M123 on the 1st Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+    category: STUDENTS,
+    office: 'College of Engineering and Architecture (CEA)',
+  },
+  {
+    question: "Where is the COC Dean's Office located?",
+    answer:
+      'The College of Communication (COC) Deans Office is located at Room M128 on the 1st Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+    category: STUDENTS,
+    office: 'College of Communication (COC)',
+  },
+  {
+    question: 'Where is the Guidance and Counseling Center located and what are its hours?',
+    answer:
+      'The Guidance and Counseling Center (GCC) is located at Room 210 on the 2nd Floor of the Main Building, open Monday to Friday from 8:00 AM to 5:00 PM (guidance@neu.edu.ph / +63 977 614 3676).',
+    category: STUDENTS,
+    office: 'Guidance and Counseling Center (GCC)',
+  },
+  {
+    question: 'Where is the NSTP Office located?',
+    answer:
+      'The National Service Training Program (NSTP) Office is located at Room 201 on the 2nd Floor of the Main Building (nstp@neu.edu.ph / +63 956 471 8032).',
+    category: STUDENTS,
+    office: 'NSTP Office',
+  },
+  {
+    question: "Where is the CAS Dean's Office located?",
+    answer:
+      'The College of Arts and Sciences (CAS) Deans Office is located at Room M325 on the 3rd Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+    category: STUDENTS,
+    office: 'College of Arts and Sciences (CAS)',
+  },
+  {
+    question: 'Where can I inquire about Juris Doctor (Law) or general academic matters in the Main Building?',
+    answer:
+      'You can visit Room M303 on the 3rd Floor of the Main Building for academic inquiries, including Juris Doctor (Law) (inquiries@neu.edu.ph / (02) 8981-4221).',
+    category: BOTH,
+    office: 'Academic Inquiries',
+  },
+  {
+    question: 'Where is the OSAS Office located?',
+    answer:
+      'The Office of Student Affairs and Services (OSAS) is located at Room 434 on the 4th Floor of the Main Building (osas@neu.edu.ph / +63 976 020 3303).',
+    category: STUDENTS,
+    office: 'Office of Student Affairs and Services (OSAS)',
+  },
+  {
+    question: 'Where is the Central Student Council Office located?',
+    answer:
+      'The Central Student Council (CSC) Office is located at Room M434 on the 4th Floor of the Main Building (csc@neu.edu.ph / +63 976-509-4491).',
+    category: STUDENTS,
+    office: 'Central Student Council (CSC)',
+  },
+  {
+    question: "Where is the CICS Dean's Office located?",
+    answer:
+      'The College of Informatics and Computing Studies (CICS) Deans Office is located at Room M415 on the 4th Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+    category: STUDENTS,
+    office: 'College of Informatics and Computing Studies (CICS)',
+  },
+  {
+    question: "Where is the CCR Dean's Office located?",
+    answer:
+      'The College of Criminology (CCR) Deans Office is located at Room M418 on the 4th Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+    category: STUDENTS,
+    office: 'College of Criminology (CCR)',
+  },
+  {
+    question: "Where is the CED Dean's Office located?",
+    answer:
+      'The College of Education (CED) Deans Office is located at Room B421 on the 4th Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+    category: STUDENTS,
+    office: 'College of Education (CED)',
+  },
+  {
+    question: "Where is the COM Dean's Office located?",
+    answer:
+      'The College of Music (COM) Deans Office is located at Room B437 on the 4th Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+    category: STUDENTS,
+    office: 'College of Music (COM)',
+  },
+  {
+    question: 'Where is the School of Graduate Studies Office located?',
+    answer:
+      'The School of Graduate Studies (SGS) Office is located at Room B449 (and Room B410 for Graduate Studies inquiries) on the 4th Floor of the Main Building (graduatestudies@neu.edu.ph; open Monday to Friday, 8:00 AM - 5:00 PM).',
+    category: STUDENTS,
+    office: 'School of Graduate Studies (SGS)',
   },
 ]
 
