@@ -54,6 +54,8 @@ static TaskHandle_t s_worker;
 static TaskHandle_t s_cue_worker;
 static audio_clip_handler_t s_clip_handler;
 static audio_begin_handler_t s_begin_handler;
+static audio_cancel_handler_t s_cancel_handler;
+static volatile bool s_discard;
 
 static esp_codec_dev_sample_info_t clip_format(void)
 {
@@ -381,7 +383,11 @@ static void audio_worker(void *arg)
         log_clip_level();
     }
 
-    if (s_clip_handler != NULL) {
+    if (s_discard) {
+        if (s_cancel_handler != NULL) {
+            s_cancel_handler();
+        }
+    } else if (s_clip_handler != NULL) {
         s_clip_handler(s_clip, s_clip_len);
     }
 
@@ -461,6 +467,11 @@ void audio_set_begin_handler(audio_begin_handler_t handler)
     s_begin_handler = handler;
 }
 
+void audio_set_cancel_handler(audio_cancel_handler_t handler)
+{
+    s_cancel_handler = handler;
+}
+
 esp_err_t audio_clip_begin(void)
 {
     if (s_worker != NULL) {
@@ -469,6 +480,7 @@ esp_err_t audio_clip_begin(void)
 
     s_recording = true;
     s_cue_abort = false;
+    s_discard = false;
 
     if (xTaskCreate(audio_worker, "audio_clip", TASK_STACK, NULL, TASK_PRIORITY, &s_worker) != pdPASS) {
         s_recording = false;
@@ -490,6 +502,13 @@ esp_err_t audio_clip_begin(void)
 
 void audio_clip_end(void)
 {
+    s_recording = false;
+    s_cue_abort = true;
+}
+
+void audio_clip_cancel(void)
+{
+    s_discard = true;
     s_recording = false;
     s_cue_abort = true;
 }

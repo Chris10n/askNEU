@@ -94,8 +94,11 @@ static lv_obj_t *s_setup;
 static lv_obj_t *s_setup_ssid;
 static lv_obj_t *s_setup_code;
 static bool s_capturing;
+static bool s_press_pending;
 
 static void on_talk_button(lv_event_t *event);
+static void on_orb_released(lv_event_t *event);
+static void on_orb_long_press(lv_event_t *event);
 static void build_card(lv_obj_t *screen);
 static void build_setup_screen(lv_obj_t *screen);
 
@@ -470,6 +473,8 @@ static void build_orb(lv_obj_t *stage)
     lv_obj_set_size(s_orb, ORB_SIZE, ORB_SIZE);
     lv_obj_align(s_orb, LV_ALIGN_TOP_MID, 0, 8);
     lv_obj_add_event_cb(s_orb, on_talk_button, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(s_orb, on_orb_released, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(s_orb, on_orb_long_press, LV_EVENT_LONG_PRESSED, NULL);
 
     lv_obj_t *halo = make_circle(s_orb, ORB_SIZE, COLOR_MAROON, LV_OPA_10);
     lv_obj_center(halo);
@@ -917,14 +922,9 @@ static void on_talk_button(lv_event_t *event)
     (void)event;
 
     if (s_capturing) {
-
-        ESP_LOGI(TAG, "tap to stop");
-        s_capturing = false;
-        orb_apply(ORB_THINKING);
-        label_set(s_caption, "Processing Answer...", COLOR_TEXT);
-        hint_set("Searching the university database...", COLOR_MUTED);
-        pill_set("PROCESSING", COLOR_AMBER, COLOR_AMBER_TINT, COLOR_AMBER_DARK);
-        audio_clip_end();
+        // Stop is decided on release (send) vs long-press (cancel), so a
+        // hold can still abort the question instead of submitting it.
+        s_press_pending = true;
         return;
     }
 
@@ -939,6 +939,40 @@ static void on_talk_button(lv_event_t *event)
     }
 }
 
+static void on_orb_released(lv_event_t *event)
+{
+    (void)event;
+
+    if (!s_capturing || !s_press_pending) {
+        return;
+    }
+
+    s_press_pending = false;
+
+    ESP_LOGI(TAG, "tap to stop");
+    s_capturing = false;
+    orb_apply(ORB_THINKING);
+    label_set(s_caption, "Processing Answer...", COLOR_TEXT);
+    hint_set("Searching the university database...", COLOR_MUTED);
+    pill_set("PROCESSING", COLOR_AMBER, COLOR_AMBER_TINT, COLOR_AMBER_DARK);
+    audio_clip_end();
+}
+
+static void on_orb_long_press(lv_event_t *event)
+{
+    (void)event;
+
+    if (!s_capturing || !s_press_pending) {
+        return;
+    }
+
+    s_press_pending = false;
+
+    ESP_LOGI(TAG, "hold to cancel");
+    audio_clip_cancel();
+    ui_set_status(UI_STATUS_IDLE);
+}
+
 void ui_set_capturing(void)
 {
     if (!bsp_display_lock(0)) {
@@ -948,7 +982,7 @@ void ui_set_capturing(void)
     if (s_capturing) {
         orb_apply(ORB_LISTENING);
         label_set(s_caption, "Listening...", COLOR_TEXT);
-        hint_set("Tap to stop", COLOR_MUTED);
+        hint_set("Tap to send, hold to cancel", COLOR_MUTED);
         pill_set("LISTENING", COLOR_GREEN, 0x5A0D16, 0xFFFFFF);
     }
 

@@ -36,6 +36,19 @@ static void on_capture_begin(void)
     }
 }
 
+static void cancel_worker(void *arg)
+{
+    ask_notify_state("idle");
+    vTaskDelete(NULL);
+}
+
+static void on_capture_cancel(void)
+{
+    if (xTaskCreate(cancel_worker, "tv_cancel", 4096, NULL, 4, NULL) != pdPASS) {
+        ask_notify_state("idle");
+    }
+}
+
 static void on_clip(const uint8_t *pcm, size_t bytes)
 {
     uint32_t duration_ms = (uint32_t)((uint64_t)bytes * 1000 / (AUDIO_SAMPLE_RATE * 2));
@@ -77,6 +90,7 @@ esp_err_t conversation_start(void)
 {
     audio_set_begin_handler(on_capture_begin);
     audio_set_clip_handler(on_clip);
+    audio_set_cancel_handler(on_capture_cancel);
 
     return ESP_OK;
 }
