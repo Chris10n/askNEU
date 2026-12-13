@@ -23,6 +23,18 @@ static const char *TAG = "askneu_ask";
 
 #define RESPONSE_MAX 16384
 
+static volatile bool s_ask_cancelled;
+
+void ask_request_cancel(void)
+{
+    s_ask_cancelled = true;
+}
+
+bool ask_is_cancelled(void)
+{
+    return s_ask_cancelled;
+}
+
 static esp_err_t write_all(esp_http_client_handle_t client, const uint8_t *data, size_t len)
 {
     size_t sent = 0;
@@ -309,11 +321,17 @@ static esp_err_t ask_send_text_once(const char *text, ask_answer_t *out)
 
 esp_err_t ask_send(const uint8_t *pcm, size_t pcm_bytes, uint32_t duration_ms, ask_answer_t *out)
 {
+    s_ask_cancelled = false;
+
     bool replied = false;
     esp_err_t err = ask_send_once(pcm, pcm_bytes, duration_ms, out, &replied);
 
     if (err == ESP_OK) {
         return ESP_OK;
+    }
+
+    if (s_ask_cancelled) {
+        return ESP_FAIL;
     }
 
     if (CONFIG_ASKNEU_LOCAL_STT_URL[0] != '\0') {
@@ -333,6 +351,10 @@ esp_err_t ask_send(const uint8_t *pcm, size_t pcm_bytes, uint32_t duration_ms, a
             free(text);
             ESP_LOGW(TAG, "local transcription unavailable");
         }
+    }
+
+    if (s_ask_cancelled) {
+        return ESP_FAIL;
     }
 
     if (replied) {

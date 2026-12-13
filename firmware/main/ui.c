@@ -95,6 +95,7 @@ static lv_obj_t *s_setup_ssid;
 static lv_obj_t *s_setup_code;
 static bool s_capturing;
 static bool s_press_pending;
+static bool s_processing;
 
 static void on_talk_button(lv_event_t *event);
 static void on_orb_released(lv_event_t *event);
@@ -874,6 +875,7 @@ void ui_set_status(ui_status_t status)
     }
 
     s_capturing = false;
+    s_processing = status == UI_STATUS_THINKING;
 
     switch (status) {
     case UI_STATUS_IDLE:
@@ -886,10 +888,10 @@ void ui_set_status(ui_status_t status)
         break;
     case UI_STATUS_THINKING:
         show_idle_widgets();
-        lv_obj_add_state(s_orb, LV_STATE_DISABLED);
+        lv_obj_remove_state(s_orb, LV_STATE_DISABLED);
         orb_apply(ORB_THINKING);
         label_set(s_caption, "Processing Answer...", COLOR_TEXT);
-        hint_set("Searching the university database...", COLOR_MUTED);
+        hint_set("Searching… tap the orb to ask again", COLOR_MUTED);
         pill_set("PROCESSING", COLOR_AMBER, COLOR_AMBER_TINT, COLOR_AMBER_DARK);
         break;
     case UI_STATUS_TOO_SHORT:
@@ -920,6 +922,18 @@ void ui_set_status(ui_status_t status)
 static void on_talk_button(lv_event_t *event)
 {
     (void)event;
+
+    if (s_processing) {
+        ESP_LOGI(TAG, "tap during processing, restarting");
+        s_processing = false;
+        s_capturing = true;
+        orb_apply(ORB_LISTENING);
+        label_set(s_caption, "Listening...", COLOR_TEXT);
+        hint_set("Tap to send, hold to cancel", COLOR_MUTED);
+        pill_set("LISTENING", COLOR_GREEN, 0x5A0D16, 0xFFFFFF);
+        conversation_restart();
+        return;
+    }
 
     if (s_capturing) {
         // Stop is decided on release (send) vs long-press (cancel), so a
