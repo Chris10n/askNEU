@@ -45,7 +45,7 @@ static const char *TAG = "askneu_ui";
 #define BAR_WIDTH 5
 #define BAR_STEP 10
 #define PULSE_MIN 58
-#define PULSE_MAX 112
+#define PULSE_MAX 100
 #define COUNT_WIDTH 96
 #define STAGE_TOP 40
 #define STAGE_HEIGHT 168
@@ -393,7 +393,7 @@ static void orb_apply(orb_mode_t mode)
     switch (mode) {
     case ORB_LISTENING:
         set_core(COLOR_RED, COLOR_MAROON, LV_OPA_COVER, 0xFFFFFF, LV_OPA_COVER);
-        start_breathe(84, 100, 520, LV_OPA_60);
+        start_breathe(78, 92, 520, LV_OPA_60);
         start_pulse(s_pulse_a, 0);
         start_pulse(s_pulse_b, 750);
         lv_obj_set_hidden(s_mic, false);
@@ -409,14 +409,14 @@ static void orb_apply(orb_mode_t mode)
         break;
     case ORB_ALERT:
         set_core(COLOR_ERROR, COLOR_MAROON, LV_OPA_COVER, 0xFFFFFF, LV_OPA_COVER);
-        start_breathe(80, 92, 900, LV_OPA_50);
+        start_breathe(76, 88, 900, LV_OPA_50);
         bars_visible(true);
         bars_static();
         break;
     case ORB_IDLE:
     default:
         set_core(COLOR_RED, COLOR_MAROON, LV_OPA_COVER, 0xFFFFFF, LV_OPA_COVER);
-        start_breathe(80, 96, 1800, LV_OPA_40);
+        start_breathe(78, 92, 1800, LV_OPA_40);
         lv_obj_set_hidden(s_mic, false);
         break;
     }
@@ -473,6 +473,11 @@ static void build_orb(lv_obj_t *stage)
 
     lv_obj_t *halo = make_circle(s_orb, ORB_SIZE, COLOR_MAROON, LV_OPA_10);
     lv_obj_center(halo);
+
+    // Crisp outer rim at the full orb diameter so the silhouette is
+    // one complete circle.
+    lv_obj_t *halo_rim = make_ring(s_orb, ORB_SIZE, COLOR_MAROON, LV_OPA_60, 2);
+    lv_obj_center(halo_rim);
 
     s_pulse_a = make_ring(s_orb, PULSE_MIN, COLOR_RED, LV_OPA_TRANSP, 2);
     lv_obj_center(s_pulse_a);
@@ -586,7 +591,7 @@ static void build_orb(lv_obj_t *stage)
     }
 
     s_spinner = lv_arc_create(s_orb);
-    lv_obj_set_size(s_spinner, 104, 104);
+    lv_obj_set_size(s_spinner, 92, 92);
     lv_obj_center(s_spinner);
     lv_obj_remove_style(s_spinner, NULL, LV_PART_KNOB);
     lv_obj_set_style_bg_opa(s_spinner, LV_OPA_TRANSP, 0);
@@ -697,6 +702,7 @@ static void build_idle_screen(void)
     lv_obj_set_style_shadow_color(s_stage, lv_color_hex(COLOR_MAROON), 0);
     lv_obj_set_style_shadow_opa(s_stage, LV_OPA_20, 0);
     lv_obj_set_style_shadow_offset_y(s_stage, 3, 0);
+    lv_obj_set_overflow_visible(s_stage, true);
 
     build_orb(s_stage);
     build_header(screen);
