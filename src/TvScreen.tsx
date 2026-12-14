@@ -201,10 +201,46 @@ export default function TvScreen() {
   const wasWelcome = useRef(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const soundOnRef = useRef(soundOn)
+  const audioLeaderRef = useRef(false)
+  const lastPlayedIdRef = useRef<number | null>(null)
+  const tabIdRef = useRef(`tv-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`)
 
   useEffect(() => {
     soundOnRef.current = soundOn
   }, [soundOn])
+
+  // One speaker per browser: tabs of this page elect a single audio
+  // leader via a localStorage lease, so the same answer can never
+  // sound twice from two windows (e.g. laptop tab plus a mirrored or
+  // duplicated TV tab). The lease heartbeats every second and expires
+  // after 3 s, so another tab takes over if the leader closes.
+  useEffect(() => {
+    const LEASE_KEY = 'askneu-tv-audio-leader'
+    const STALE_MS = 3000
+
+    const claim = () => {
+      const now = Date.now()
+      let lease: { id?: string; ts?: number } | null = null
+      try {
+        lease = JSON.parse(window.localStorage.getItem(LEASE_KEY) || 'null')
+      } catch {
+        lease = null
+      }
+      if (!lease || lease.id === tabIdRef.current || now - (lease.ts ?? 0) > STALE_MS) {
+        try {
+          window.localStorage.setItem(LEASE_KEY, JSON.stringify({ id: tabIdRef.current, ts: now }))
+        } catch {
+        }
+        audioLeaderRef.current = true
+      } else {
+        audioLeaderRef.current = false
+      }
+    }
+
+    claim()
+    const timer = window.setInterval(claim, 1000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     const previous = document.title
@@ -237,6 +273,10 @@ export default function TvScreen() {
     audio.pause()
 
     if (!soundOnRef.current || !turn.audioUrl) return
+    if (!audioLeaderRef.current) return
+    if (lastPlayedIdRef.current === turn.id) return
+
+    lastPlayedIdRef.current = turn.id
 
     audio.volume = 1
     if (audio.src !== turn.audioUrl) {
@@ -352,7 +392,7 @@ export default function TvScreen() {
     }
 
     if (message) {
-      if (message.audioUrl && audioRef.current) {
+      if (message.audioUrl && audioRef.current && audioLeaderRef.current) {
         audioRef.current.src = message.audioUrl
         audioRef.current.currentTime = 0
         void audioRef.current
