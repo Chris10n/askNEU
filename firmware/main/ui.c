@@ -891,7 +891,7 @@ void ui_set_status(ui_status_t status)
         lv_obj_remove_state(s_orb, LV_STATE_DISABLED);
         orb_apply(ORB_THINKING);
         label_set(s_caption, "Processing Answer...", COLOR_TEXT);
-        hint_set("Searching… tap the orb to ask again", COLOR_MUTED);
+        hint_set("Searching... tap the orb to ask again", COLOR_MUTED);
         pill_set("PROCESSING", COLOR_AMBER, COLOR_AMBER_TINT, COLOR_AMBER_DARK);
         break;
     case UI_STATUS_TOO_SHORT:
