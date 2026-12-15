@@ -263,6 +263,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     label: string,
     subtitle: string | undefined,
     tint: RoomTint | 'dest',
+    mode: 'faces' | 'labels' | 'both' = 'both',
   ) => {
     const [x0, y0, x1, y1] = bbox
     const w = x1 - x0
@@ -300,11 +301,12 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       !!displaySub && iw >= 420 && subFont >= 52 && subFont * ((size?.w ?? 1000) / cropW) >= 10
     const tinyFont = Math.round(clamp((11 * cropW) / boxW, 72, 210))
     const sw = tint === 'dest' ? 26 : 14
-    const labelPad = font * 0.38
-    const codeX = ix0 + ex + labelPad
-    const codeY = iy1 - ey - labelPad * 0.8
+    const labelCx = cx + ex
+    const labelCy = cy - ey
     return (
-      <g key={key}>
+      <>
+        {mode !== 'labels' && (
+          <g key={`${key}-f`}>
         {/* Soft ground shadow so the slab reads as raised (reference look). */}
         <rect
           x={ix0 + ex + ex * 0.35}
@@ -340,6 +342,13 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           stroke={colors.stroke}
           strokeWidth={sw}
         />
+            <title>
+              {id}
+            </title>
+          </g>
+        )}
+        {mode !== 'faces' && (
+          <g key={`${key}-l`}>
         {tiny ? (
           <text
             x={clamp(
@@ -358,8 +367,9 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           <>
             {showSub && (
               <text
-                x={codeX}
-                y={codeY - font * 1.05}
+                x={labelCx}
+                y={labelCy + font * 0.62}
+                textAnchor="middle"
                 className="tv-map-room-sub"
                 style={{ fontSize: Math.round(subFont) }}
               >
@@ -367,8 +377,9 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               </text>
             )}
             <text
-              x={codeX}
-              y={codeY}
+              x={labelCx}
+              y={showSub ? labelCy - font * 0.18 : labelCy + font * 0.36}
+              textAnchor="middle"
               className="tv-map-room-label"
               style={{ fontSize: font }}
             >
@@ -377,12 +388,34 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           </>
         )}
         <circle cx={cx + ex * 0.5} cy={iy1 - ey * 0.5} r={doorR} className="tv-map-door-dot" />
-        <title>
-          {id}
-        </title>
-      </g>
+          </g>
+        )}
+      </>
     )
   }
+
+  const visibleExtras = FLOOR_EXTRAS[dest.floor].filter(
+    (e) =>
+      e.bbox[0] >= cropX - 40 &&
+      e.bbox[2] <= cropX + cropW + 40 &&
+      e.bbox[1] >= cropY - 40 &&
+      e.bbox[3] <= cropY + cropH + 40,
+  )
+  const visibleRooms = Object.entries(ROOMS[dest.floor]).filter(
+    ([, room]) =>
+      room.bbox[0] >= cropX - 40 &&
+      room.bbox[2] <= cropX + cropW + 40 &&
+      room.bbox[1] >= cropY - 40 &&
+      room.bbox[3] <= cropY + cropH + 40,
+  )
+  const isDestRoom = (id: string) =>
+    !!dest.pathId && id.toUpperCase() === dest.pathId.toUpperCase()
+  const subFor = (id: string) =>
+    ROOM_NAMES[dest.floor][id]?.toLowerCase() === id.toLowerCase()
+      ? undefined
+      : ROOM_NAMES[dest.floor][id]
+  const destRoomEntry = visibleRooms.find(([id]) => isDestRoom(id))
+  const destExtraVisible = extraHit && visibleExtras.includes(extraHit) ? extraHit : undefined
 
   const elevEntry = Object.entries(ROOMS[dest.floor]).find(([id]) => /elevator/i.test(id))
   const elevFont = Math.round(clamp((13 * cropW) / boxW, 58, 150))
@@ -405,61 +438,33 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           <line x1={meta.westX} y1={meta.northY} x2={meta.eastX} y2={meta.northY} className="tv-map-corridor" />
           <line x1={meta.westX} y1={meta.northY} x2={meta.westX} y2={meta.southY} className="tv-map-corridor" />
           <line x1={meta.eastX} y1={meta.northY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor" />
-          <line x1={meta.westX} y1={meta.southY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor-center" />
-          <line x1={meta.westX} y1={meta.northY} x2={meta.eastX} y2={meta.northY} className="tv-map-corridor-center" />
-          <line x1={meta.westX} y1={meta.northY} x2={meta.westX} y2={meta.southY} className="tv-map-corridor-center" />
-          <line x1={meta.eastX} y1={meta.northY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor-center" />
+
           {/* Route on the ground plane, drawn before the raised blocks so
               it realistically passes behind them at corners: soft underlay
               glow, solid core, and a bright segment travelling along it. */}
           <polyline points={polyline} className="tv-map-route" />
           <polyline points={polyline} className="tv-map-route-core" />
           <polyline points={polyline} className="tv-map-route-flow" pathLength={100} />
-          {FLOOR_EXTRAS[dest.floor]
-            .filter(
-              (e) =>
-                e.bbox[0] >= cropX - 40 &&
-                e.bbox[2] <= cropX + cropW + 40 &&
-                e.bbox[1] >= cropY - 40 &&
-                e.bbox[3] <= cropY + cropH + 40,
-            )
-            .map((e) =>
-              renderBlock(
-                `x-${e.id}`,
-                e.id,
-                e.bbox,
-                e.label,
-                undefined,
-                extraHit?.id === e.id ? 'dest' : e.tint,
-              ),
-            )}
-          {Object.entries(ROOMS[dest.floor])
-            .filter(
-              ([, room]) =>
-                room.bbox[0] >= cropX - 40 &&
-                room.bbox[2] <= cropX + cropW + 40 &&
-                room.bbox[1] >= cropY - 40 &&
-                room.bbox[3] <= cropY + cropH + 40,
-            )
-            .map(([id, room]) =>
-            renderBlock(
-              id,
-              id,
-              room.bbox,
-              id,
-              ROOM_NAMES[dest.floor][id]?.toLowerCase() === id.toLowerCase()
-                ? undefined
-                : ROOM_NAMES[dest.floor][id],
-              dest.pathId && id.toUpperCase() === dest.pathId.toUpperCase() ? 'dest' : roomTint(id),
-            ),
-          )}
+          {/* Faces pass: extras, then rooms, destination LAST so nothing
+              can draw over it. Labels are a separate pass on top. */}
+          {visibleExtras
+            .filter((e) => extraHit?.id !== e.id)
+            .map((e) => renderBlock(`x-${e.id}`, e.id, e.bbox, e.label, undefined, e.tint, 'faces'))}
+          {visibleRooms
+            .filter(([id]) => !isDestRoom(id))
+            .map(([id, room]) => renderBlock(id, id, room.bbox, id, subFor(id), roomTint(id), 'faces'))}
+          {destExtraVisible &&
+            renderBlock(`x-${destExtraVisible.id}`, destExtraVisible.id, destExtraVisible.bbox, destExtraVisible.label, undefined, 'dest', 'faces')}
+          {destRoomEntry &&
+            renderBlock(destRoomEntry[0], destRoomEntry[0], destRoomEntry[1].bbox, destRoomEntry[0], subFor(destRoomEntry[0]), 'dest', 'faces')}
           {/* Elevator pictogram + label next to the elevator block. */}
           {elevEntry &&
             (() => {
               const bb = elevEntry[1].bbox
-              const ix = bb[2] + ex + elevIconW * 0.7
-              const iy = bb[1] - ey
-              if (ix + elevIconW + elevFont * 4.4 > cropX + cropW) return null
+              const ix = bb[0] + ex + ((bb[2] - bb[0]) - elevIconW) / 2
+              const iy = bb[3] - ey + elevIconW * 0.35
+              if (ix < cropX || ix + elevIconW + elevFont * 4.4 > cropX + cropW) return null
+              if (iy + elevIconH > cropY + cropH) return null
               if (bb[0] < cropX - 40 || bb[2] > cropX + cropW + 40) return null
               return (
                 <g>
@@ -495,6 +500,13 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               {l.text}
             </text>
           ))}
+          {/* Labels pass: every label/door dot on top of all faces. */}
+          {visibleExtras.map((e) =>
+            renderBlock(`lx-${e.id}`, e.id, e.bbox, e.label, undefined, extraHit?.id === e.id ? 'dest' : e.tint, 'labels'),
+          )}
+          {visibleRooms.map(([id, room]) =>
+            renderBlock(`l-${id}`, id, room.bbox, id, subFor(id), isDestRoom(id) ? 'dest' : roomTint(id), 'labels'),
+          )}
           {/* Waypoint dots at every route turn. */}
           {points.slice(1, -1).map(([x, y], i) => (
             <circle

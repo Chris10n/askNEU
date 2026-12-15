@@ -452,7 +452,6 @@ h1 span { color: var(--green-deep); }
 }
 @keyframes fmap-flow { to { stroke-dashoffset: -100; } }
 .fmap-corridor { stroke: #ffffff; stroke-width: 150; opacity: .95; }
-.fmap-corridor-center { stroke: #dce9dc; stroke-width: 14; stroke-dasharray: 26 22; opacity: .9; }
 .fmap-pin { fill: #0a8a44; stroke: #fff; }
 .fmap-pin-dot { fill: #fff; }
 .fmap-elev-label { font-family: "Segoe UI", Arial, sans-serif; font-weight: 700; fill: #4a6741; letter-spacing: 0.18em; }
@@ -924,12 +923,23 @@ function renderMap(data) {
   box.style.setProperty("--map-ar", `${cw / ch}`);
   box.style.aspectRatio = `${cw} / ${ch}`;
   const destKey = dest.box ? dest.box[1] : null;
-  const blockSvg = (bb, txt, sub, tintKey) => {
-    const c = TINTS[tintKey];
+  const blockGeom = (bb) => {
     const w0 = bb[2] - bb[0], h0 = bb[3] - bb[1];
     const ix0 = bb[0] + w0 * 0.075, iy0 = bb[1] + h0 * 0.1;
     const ix1 = bb[2] - w0 * 0.075, iy1 = bb[3] - h0 * 0.1;
-    const w = ix1 - ix0, h = iy1 - iy0, ccx = (ix0 + ix1) / 2, ccy = (iy0 + iy1) / 2;
+    return { ix0, iy0, ix1, iy1, w: ix1 - ix0, h: iy1 - iy0, ccx: (ix0 + ix1) / 2, ccy: (iy0 + iy1) / 2 };
+  };
+  const blockFaces = (bb, tintKey) => {
+    const c = TINTS[tintKey];
+    const { ix0, iy0, ix1, iy1, w, h } = blockGeom(bb);
+    const sw = tintKey === "dest" ? 26 : 14;
+    return `<rect x="${ix0 + ex + ex * 0.35}" y="${iy0 - ey + ey * 0.5}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="rgba(6,40,28,0.10)" stroke="none"/>` +
+      `<polygon points="${ix1},${iy0} ${ix1 + ex},${iy0 - ey} ${ix1 + ex},${iy1 - ey} ${ix1},${iy1}" fill="${c.east}" stroke="${c.stroke}" stroke-width="${sw}" stroke-linejoin="round"/>` +
+      `<polygon points="${ix0},${iy1} ${ix1},${iy1} ${ix1 + ex},${iy1 - ey} ${ix0 + ex},${iy1 - ey}" fill="${c.south}" stroke="${c.stroke}" stroke-width="${sw}" stroke-linejoin="round"/>` +
+      `<rect x="${ix0 + ex}" y="${iy0 - ey}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="${c.top}" stroke="${c.stroke}" stroke-width="${sw}"/>`;
+  };
+  const blockLabels = (bb, txt, sub, tintKey) => {
+    const { ix0, iy0, ix1, iy1, w, h, ccx, ccy } = blockGeom(bb);
     const f = fitFont(txt, w, h);
     const dr = Math.round(Math.max(18, Math.min(34, w * 0.055)));
     const tiny = w < 300;
@@ -943,17 +953,10 @@ function renderMap(data) {
     const showSub = !!dispSub && w >= 420 && subFont >= 52 && subFont * (boxW / cw) >= 10;
     const tinyFont = Math.round(Math.max(72, Math.min(210, (11 * cw) / boxW)));
     const lcX = ccx + ex, lcY = ccy - ey;
-    const labelPad = f * 0.38;
-    const codeX = ix0 + ex + labelPad;
-    const codeY = iy1 - ey - labelPad * 0.8;
-    return `<rect x="${ix0 + ex + ex * 0.35}" y="${iy0 - ey + ey * 0.5}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="rgba(6,40,28,0.10)" stroke="none"/>` +
-      `<polygon points="${ix1},${iy0} ${ix1 + ex},${iy0 - ey} ${ix1 + ex},${iy1 - ey} ${ix1},${iy1}" fill="${c.east}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}" stroke-linejoin="round"/>` +
-      `<polygon points="${ix0},${iy1} ${ix1},${iy1} ${ix1 + ex},${iy1 - ey} ${ix0 + ex},${iy1 - ey}" fill="${c.south}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}" stroke-linejoin="round"/>` +
-      `<rect x="${ix0 + ex}" y="${iy0 - ey}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="${c.top}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}"/>` +
-      (tiny
+    return (tiny
         ? `<text x="${Math.max(cx + (dispLabel.length * tinyFont * 0.62) / 2 + 40, Math.min(cx + cw - (dispLabel.length * tinyFont * 0.62) / 2 - 40, lcX))}" y="${iy0 - ey - tinyFont * 0.55}" text-anchor="middle" class="fmap-room-label fmap-room-label--tiny" style="font-size:${tinyFont}px;stroke-width:${Math.round(tinyFont * 0.18)}px">${esc(dispLabel)}</text>`
-        : (showSub ? `<text x="${codeX}" y="${codeY - f * 1.05}" class="fmap-room-sub" style="font-size:${Math.round(subFont)}px">${esc(dispSub)}</text>` : "") +
-          `<text x="${codeX}" y="${codeY}" class="fmap-room-label" style="font-size:${f}px">${esc(dispLabel)}</text>`) +
+        : `<text x="${lcX}" y="${showSub ? lcY - f * 0.18 : lcY + f * 0.36}" text-anchor="middle" class="fmap-room-label" style="font-size:${f}px">${esc(dispLabel)}</text>` +
+          (showSub ? `<text x="${lcX}" y="${lcY + f * 0.62}" text-anchor="middle" class="fmap-room-sub" style="font-size:${Math.round(subFont)}px">${esc(dispSub)}</text>` : "")) +
       `<circle cx="${ccx + ex * 0.5}" cy="${iy1 - ey * 0.5}" r="${dr}" class="fmap-door-dot"/>`;
   };
   let roomsSvg = `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="none"/>` +
@@ -961,24 +964,26 @@ function renderMap(data) {
     `<line x1="${meta.westX}" y1="${meta.northY}" x2="${meta.eastX}" y2="${meta.northY}" class="fmap-corridor"/>` +
     `<line x1="${meta.westX}" y1="${meta.northY}" x2="${meta.westX}" y2="${meta.southY}" class="fmap-corridor"/>` +
     `<line x1="${meta.eastX}" y1="${meta.northY}" x2="${meta.eastX}" y2="${meta.southY}" class="fmap-corridor"/>` +
-    `<line x1="${meta.westX}" y1="${meta.southY}" x2="${meta.eastX}" y2="${meta.southY}" class="fmap-corridor-center"/>` +
-    `<line x1="${meta.westX}" y1="${meta.northY}" x2="${meta.eastX}" y2="${meta.northY}" class="fmap-corridor-center"/>` +
-    `<line x1="${meta.westX}" y1="${meta.northY}" x2="${meta.westX}" y2="${meta.southY}" class="fmap-corridor-center"/>` +
-    `<line x1="${meta.eastX}" y1="${meta.northY}" x2="${meta.eastX}" y2="${meta.southY}" class="fmap-corridor-center"/>` +
     `<polyline points="${pts}" class="fmap-route"/>` +
     `<polyline points="${pts}" class="fmap-route-core"/>` +
     `<polyline points="${pts}" class="fmap-route-flow" pathLength="100"/>`;
   const fullyInside = (bb) => bb[0] >= cx - 40 && bb[2] <= cx + cw + 40 && bb[1] >= cy - 40 && bb[3] <= cy + ch + 40;
+  const faceParts = [], destFaceParts = [], labelParts = [];
   for (const e of FLOOR_EXTRAS[dest.floor] || []) {
     if (!fullyInside(e.bbox)) continue;
-    roomsSvg += blockSvg(e.bbox, e.label, null, destExtraId === e.id ? "dest" : e.tint);
+    const isDestE = destExtraId === e.id;
+    (isDestE ? destFaceParts : faceParts).push(blockFaces(e.bbox, isDestE ? "dest" : e.tint));
+    labelParts.push(blockLabels(e.bbox, e.label, null, isDestE ? "dest" : e.tint));
   }
   for (const [id, b] of Object.entries(FLOOR_BOXES[dest.floor] || {})) {
     const bb = [b[0], b[1], b[0] + b[2], b[1] + b[3]];
     if (!fullyInside(bb)) continue;
     const sub = (ROOM_NAMES[dest.floor] || {})[id];
-    roomsSvg += blockSvg(bb, id, sub && sub.toLowerCase() !== id.toLowerCase() ? sub : null, destKey === id ? "dest" : roomTint(id));
+    const isDestR = destKey === id;
+    (isDestR ? destFaceParts : faceParts).push(blockFaces(bb, isDestR ? "dest" : roomTint(id)));
+    labelParts.push(blockLabels(bb, id, sub && sub.toLowerCase() !== id.toLowerCase() ? sub : null, isDestR ? "dest" : roomTint(id)));
   }
+  roomsSvg += faceParts.join("") + destFaceParts.join("");
   // Elevator pictogram + label beside the elevator block.
   const elevEntryS = Object.entries(FLOOR_BOXES[dest.floor] || {}).find(([id]) => /elevator/i.test(id));
   if (elevEntryS) {
@@ -987,9 +992,9 @@ function renderMap(data) {
     const elevFontS = Math.round(Math.max(58, Math.min(150, (13 * cw) / scrW)));
     const elevIconW = Math.round(Math.max(90, Math.min(190, (16 * cw) / scrW)));
     const elevIconH = Math.round(elevIconW * 1.28);
-    const eix = ebb[2] + ex + elevIconW * 0.7;
-    const eiy = ebb[1] - ey;
-    if (fullyInside(ebb) && eix + elevIconW + elevFontS * 4.4 <= cx + cw) {
+    const eix = ebb[0] + ex + ((ebb[2] - ebb[0]) - elevIconW) / 2;
+    const eiy = ebb[3] - ey + elevIconW * 0.35;
+    if (fullyInside(ebb) && eix >= cx && eix + elevIconW + elevFontS * 4.4 <= cx + cw && eiy + elevIconH <= cy + ch) {
       roomsSvg +=
         `<rect x="${eix}" y="${eiy}" width="${elevIconW}" height="${elevIconH}" rx="${elevIconW * 0.16}" fill="#ffffff" stroke="#7fa88f" stroke-width="${Math.max(8, elevIconW * 0.07)}"/>` +
         `<polygon points="${eix + elevIconW * 0.5},${eiy + elevIconH * 0.16} ${eix + elevIconW * 0.78},${eiy + elevIconH * 0.42} ${eix + elevIconW * 0.22},${eiy + elevIconH * 0.42}" fill="#4a6741"/>` +
@@ -1002,7 +1007,7 @@ function renderMap(data) {
     .map(([t, x, y]) => `<text x="${Math.max(cx + t.length * corrFont * 0.5, Math.min(cx + cw - t.length * corrFont * 0.5, x))}" y="${Math.max(cy + corrFont * 1.2, Math.min(cy + ch - corrFont * 0.4, y))}" text-anchor="middle" class="fmap-corridor-label" stroke-width="${Math.round(corrFont * 0.16)}" style="font-size:${corrFont}px;letter-spacing:0.32em">${esc(t)}</text>`).join("");
   box.innerHTML =
     `<svg viewBox="${cx} ${cy} ${cw} ${ch}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
-    roomsSvg + corrSvg +
+    roomsSvg + corrSvg + labelParts.join("") +
     routePts.slice(1, -1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${Math.round(markerR * 0.42)}" class="fmap-waypoint" stroke-width="${Math.round(markerR * 0.22)}"/>`).join("") +
     `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${markerR}" class="fmap-pulse"/>` +
     `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${markerR}" class="fmap-marker" stroke-width="${Math.round(markerR * 0.34)}"/>` +

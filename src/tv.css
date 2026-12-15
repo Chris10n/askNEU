@@ -831,13 +831,6 @@
   opacity: 0.95;
 }
 
-.tv-map-corridor-center {
-  stroke: #dce9dc;
-  stroke-width: 14;
-  stroke-dasharray: 26 22;
-  opacity: 0.9;
-}
-
 .tv-map-pin {
   fill: #0a8a44;
   stroke: #fff;
