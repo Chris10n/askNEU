@@ -26,7 +26,11 @@ export default function FloorMap({ dest }: { dest: MapDestination }) {
   const shortLabel = dest.roomCode
     ? `Room ${dest.roomCode.replace(/^M/i, 'M')}`
     : dest.label
-  const destLabelY = door[1] > 1400 ? door[1] - 280 : door[1] + 430
+  const destLabelY = clamp(
+    door[1] > 1400 ? door[1] - 280 : door[1] + 430,
+    meta.crop[1] + 360,
+    meta.crop[1] + meta.crop[3] - 120,
+  )
   const destLabelX = clamp(door[0], 950, VIEW_W - 950)
 
   const startText = meta.startLabel

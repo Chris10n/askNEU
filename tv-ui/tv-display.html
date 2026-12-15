@@ -777,7 +777,7 @@ function renderMap(data) {
   const pillX = Math.max(60, Math.min(9934 - pillW - 60, meta.start[0] - pillW / 2));
   const pillY = Math.max(80, meta.start[1] - 520);
   const labelX = Math.max(950, Math.min(9934 - 950, door[0]));
-  const labelY = door[1] > 1400 ? door[1] - 280 : door[1] + 430;
+  const labelY = Math.max(meta.crop[1] + 360, Math.min(meta.crop[1] + meta.crop[3] - 120, door[1] > 1400 ? door[1] - 280 : door[1] + 430));
   const [cx, cy, cw, ch] = meta.crop;
   const box = document.getElementById("fmapBox");
   box.style.setProperty("--map-ar", `${cw / ch}`);

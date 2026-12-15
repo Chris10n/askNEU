@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm'
+import { and, eq, ne, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { createHash } from 'node:crypto'
 import type { AskDeps, AskEvent, AskFaq, AskOffice, AskResult } from '../askService.js'
@@ -42,7 +42,10 @@ async function listFaqs(): Promise<AskFaq[]> {
       faqAudio,
       and(eq(faqAudio.faqId, faqEntries.id), eq(faqAudio.kind, 'answer'), ne(faqAudio.voice, 'espeak-ng-en-us')),
     )
-    .where(eq(faqEntries.status, true))
+    // Blank-answer rows (created by hand in the console and published by
+    // mistake) must never be picked: the TV would show a question with no
+    // answer text at all. Defense in depth alongside scripts/repair-faqs.ts.
+    .where(and(eq(faqEntries.status, true), sql`trim(${faqEntries.answer}) <> ''`))
 
   return rows.map((row) => ({
     id: row.id,

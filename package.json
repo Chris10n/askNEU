@@ -15,6 +15,7 @@
     "staff:grant-admin": "tsx scripts/grant-school-admin.ts",
     "staff:reset-password": "tsx scripts/reset-staff-password.ts",
     "faqs:list": "tsx scripts/list-faqs.ts",
+    "faqs:repair": "tsx scripts/repair-faqs.ts",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {

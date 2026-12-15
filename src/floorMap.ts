@@ -178,7 +178,7 @@ const NAMED: NamedDest[] = [
   // 4th floor
   { keys: ['gymnasium'], floor: '4f', label: 'NEU Gymnasium', pin: [950, 3350] },
   { keys: ['university hall'], floor: '4f', label: 'University Hall', pin: [8900, 3350] },
-  { keys: ['osd', 'student discipline'], floor: '4f', label: 'OSD Office', pathId: 'M230', code: '430' },
+  { keys: ['osd', 'student discipline'], floor: '4f', label: 'OSD Office', pathId: 'M210', code: '410' },
   { keys: ['osas', 'student affairs'], floor: '4f', label: 'OSAS Office', code: '434', pin: [4620, 3420] },
   { keys: ['central student council', 'csc'], floor: '4f', label: 'Central Student Council', code: 'M434', pin: [4620, 3420] },
   { keys: ['informatics and computing', 'cics'], floor: '4f', label: 'CICS Dean’s Office', pathId: 'M213', code: 'M415' },

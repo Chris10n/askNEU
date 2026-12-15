@@ -35,7 +35,7 @@ type SeedFaq = { question: string; answer: string; category: string; office?: st
 const OFFICES: SeedOffice[] = [
   { name: 'University Clinic', room: 'M235, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Multimedia Office', room: '335, 3rd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'OSD Office', room: '430, 4th Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'OSD Office', room: '410, 4th Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Cashier', room: '202 (M201–M202), 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'NEU Bookstore', room: '112', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Admissions Office', room: 'M106, 1st Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
@@ -49,9 +49,17 @@ const OFFICES: SeedOffice[] = [
   { name: 'Central Student Council (CSC)', room: 'Room M434', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'College of Informatics and Computing Studies (CICS)', room: 'Room M415', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
   { name: 'College of Criminology (CCR)', room: 'Room M418', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
-  { name: 'College of Education (CED)', room: 'Room B421', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
-  { name: 'College of Music (COM)', room: 'Room B437', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
-  { name: 'School of Graduate Studies (SGS)', room: 'Room B449 (and Room B410 for Graduate Studies inquiries)', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'College of Education (CED)', room: 'Room B421', building: 'Integrated School Building B', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'College of Music (COM)', room: 'Room B437', building: 'Integrated School Building B', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'School of Graduate Studies (SGS)', room: 'Room B449 (and Room B410 for Graduate Studies inquiries)', building: 'Integrated School Building B', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'Accounting Office', room: '2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Digital Infrastructure & Service Department (DISD)', room: 'Ground Floor, East Wing', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'College Registrar', room: '2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Science & Academic Laboratories', room: '2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Computer Laboratories', room: '2nd and 4th Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Internal Audit / Auditing Office', room: 'M201–M203, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'University Hall / Auditorium', room: '2nd Floor (Stage and Multi-Purpose Areas)', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Campus Sports Facilities', room: 'NEU Gymnasium / Sports Complex', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
 ]
 
 const FAQS: SeedFaq[] = [
@@ -69,7 +77,7 @@ const FAQS: SeedFaq[] = [
   },
   {
     question: 'Where is the OSD Office located?',
-    answer: 'The OSD Office is located at Room 430 on the 4th Floor of the Main Building.',
+    answer: 'The OSD Office is located at Room 410 on the 4th Floor of the Main Building.',
     category: STUDENTS,
     office: 'OSD Office',
   },
@@ -189,28 +197,28 @@ const FAQS: SeedFaq[] = [
     category: STUDENTS,
   },
   {
-    question: 'Where is the Admissions Office located?',
+    question: 'Where is the Admission Office located?',
     answer:
       'The Admissions Office is located on the 1st Floor, Room M106 of the Main Building (officially starting on June 1, 2026 for hardcopy document submission and processing).',
     category: VISITORS,
     office: 'Admissions Office',
   },
   {
-    question: "Where is the CEA Dean's Office located?",
+    question: "Where is the College of Engineering and Architecture (CEA) Dean's Office located?",
     answer:
       'The College of Engineering and Architecture (CEA) Deans Office is located at Room M123 on the 1st Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
     category: STUDENTS,
     office: 'College of Engineering and Architecture (CEA)',
   },
   {
-    question: "Where is the COC Dean's Office located?",
+    question: "Where is the College of Communication (COC) Dean's Office located?",
     answer:
       'The College of Communication (COC) Deans Office is located at Room M128 on the 1st Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
     category: STUDENTS,
     office: 'College of Communication (COC)',
   },
   {
-    question: 'Where is the Guidance and Counseling Center located and what are its hours?',
+    question: 'Where is the Guidance and Counseling Center (GCC) located?',
     answer:
       'The Guidance and Counseling Center (GCC) is located at Room 210 on the 2nd Floor of the Main Building, open Monday to Friday from 8:00 AM to 5:00 PM (guidance@neu.edu.ph / +63 977 614 3676).',
     category: STUDENTS,
@@ -224,7 +232,7 @@ const FAQS: SeedFaq[] = [
     office: 'NSTP Office',
   },
   {
-    question: "Where is the CAS Dean's Office located?",
+    question: "Where is the College of Arts and Sciences (CAS) Dean's Office located?",
     answer:
       'The College of Arts and Sciences (CAS) Deans Office is located at Room M325 on the 3rd Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
     category: STUDENTS,
@@ -238,53 +246,124 @@ const FAQS: SeedFaq[] = [
     office: 'Academic Inquiries',
   },
   {
-    question: 'Where is the OSAS Office located?',
+    question: 'Where is the Office of Student Affairs and Services (OSAS) located?',
     answer:
       'The Office of Student Affairs and Services (OSAS) is located at Room 434 on the 4th Floor of the Main Building (osas@neu.edu.ph / +63 976 020 3303).',
     category: STUDENTS,
     office: 'Office of Student Affairs and Services (OSAS)',
   },
   {
-    question: 'Where is the Central Student Council Office located?',
+    question: 'Where is the Central Student Council (CSC) Office located?',
     answer:
       'The Central Student Council (CSC) Office is located at Room M434 on the 4th Floor of the Main Building (csc@neu.edu.ph / +63 976-509-4491).',
     category: STUDENTS,
     office: 'Central Student Council (CSC)',
   },
   {
-    question: "Where is the CICS Dean's Office located?",
+    question: "Where is the College of Informatics and Computing Studies (CICS) Dean's Office located?",
     answer:
       'The College of Informatics and Computing Studies (CICS) Deans Office is located at Room M415 on the 4th Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
     category: STUDENTS,
     office: 'College of Informatics and Computing Studies (CICS)',
   },
   {
-    question: "Where is the CCR Dean's Office located?",
+    question: "Where is the College of Criminology (CCR) Dean's Office located?",
     answer:
       'The College of Criminology (CCR) Deans Office is located at Room M418 on the 4th Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
     category: STUDENTS,
     office: 'College of Criminology (CCR)',
   },
   {
-    question: "Where is the CED Dean's Office located?",
+    question: "Where is the College of Education (CED) Dean's Office located?",
     answer:
-      'The College of Education (CED) Deans Office is located at Room B421 on the 4th Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+      'The College of Education (CED) Deans Office is located at Room B421 on the 4th Floor of the Integrated School Building B (open Monday to Friday, 8:00 AM - 5:00 PM).',
     category: STUDENTS,
     office: 'College of Education (CED)',
   },
   {
-    question: "Where is the COM Dean's Office located?",
+    question: "Where is the College of Music (COM) Dean's Office located?",
     answer:
-      'The College of Music (COM) Deans Office is located at Room B437 on the 4th Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+      'The College of Music (COM) Deans Office is located at Room B437 on the 4th Floor of the Integrated School Building B (open Monday to Friday, 8:00 AM - 5:00 PM).',
     category: STUDENTS,
     office: 'College of Music (COM)',
   },
   {
-    question: 'Where is the School of Graduate Studies Office located?',
+    question: 'Where is the School of Graduate Studies (SGS) Office located?',
     answer:
-      'The School of Graduate Studies (SGS) Office is located at Room B449 (and Room B410 for Graduate Studies inquiries) on the 4th Floor of the Main Building (graduatestudies@neu.edu.ph; open Monday to Friday, 8:00 AM - 5:00 PM).',
+      'The School of Graduate Studies (SGS) Office is located at Room B449 (and Room B410 for Graduate Studies inquiries) on the 4th Floor of the Integrated School Building B (graduatestudies@neu.edu.ph; open Monday to Friday, 8:00 AM - 5:00 PM).',
     category: STUDENTS,
     office: 'School of Graduate Studies (SGS)',
+  },
+  {
+    question: 'Where are the laboratory rooms located in the Main Building?',
+    answer:
+      'Science and academic laboratory rooms—including the Physics Lab near Room 232A—are located on the 2nd Floor of the Main Building along the inner court wings. For specific class laboratory room assignments, check your Certificate of Matriculation (COM) or inquire at your respective College Dean\'s Office.',
+    category: STUDENTS,
+    office: 'Science & Academic Laboratories',
+  },
+  {
+    question: 'Where are the Computer Laboratories located?',
+    answer:
+      'Computer Laboratories are located in the Main Building (such as the 2nd and 4th Floor instructional wings, near the College of Informatics and Computing Studies at Room M415). Check your class schedule on your COM or ask the CICS Dean\'s Office (Room M415) for your assigned lab room.',
+    category: STUDENTS,
+    office: 'Computer Laboratories',
+  },
+  {
+    question:
+      'What services are offered at the Guidance and Counseling Center (GCC), and how can I schedule a session?',
+    answer:
+      'Located at Room 210 on the 2nd Floor of the Main Building (open Monday to Friday, 8:00 AM – 5:00 PM), the Guidance and Counseling Center provides academic counseling, career guidance, personal counseling, and student testing services. You can walk in or reach them at guidance@neu.edu.ph / +63 977 614 3676.',
+    category: STUDENTS,
+    office: 'Guidance and Counseling Center (GCC)',
+  },
+  {
+    question: 'Where is the Auditing Office located?',
+    answer:
+      'The Internal Audit / Auditing Office is located in the administrative section of the Main Building (near the Cashier and Accounting offices on the 2nd Floor, Rooms M201–M203). You may inquire at the Main Building Lobby or Accounting Staff desk for assistance.',
+    category: STUDENTS,
+    office: 'Internal Audit / Auditing Office',
+  },
+  {
+    question: 'Where is the University Hall located?',
+    answer:
+      'The University Hall is located within the New Era University Main Campus complex, accessible from the Main Building grounds. For event venues inside the Main Building itself, the Stage and Multi-Purpose Areas are located on the 2nd Floor.',
+    category: BOTH,
+    office: 'University Hall / Auditorium',
+  },
+  {
+    question: 'Where is the Basketball Court located?',
+    answer:
+      'The campus Basketball Court is located at the NEU Sports Complex /Gymnasium area adjacent to the Main Building. Inside the Main Building, open court spaces are also located on the 2nd Floor.',
+    category: STUDENTS,
+    office: 'Campus Sports Facilities',
+  },
+  {
+    question: 'Where is the Badminton Court located?',
+    answer:
+      'The Badminton Court is located at the NEU Gymnasium / Multi-Purpose Sports Complex within the campus grounds. Check with the Physical Education (PE) department or OSD Office (Room 410, 4th Floor) for court schedules and reservations.',
+    category: STUDENTS,
+    office: 'Campus Sports Facilities',
+  },
+  {
+    question: 'Where is the Accounting Office located?',
+    answer:
+      'The Accounting Office is located on the 2nd Floor of the Main Building, in the administrative section near the Cashier and Auditing Offices. Please proceed to the Accounting Office on the 2nd Floor for assistance.',
+    category: STUDENTS,
+    office: 'Accounting Office',
+  },
+  {
+    question: 'Where is the Digital Infrastructure & Service Department (DISD) located?',
+    answer:
+      'The Digital Infrastructure and Services Department (DISD) Office is located on the Ground Floor of the Main Building, at the east wing.',
+    category: STUDENTS,
+    office: 'Digital Infrastructure & Service Department (DISD)',
+  },
+  {
+    question: 'Where is the College Registrar located?',
+    answer:
+      'The College Registrar’s Office is located on the 2nd Floor of the Main Building, in the administrative section near the Cashier. Please proceed to the Registrar’s Office on the 2nd Floor for enrollment and records assistance.',
+    category: STUDENTS,
+    office: 'College Registrar',
   },
 ]
 

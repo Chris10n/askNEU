@@ -76,6 +76,9 @@ static void on_clip(const uint8_t *pcm, size_t bytes)
 
     if (send_err != ESP_OK) {
         ui_set_status(UI_STATUS_ERROR);
+        /* Tell the TV promptly instead of leaving it on "Processing…"
+           until its own timeout fallback fires seconds later. */
+        ask_notify_state("idle");
         return;
     }
 
