@@ -119,34 +119,6 @@ export const ROOM_NAMES: Record<FloorKey, Record<string, string>> = {
   '4f': { M210: 'OSD Office', M213: 'CICS Dean’s Office', M216: 'CCR Dean’s Office' },
 }
 
-/**
- * Decorative tree clusters [x, y, r] in sheet coordinates, placed in the
- * courtyards/margins of the real plans ( Quadrangle corners, south/north
- * margins) for the soft park-like schematic look. Pure decoration.
- */
-export const FLOOR_TREES: Record<FloorKey, [number, number, number][]> = {
-  grd: [
-    [2100, 2980, 150], [4180, 2980, 140], [2100, 3680, 160], [4200, 3680, 150],
-    [2500, 5150, 180], [7000, 5200, 200], [8800, 4900, 150],
-    [800, 2050, 140], [9200, 2050, 150], [700, 4500, 160],
-  ],
-  '2f': [
-    [2100, 2620, 150], [4200, 2620, 140], [2100, 3600, 150],
-    [6600, 2600, 140], [8400, 3600, 150],
-    [800, 2000, 140], [9000, 4600, 160], [5000, 5000, 180],
-  ],
-  '3f': [
-    [2100, 2910, 150], [4200, 2910, 140], [2100, 3890, 150],
-    [6600, 2890, 140], [8400, 3890, 150],
-    [800, 2290, 140], [9000, 4890, 160], [5000, 5290, 180],
-  ],
-  '4f': [
-    [2100, 2940, 150], [4200, 2940, 140], [2100, 3920, 150],
-    [6600, 2920, 140], [8400, 3920, 150],
-    [800, 2320, 140], [9000, 4920, 160], [5000, 5320, 180],
-  ],
-}
-
 export type RoomTint = 'grey' | 'bluegrey' | 'mint' | 'pink'
 
 /** Schematic fill category per room (destination is handled separately). */

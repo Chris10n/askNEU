@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   FLOOR_EXTRAS,
   FLOOR_META,
-  FLOOR_TREES,
   ROOMS,
   ROOM_NAMES,
   VIEW_H,
@@ -268,13 +267,14 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const [x0, y0, x1, y1] = bbox
     const w = x1 - x0
     const h = y1 - y0
-    // Inset the schematic block inside its bounding box: skewed real
-    // rooms have overlapping bboxes (e.g. M133/M134), and inset rects
-    // keep neighbouring blocks (and their labels) from colliding.
-    const ix0 = x0 + w * 0.04
-    const iy0 = y0 + h * 0.06
-    const ix1 = x1 - w * 0.04
-    const iy1 = y1 - h * 0.06
+    // Inset the schematic block inside its bounding box with breathing
+    // room on every side: adjacent rooms (rows of touching blocks, the
+    // M122-M124 stack, overlapping bboxes like M133/M134) must never
+    // sit flush against each other or their labels.
+    const ix0 = x0 + w * 0.075
+    const iy0 = y0 + h * 0.1
+    const ix1 = x1 - w * 0.075
+    const iy1 = y1 - h * 0.1
     const iw = ix1 - ix0
     const ih = iy1 - iy0
     const cx = (ix0 + ix1) / 2
@@ -409,16 +409,6 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           <line x1={meta.westX} y1={meta.northY} x2={meta.eastX} y2={meta.northY} className="tv-map-corridor-center" />
           <line x1={meta.westX} y1={meta.northY} x2={meta.westX} y2={meta.southY} className="tv-map-corridor-center" />
           <line x1={meta.eastX} y1={meta.northY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor-center" />
-          {/* Decorative tree clusters in courtyards/margins. */}
-          {FLOOR_TREES[dest.floor]
-            .filter(([x, y]) => x >= cropX - 100 && x <= cropX + cropW + 100 && y >= cropY - 100 && y <= cropY + cropH + 100)
-            .map(([x, y, r], i) => (
-              <g key={i} opacity={0.85}>
-                <circle cx={x} cy={y} r={r} className="tv-map-tree-a" />
-                <circle cx={x + r * 0.55} cy={y + r * 0.25} r={r * 0.72} className="tv-map-tree-b" />
-                <circle cx={x - r * 0.5} cy={y + r * 0.3} r={r * 0.66} className="tv-map-tree-c" />
-              </g>
-            ))}
           {/* Route on the ground plane, drawn before the raised blocks so
               it realistically passes behind them at corners: soft underlay
               glow, solid core, and a bright segment travelling along it. */}

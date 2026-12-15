@@ -455,9 +455,6 @@ h1 span { color: var(--green-deep); }
 .fmap-corridor-center { stroke: #dce9dc; stroke-width: 14; stroke-dasharray: 26 22; opacity: .9; }
 .fmap-pin { fill: #0a8a44; stroke: #fff; }
 .fmap-pin-dot { fill: #fff; }
-.fmap-tree-a { fill: #b9d9b2; }
-.fmap-tree-b { fill: #a3cba0; }
-.fmap-tree-c { fill: #c9e4c0; }
 .fmap-elev-label { font-family: "Segoe UI", Arial, sans-serif; font-weight: 700; fill: #4a6741; letter-spacing: 0.18em; }
 .fmap-waypoint { fill: #fff; stroke: #f97316; }
 .fmap-start-ring { fill: none; stroke: #12b76a; }
@@ -821,12 +818,6 @@ function fitFont(text, w, h) {
   if (f > m) f = Math.max(52, m);
   return Math.round(f);
 }
-const FLOOR_TREES = {
-  grd: [[2100,2980,150],[4180,2980,140],[2100,3680,160],[4200,3680,150],[2500,5150,180],[7000,5200,200],[8800,4900,150],[800,2050,140],[9200,2050,150],[700,4500,160]],
-  "2f": [[2100,2620,150],[4200,2620,140],[2100,3600,150],[6600,2600,140],[8400,3600,150],[800,2000,140],[9000,4600,160],[5000,5000,180]],
-  "3f": [[2100,2910,150],[4200,2910,140],[2100,3890,150],[6600,2890,140],[8400,3890,150],[800,2290,140],[9000,4890,160],[5000,5290,180]],
-  "4f": [[2100,2940,150],[4200,2940,140],[2100,3920,150],[6600,2920,140],[8400,3920,150],[800,2320,140],[9000,4920,160],[5000,5320,180]]
-};
 function renderMap(data) {
   const wrap = document.getElementById("answerMap");
   const dest = resolveMapDest(data);
@@ -936,8 +927,8 @@ function renderMap(data) {
   const blockSvg = (bb, txt, sub, tintKey) => {
     const c = TINTS[tintKey];
     const w0 = bb[2] - bb[0], h0 = bb[3] - bb[1];
-    const ix0 = bb[0] + w0 * 0.04, iy0 = bb[1] + h0 * 0.06;
-    const ix1 = bb[2] - w0 * 0.04, iy1 = bb[3] - h0 * 0.06;
+    const ix0 = bb[0] + w0 * 0.075, iy0 = bb[1] + h0 * 0.1;
+    const ix1 = bb[2] - w0 * 0.075, iy1 = bb[3] - h0 * 0.1;
     const w = ix1 - ix0, h = iy1 - iy0, ccx = (ix0 + ix1) / 2, ccy = (iy0 + iy1) / 2;
     const f = fitFont(txt, w, h);
     const dr = Math.round(Math.max(18, Math.min(34, w * 0.055)));
@@ -974,8 +965,6 @@ function renderMap(data) {
     `<line x1="${meta.westX}" y1="${meta.northY}" x2="${meta.eastX}" y2="${meta.northY}" class="fmap-corridor-center"/>` +
     `<line x1="${meta.westX}" y1="${meta.northY}" x2="${meta.westX}" y2="${meta.southY}" class="fmap-corridor-center"/>` +
     `<line x1="${meta.eastX}" y1="${meta.northY}" x2="${meta.eastX}" y2="${meta.southY}" class="fmap-corridor-center"/>` +
-    (FLOOR_TREES[dest.floor] || []).filter(([x, y]) => x >= cx - 100 && x <= cx + cw + 100 && y >= cy - 100 && y <= cy + ch + 100)
-      .map(([x, y, r]) => `<g opacity="0.85"><circle cx="${x}" cy="${y}" r="${r}" class="fmap-tree-a"/><circle cx="${x + r * 0.55}" cy="${y + r * 0.25}" r="${r * 0.72}" class="fmap-tree-b"/><circle cx="${x - r * 0.5}" cy="${y + r * 0.3}" r="${r * 0.66}" class="fmap-tree-c"/></g>`).join("") +
     `<polyline points="${pts}" class="fmap-route"/>` +
     `<polyline points="${pts}" class="fmap-route-core"/>` +
     `<polyline points="${pts}" class="fmap-route-flow" pathLength="100"/>`;
