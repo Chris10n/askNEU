@@ -145,7 +145,7 @@ export type ExtraBlock = {
  */
 export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
   grd: [
-    { id: 'quadrangle', label: 'Quadrangle', bbox: [1600, 2750, 4450, 3900], tint: 'grey' },
+    { id: 'quadrangle', label: 'Quadrangle', bbox: [1850, 2820, 4380, 3880], tint: 'grey' },
   ],
   '2f': [
     { id: 'multipurpose', label: 'NEU Multi-purpose Hall', bbox: [350, 2450, 1400, 3900], tint: 'grey' },
