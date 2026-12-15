@@ -18,12 +18,14 @@ function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v))
 }
 
-const TINTS: Record<RoomTint | 'dest', { fill: string; stroke: string }> = {
-  dest: { fill: '#ffe3b3', stroke: '#e85d04' },
-  mint: { fill: '#d8efe0', stroke: '#bcd8c6' },
-  pink: { fill: '#fbe1e8', stroke: '#eec3d0' },
-  grey: { fill: '#e7ecef', stroke: '#ccd6dd' },
-  bluegrey: { fill: '#e4ebf0', stroke: '#c3d2dd' },
+// Pseudo-3D shading per tint: light top face, darker south/east sides
+// (extruded toward the viewer), like the isometric reference rendering.
+const TINTS: Record<RoomTint | 'dest', { top: string; south: string; east: string; stroke: string }> = {
+  dest: { top: '#ffce8a', south: '#f5a94b', east: '#e8930c', stroke: '#e85d04' },
+  mint: { top: '#cdeedb', south: '#a9d3bc', east: '#93c3a6', stroke: '#8fb89e' },
+  pink: { top: '#fad9e2', south: '#efb4c6', east: '#e09fb2', stroke: '#d89fb2' },
+  grey: { top: '#e3eaf0', south: '#c2cfda', east: '#afc2d1', stroke: '#a9bccb' },
+  bluegrey: { top: '#dce7ef', south: '#b9ccdb', east: '#a8bcd0', stroke: '#9fb4c8' },
 }
 
 function fitFont(text: string, w: number, h: number) {
@@ -178,13 +180,18 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const startFont = Math.round(clamp((22 * cropW) / boxW, 80, 300))
   const markerR = Math.round(clamp((13 * cropW) / boxW, 48, 150))
   const startDotR = Math.round(clamp((11 * cropW) / boxW, 42, 130))
+  // Extrusion vector (screen-based, ~18px deep) for the 3D block faces.
+  const ex = Math.round(clamp((18 * cropW) / boxW, 26, 130))
+  const ey = Math.round(ex * 1.3)
+  // Destination door rendered on the room's top face (extrusion shift).
+  const doorTop: [number, number] = destBBox ? [door[0] + ex, door[1] - ey] : door
   const destHalfText = Math.round(shortLabel.length * destFont * 0.37)
   const destLabelY = clamp(
-    door[1] > 1400 ? door[1] - destFont * 0.85 : door[1] + destFont * 1.3,
+    doorTop[1] > 1400 ? doorTop[1] - destFont * 0.85 : doorTop[1] + destFont * 1.3,
     cropY + destFont * 1.25,
     cropY + cropH - destFont * 0.45,
   )
-  const destLabelX = clamp(door[0], cropX + destHalfText, cropX + cropW - destHalfText)
+  const destLabelX = clamp(doorTop[0], cropX + destHalfText, cropX + cropW - destHalfText)
 
   const startText = meta.startLabel
   const pillH = Math.round(startFont * 1.45)
@@ -193,14 +200,27 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   // the spot that overlaps the fewest room blocks (e.g. the GRD lobby
   // pill must not bury M125, and must not cover the destination door).
   const pillRects: BBox[] = [
-    ...Object.values(ROOMS[dest.floor]).map((r) => r.bbox),
-    ...FLOOR_EXTRAS[dest.floor].map((e) => e.bbox),
+    ...Object.values(ROOMS[dest.floor]).map(
+      (r): BBox => [r.bbox[0] + ex, r.bbox[1] - ey, r.bbox[2] + ex, r.bbox[3] - ey],
+    ),
+    ...FLOOR_EXTRAS[dest.floor].map(
+      (e): BBox => [e.bbox[0] + ex, e.bbox[1] - ey, e.bbox[2] + ex, e.bbox[3] - ey],
+    ),
   ]
+  // Start dot sits on the elevator block's top face on upper floors
+  // (shifted with the extrusion), on the ground plane at the lobby.
+  const startInsideBlock = pillRects.some(
+    ([x0, y0, x1, y1]) =>
+      meta.start[0] + ex >= x0 && meta.start[0] + ex <= x1 && meta.start[1] - ey >= y0 && meta.start[1] - ey <= y1,
+  )
+  const startPt: [number, number] = startInsideBlock
+    ? [meta.start[0] + ex, meta.start[1] - ey]
+    : meta.start
   const pillCandidates: [number, number][] = [
-    [meta.start[0] - startPillW / 2, meta.start[1] - pillH - 220 * u - 60],
-    [meta.start[0] - startPillW / 2, meta.start[1] + startDotR + 180 * u + 40],
-    [meta.start[0] - startPillW - 160 * u - 60, meta.start[1] - pillH / 2],
-    [meta.start[0] + 160 * u + 60, meta.start[1] - pillH / 2],
+    [startPt[0] - startPillW / 2, startPt[1] - pillH - 220 * u - 60],
+    [startPt[0] - startPillW / 2, startPt[1] + startDotR + 180 * u + 40],
+    [startPt[0] - startPillW - 160 * u - 60, startPt[1] - pillH / 2],
+    [startPt[0] + 160 * u + 60, startPt[1] - pillH / 2],
   ]
   let startPillX = 0
   let startPillY = 0
@@ -274,26 +294,44 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const showSub =
       !!displaySub && iw >= 420 && subFont >= 52 && subFont * ((size?.w ?? 1000) / cropW) >= 10
     const tinyFont = Math.round(clamp((11 * cropW) / boxW, 72, 210))
+    const labelCx = cx + ex
+    const labelCy = cy - ey
+    const sw = tint === 'dest' ? 26 : 14
     return (
       <g key={key}>
+        {/* Pseudo-3D extrusion: east + south side faces, then the top face. */}
+        <polygon
+          points={`${ix1},${iy0} ${ix1 + ex},${iy0 - ey} ${ix1 + ex},${iy1 - ey} ${ix1},${iy1}`}
+          fill={colors.east}
+          stroke={colors.stroke}
+          strokeWidth={sw}
+          strokeLinejoin="round"
+        />
+        <polygon
+          points={`${ix0},${iy1} ${ix1},${iy1} ${ix1 + ex},${iy1 - ey} ${ix0 + ex},${iy1 - ey}`}
+          fill={colors.south}
+          stroke={colors.stroke}
+          strokeWidth={sw}
+          strokeLinejoin="round"
+        />
         <rect
-          x={ix0}
-          y={iy0}
+          x={ix0 + ex}
+          y={iy0 - ey}
           width={iw}
           height={ih}
           rx={Math.min(90, ih * 0.18)}
-          fill={colors.fill}
+          fill={colors.top}
           stroke={colors.stroke}
-          strokeWidth={tint === 'dest' ? 26 : 14}
+          strokeWidth={sw}
         />
         {tiny ? (
           <text
             x={clamp(
-              cx,
+              labelCx,
               cropX + (displayLabel.length * tinyFont * 0.62) / 2 + 40,
               cropX + cropW - (displayLabel.length * tinyFont * 0.62) / 2 - 40,
             )}
-            y={iy0 - tinyFont * 0.55}
+            y={iy0 - ey - tinyFont * 0.55}
             textAnchor="middle"
             className="tv-map-room-label tv-map-room-label--tiny"
             style={{ fontSize: tinyFont, strokeWidth: Math.round(tinyFont * 0.18) }}
@@ -303,8 +341,8 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
         ) : (
           <>
             <text
-              x={cx}
-              y={showSub ? cy - font * 0.18 : cy + font * 0.36}
+              x={labelCx}
+              y={showSub ? labelCy - font * 0.18 : labelCy + font * 0.36}
               textAnchor="middle"
               className="tv-map-room-label"
               style={{ fontSize: font }}
@@ -313,8 +351,8 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
             </text>
             {showSub && (
               <text
-                x={cx}
-                y={cy + font * 0.62}
+                x={labelCx}
+                y={labelCy + font * 0.62}
                 textAnchor="middle"
                 className="tv-map-room-sub"
                 style={{ fontSize: Math.round(subFont) }}
@@ -324,7 +362,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
             )}
           </>
         )}
-        <circle cx={cx} cy={iy1 + 4} r={doorR} className="tv-map-door-dot" />
+        <circle cx={cx + ex * 0.5} cy={iy1 - ey * 0.5} r={doorR} className="tv-map-door-dot" />
         <title>
           {id}
         </title>
@@ -342,6 +380,9 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       >
         <svg viewBox={`${cropX} ${cropY} ${cropW} ${cropH}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <rect x={cropX} y={cropY} width={cropW} height={cropH} fill="#ffffff" />
+          {/* Route on the ground plane, drawn before the raised blocks so
+              it realistically passes behind them at corners. */}
+          <polyline points={polyline} className="tv-map-route" />
           {FLOOR_EXTRAS[dest.floor]
             .filter(
               (e) =>
@@ -397,17 +438,16 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               {l.text}
             </text>
           ))}
-          <polyline points={polyline} className="tv-map-route" />
-          {/* Destination marker + pulsing ring */}
-          <circle cx={door[0]} cy={door[1]} r={markerR} className="tv-map-pulse" />
-          <circle cx={door[0]} cy={door[1]} r={markerR} className="tv-map-marker" />
+          {/* Destination marker + pulsing ring (on the top face) */}
+          <circle cx={doorTop[0]} cy={doorTop[1]} r={markerR} className="tv-map-pulse" />
+          <circle cx={doorTop[0]} cy={doorTop[1]} r={markerR} className="tv-map-marker" />
           {!destBBox && (
             <text x={destLabelX} y={destLabelY} textAnchor="middle" className="tv-map-label-dest" style={{ fontSize: destFont }}>
               {shortLabel}
             </text>
           )}
           {/* You-Are-Here marker + pill */}
-          <circle cx={meta.start[0]} cy={meta.start[1]} r={startDotR} className="tv-map-start-dot" />
+          <circle cx={startPt[0]} cy={startPt[1]} r={startDotR} className="tv-map-start-dot" />
           <rect x={startPillX} y={startPillY} width={startPillW} height={pillH} rx={pillH / 2} className="tv-map-start-pill" />
           <text
             x={startPillX + startPillW / 2}

@@ -782,11 +782,11 @@ const ROOM_NAMES = {
   "4f": { M210: "OSD Office", M213: "CICS Dean’s Office", M216: "CCR Dean’s Office" }
 };
 const TINTS = {
-  dest: { fill: "#ffe3b3", stroke: "#e85d04" },
-  mint: { fill: "#d8efe0", stroke: "#bcd8c6" },
-  pink: { fill: "#fbe1e8", stroke: "#eec3d0" },
-  grey: { fill: "#e7ecef", stroke: "#ccd6dd" },
-  bluegrey: { fill: "#e4ebf0", stroke: "#c3d2dd" }
+  dest: { top: "#ffce8a", south: "#f5a94b", east: "#e8930c", stroke: "#e85d04" },
+  mint: { top: "#cdeedb", south: "#a9d3bc", east: "#93c3a6", stroke: "#8fb89e" },
+  pink: { top: "#fad9e2", south: "#efb4c6", east: "#e09fb2", stroke: "#d89fb2" },
+  grey: { top: "#e3eaf0", south: "#c2cfda", east: "#afc2d1", stroke: "#a9bccb" },
+  bluegrey: { top: "#dce7ef", south: "#b9ccdb", east: "#a8bcd0", stroke: "#9fb4c8" }
 };
 function roomTint(id) {
   if (/^CR\b/i.test(id)) return "bluegrey";
@@ -871,20 +871,26 @@ function renderMap(data) {
   const startFont = Math.round(Math.max(80, Math.min(300, (22 * cw) / scrW)));
   const markerR = Math.round(Math.max(48, Math.min(150, (13 * cw) / scrW)));
   const startDotR = Math.round(Math.max(42, Math.min(130, (11 * cw) / scrW)));
+  const ex = Math.round(Math.max(26, Math.min(130, (18 * cw) / scrW)));
+  const ey = Math.round(ex * 1.3);
+  const doorTop = destRect ? [door[0] + ex, door[1] - ey] : door;
+  const startInsideBlock = allRects.some(([rx0, ry0, rx1, ry1]) => meta.start[0] >= rx0 && meta.start[0] <= rx1 && meta.start[1] >= ry0 && meta.start[1] <= ry1);
+  const startPt = startInsideBlock ? [meta.start[0] + ex, meta.start[1] - ey] : meta.start;
   const pillH = Math.round(startFont * 1.45);
   const pillW = Math.round(meta.startLabel.length * startFont * 0.62 + startFont * 1.1);
   const pillCands = [
-    [meta.start[0] - pillW / 2, meta.start[1] - pillH - 220 * u - 60],
-    [meta.start[0] - pillW / 2, meta.start[1] + startDotR + 180 * u + 40],
-    [meta.start[0] - pillW - 160 * u - 60, meta.start[1] - pillH / 2],
-    [meta.start[0] + 160 * u + 60, meta.start[1] - pillH / 2]
+    [startPt[0] - pillW / 2, startPt[1] - pillH - 220 * u - 60],
+    [startPt[0] - pillW / 2, startPt[1] + startDotR + 180 * u + 40],
+    [startPt[0] - pillW - 160 * u - 60, startPt[1] - pillH / 2],
+    [startPt[0] + 160 * u + 60, startPt[1] - pillH / 2]
   ];
+  const shiftedRects = allRects.map(([rx0, ry0, rx1, ry1]) => [rx0 + ex, ry0 - ey, rx1 + ex, ry1 - ey]);
   let pillX = 0, pillY = 0, bestPillScore = Infinity;
   for (const [candX, candY] of pillCands) {
     const x = Math.max(cx + 60, Math.min(cx + cw - pillW - 60, candX));
     const y = Math.max(cy + 60, Math.min(cy + ch - pillH - 60, candY));
     let score = 0;
-    for (const [rx0, ry0, rx1, ry1] of allRects) {
+    for (const [rx0, ry0, rx1, ry1] of shiftedRects) {
       const ox = Math.min(x + pillW, rx1) - Math.max(x, rx0);
       const oy = Math.min(y + pillH, ry1) - Math.max(y, ry0);
       if (ox > 0 && oy > 0) score += ox * oy;
@@ -892,8 +898,8 @@ function renderMap(data) {
     if (score < bestPillScore) { bestPillScore = score; pillX = x; pillY = y; }
   }
   const labelHalf = label.length * destFont * 0.37;
-  const labelX = Math.max(cx + labelHalf, Math.min(cx + cw - labelHalf, door[0]));
-  const labelY = Math.max(cy + destFont * 1.25, Math.min(cy + ch - destFont * 0.45, door[1] > 1400 ? door[1] - destFont * 0.85 : door[1] + destFont * 1.3));
+  const labelX = Math.max(cx + labelHalf, Math.min(cx + cw - labelHalf, doorTop[0]));
+  const labelY = Math.max(cy + destFont * 1.25, Math.min(cy + ch - destFont * 0.45, doorTop[1] > 1400 ? doorTop[1] - destFont * 0.85 : doorTop[1] + destFont * 1.3));
   const box = document.getElementById("fmapBox");
   box.style.setProperty("--map-ar", `${cw / ch}`);
   box.style.aspectRatio = `${cw} / ${ch}`;
@@ -916,14 +922,18 @@ function renderMap(data) {
     const boxW = (document.getElementById("fmapBox")?.clientWidth || 1000);
     const showSub = !!dispSub && w >= 420 && subFont >= 52 && subFont * (boxW / cw) >= 10;
     const tinyFont = Math.round(Math.max(72, Math.min(210, (11 * cw) / boxW)));
-    return `<rect x="${ix0}" y="${iy0}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="${c.fill}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}"/>` +
+    const lcX = ccx + ex, lcY = ccy - ey;
+    return `<polygon points="${ix1},${iy0} ${ix1 + ex},${iy0 - ey} ${ix1 + ex},${iy1 - ey} ${ix1},${iy1}" fill="${c.east}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}" stroke-linejoin="round"/>` +
+      `<polygon points="${ix0},${iy1} ${ix1},${iy1} ${ix1 + ex},${iy1 - ey} ${ix0 + ex},${iy1 - ey}" fill="${c.south}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}" stroke-linejoin="round"/>` +
+      `<rect x="${ix0 + ex}" y="${iy0 - ey}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="${c.top}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}"/>` +
       (tiny
-        ? `<text x="${Math.max(cx + (dispLabel.length * tinyFont * 0.62) / 2 + 40, Math.min(cx + cw - (dispLabel.length * tinyFont * 0.62) / 2 - 40, ccx))}" y="${iy0 - tinyFont * 0.55}" text-anchor="middle" class="fmap-room-label fmap-room-label--tiny" style="font-size:${tinyFont}px;stroke-width:${Math.round(tinyFont * 0.18)}px">${esc(dispLabel)}</text>`
-        : `<text x="${ccx}" y="${showSub ? ccy - f * 0.18 : ccy + f * 0.36}" text-anchor="middle" class="fmap-room-label" style="font-size:${f}px">${esc(dispLabel)}</text>` +
-          (showSub ? `<text x="${ccx}" y="${ccy + f * 0.62}" text-anchor="middle" class="fmap-room-sub" style="font-size:${Math.round(subFont)}px">${esc(dispSub)}</text>` : "")) +
-      `<circle cx="${ccx}" cy="${iy1 + 4}" r="${dr}" class="fmap-door-dot"/>`;
+        ? `<text x="${Math.max(cx + (dispLabel.length * tinyFont * 0.62) / 2 + 40, Math.min(cx + cw - (dispLabel.length * tinyFont * 0.62) / 2 - 40, lcX))}" y="${iy0 - ey - tinyFont * 0.55}" text-anchor="middle" class="fmap-room-label fmap-room-label--tiny" style="font-size:${tinyFont}px;stroke-width:${Math.round(tinyFont * 0.18)}px">${esc(dispLabel)}</text>`
+        : `<text x="${lcX}" y="${showSub ? lcY - f * 0.18 : lcY + f * 0.36}" text-anchor="middle" class="fmap-room-label" style="font-size:${f}px">${esc(dispLabel)}</text>` +
+          (showSub ? `<text x="${lcX}" y="${lcY + f * 0.62}" text-anchor="middle" class="fmap-room-sub" style="font-size:${Math.round(subFont)}px">${esc(dispSub)}</text>` : "")) +
+      `<circle cx="${ccx + ex * 0.5}" cy="${iy1 - ey * 0.5}" r="${dr}" class="fmap-door-dot"/>`;
   };
-  let roomsSvg = `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="#ffffff"/>`;
+  let roomsSvg = `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="#ffffff"/>` +
+    `<polyline points="${pts}" class="fmap-route"/>`;
   const fullyInside = (bb) => bb[0] >= cx - 40 && bb[2] <= cx + cw + 40 && bb[1] >= cy - 40 && bb[3] <= cy + ch + 40;
   for (const e of FLOOR_EXTRAS[dest.floor] || []) {
     if (!fullyInside(e.bbox)) continue;
@@ -941,11 +951,10 @@ function renderMap(data) {
   box.innerHTML =
     `<svg viewBox="${cx} ${cy} ${cw} ${ch}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
     roomsSvg + corrSvg +
-    `<polyline points="${pts}" class="fmap-route"/>` +
-    `<circle cx="${door[0]}" cy="${door[1]}" r="${markerR}" class="fmap-pulse"/>` +
-    `<circle cx="${door[0]}" cy="${door[1]}" r="${markerR}" class="fmap-marker"/>` +
+    `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${markerR}" class="fmap-pulse"/>` +
+    `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${markerR}" class="fmap-marker"/>` +
     (destRect ? "" : `<text x="${labelX}" y="${labelY}" text-anchor="middle" class="fmap-label-dest" style="font-size:${destFont}px">${esc(label)}</text>`) +
-    `<circle cx="${meta.start[0]}" cy="${meta.start[1]}" r="${startDotR}" class="fmap-start-dot"/>` +
+    `<circle cx="${startPt[0]}" cy="${startPt[1]}" r="${startDotR}" class="fmap-start-dot"/>` +
     `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="${pillH / 2}" class="fmap-start-pill"/>` +
     `<text x="${pillX + pillW / 2}" y="${pillY + pillH * 0.72}" text-anchor="middle" class="fmap-start-text" style="font-size:${startFont}px">${esc(meta.startLabel)}</text>` +
     `</svg>`;
