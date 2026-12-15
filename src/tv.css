@@ -628,6 +628,183 @@
 /* Alternate step numbers green / red. */
 .tv-steps li:nth-child(even) b { background: var(--red); }
 
+/* ---------- floor-map navigation (inside the answer card) ---------- */
+
+.tv-map-wrap {
+  padding: 0 clamp(20px, 2.6vw, 40px) clamp(20px, 2.6vw, 36px);
+}
+
+.tv-map-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: clamp(10px, 1.2vw, 16px);
+  color: var(--green-deep);
+  font-size: clamp(15px, 1.3vw, 21px);
+  font-weight: 700;
+}
+
+.tv-map-pin {
+  display: inline-flex;
+  color: var(--red);
+}
+
+.tv-map-pin svg {
+  width: clamp(20px, 1.8vw, 28px);
+  height: clamp(20px, 1.8vw, 28px);
+}
+
+.tv-map-floor {
+  margin-left: auto;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--green-deep);
+  color: #fff;
+  font-size: clamp(12px, 1vw, 16px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tv-map {
+  position: relative;
+  /* Height-capped via the crop aspect ratio (set inline as --map-ar) so
+     the whole plan stays visible on screen without scrolling. */
+  width: min(100%, calc(30vh * var(--map-ar, 2.4)));
+  margin-inline: auto;
+  aspect-ratio: var(--map-ar, 9934 / 7017);
+  overflow: hidden;
+  border: 1.5px solid rgba(4, 108, 58, 0.28);
+  border-radius: clamp(12px, 1.4vw, 20px);
+  background: #fff;
+}
+
+.tv-map > img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: auto;
+}
+
+/* With a map, the card drops its side icon column and tightens spacing
+   so text + steps + map fit the stage height. */
+.tv-card--with-map .tv-card-body {
+  grid-template-columns: 1fr;
+  gap: 0;
+  padding-bottom: clamp(10px, 1.2vw, 16px);
+}
+
+.tv-card--with-map .tv-card-icon {
+  display: none;
+}
+
+.tv-card--with-map .tv-map-wrap {
+  padding-top: 0;
+}
+
+/* Compact type/spacing when a map is present so card + map fit the
+   stage height on a 1080p TV (and smaller lobby panels). */
+.tv-card--with-map .tv-card-body {
+  padding: clamp(14px, 1.6vw, 22px) clamp(20px, 2.6vw, 40px) clamp(8px, 1vw, 12px);
+}
+
+.tv-card--with-map .tv-card-content h3 {
+  font-size: clamp(20px, 1.8vw, 28px);
+  margin-bottom: 6px;
+}
+
+.tv-card--with-map .tv-card-text {
+  font-size: clamp(16px, 1.35vw, 21px);
+  line-height: 1.4;
+}
+
+.tv-card--with-map .tv-steps {
+  margin-top: 10px;
+  gap: 8px;
+}
+
+.tv-card--with-map .tv-steps li {
+  font-size: clamp(14px, 1.2vw, 18px);
+}
+
+.tv-card--with-map .tv-map-head {
+  margin-bottom: 8px;
+}
+
+.tv-map > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tv-map-highlight {
+  fill: rgba(232, 93, 4, 0.38);
+  stroke: #e85d04;
+  stroke-width: 26;
+}
+
+.tv-map-route {
+  fill: none;
+  stroke: #e85d04;
+  stroke-width: 54;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 120 80;
+  animation: tv-route-march 1.1s linear infinite;
+}
+
+/* Marching dashes: the route keeps "flowing" toward the destination. */
+@keyframes tv-route-march {
+  to { stroke-dashoffset: -200; }
+}
+
+.tv-map-marker {
+  fill: #e85d04;
+  stroke: #fff;
+  stroke-width: 22;
+}
+
+.tv-map-pulse {
+  fill: none;
+  stroke: #e85d04;
+  stroke-width: 26;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tv-map-pulse 1.6s ease-out infinite;
+}
+
+@keyframes tv-map-pulse {
+  0% { transform: scale(1); opacity: 0.75; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+.tv-map-start-dot {
+  fill: var(--green-dark);
+  stroke: #fff;
+  stroke-width: 22;
+}
+
+.tv-map-start-pill {
+  fill: var(--green-deep);
+}
+
+.tv-map-start-text {
+  font-family: Poppins, 'Segoe UI', Arial, sans-serif;
+  font-size: 290px;
+  font-weight: 700;
+  fill: #fff;
+}
+
+.tv-map-label-dest {
+  font-family: Poppins, 'Segoe UI', Arial, sans-serif;
+  font-size: 330px;
+  font-weight: 800;
+  fill: #9a3b00;
+  stroke: #fff;
+  stroke-width: 34;
+  paint-order: stroke;
+}
+
 /* ---------- footer ---------- */
 
 .tv-foot {
@@ -738,7 +915,9 @@
   .tv-sound.blocked,
   .tv-dot.processing,
   .tv-dots-loader i,
-  .tv-card {
+  .tv-card,
+  .tv-map-route,
+  .tv-map-pulse {
     animation: none;
   }
 }

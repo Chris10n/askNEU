@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import FloorMap from './FloorMapView'
+import { FLOOR_META, findMapDestination } from './floorMap'
 import './tv.css'
 
 type TvState = 'idle' | 'thinking' | 'answer' | 'referral'
@@ -19,6 +21,8 @@ type DisplayOverride = {
   text?: string
   steps?: string[]
   icon?: string
+  /** Room/office lookup for the floor-map navigation view, e.g. "M106". */
+  room?: string
 }
 
 declare global {
@@ -494,7 +498,25 @@ export default function TvScreen() {
     : showNoMatch
       ? "Sorry, I couldn't find an answer. Please try asking the Information Desk on the 2nd Floor."
       : message?.answer || ''
-  const answerSteps = override ? override.steps || [] : officeSteps
+  // Floor-map navigation: when the finished turn is about a room/office,
+  // show the highlighted floor plan with the route from "You Are Here".
+  const mapDest =
+    (state === 'answer' || state === 'referral') && !showNoMatch
+      ? findMapDestination({
+          officeName: override ? undefined : message?.office?.name,
+          officeRoom: override?.room ?? message?.office?.room,
+          question: answerTitle,
+          answerText,
+        })
+      : undefined
+  const routeStep = mapDest
+    ? `Follow the orange dashed route from “You Are Here” to ${mapDest.label}.`
+    : ''
+  const answerSteps = override
+    ? override.steps || (mapDest ? [routeStep] : [])
+    : mapDest
+      ? [routeStep, ...officeSteps]
+      : officeSteps
 
   return (
     <div className="tv">
@@ -617,7 +639,7 @@ export default function TvScreen() {
         )}
 
         {(state === 'answer' || state === 'referral') && !showFallback && !showNoMatch && !fallbackExpired && (
-          <article className={turnClass(answerText)}>
+          <article className={`${turnClass(answerText)}${mapDest ? ' tv-card--with-map' : ''}`}>
             <div className="tv-card-head">
               <span className="tv-card-symbol" aria-hidden="true">
                 <AnswerGlyph icon={answerIcon} referral={state === 'referral'} />
@@ -648,6 +670,18 @@ export default function TvScreen() {
                 )}
               </div>
             </div>
+            {mapDest && (
+              <div className="tv-map-wrap">
+                <div className="tv-map-head">
+                  <span className="tv-map-pin" aria-hidden="true">
+                    <PinIcon />
+                  </span>
+                  <span>{mapDest.label}</span>
+                  <span className="tv-map-floor">{FLOOR_META[mapDest.floor].label}</span>
+                </div>
+                <FloorMap dest={mapDest} />
+              </div>
+            )}
           </article>
         )}
       </main>

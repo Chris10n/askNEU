@@ -416,6 +416,55 @@ h1 span { color: var(--green-deep); }
 /* Alternate step numbers green / red. */
 .steps li:nth-child(even) b { background: var(--red); }
 
+/* Floor-map navigation (shown when the answer is about a room). */
+.fmap-wrap { padding: 0 clamp(24px, 3vw, 42px) clamp(24px, 3vw, 42px); }
+.fmap-head {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 14px; color: var(--green-deep);
+  font-size: clamp(15px, 1.3vw, 21px); font-weight: 700;
+}
+.fmap-floor {
+  margin-left: auto; padding: 6px 14px; border-radius: 999px;
+  background: var(--green-deep); color: #fff;
+  font-size: clamp(12px, 1vw, 16px); font-weight: 700; white-space: nowrap;
+}
+.fmap {
+  position: relative; margin-inline: auto;
+  width: min(100%, calc(30vh * var(--map-ar, 2.4)));
+  aspect-ratio: var(--map-ar, 9934 / 7017);
+  overflow: hidden; background: #fff;
+  border: 1.5px solid rgba(4,108,58,.28); border-radius: 16px;
+}
+.fmap > img { position: absolute; left: 0; top: 0; height: auto; }
+.fmap > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fmap-highlight { fill: rgba(232,93,4,.38); stroke: #e85d04; stroke-width: 26; }
+.fmap-route {
+  fill: none; stroke: #e85d04; stroke-width: 54;
+  stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 120 80; animation: fmap-march 1.1s linear infinite;
+}
+@keyframes fmap-march { to { stroke-dashoffset: -200; } }
+.fmap-marker { fill: #e85d04; stroke: #fff; stroke-width: 22; }
+.fmap-pulse {
+  fill: none; stroke: #e85d04; stroke-width: 26;
+  transform-box: fill-box; transform-origin: center;
+  animation: fmap-pulse 1.6s ease-out infinite;
+}
+@keyframes fmap-pulse {
+  0% { transform: scale(1); opacity: .75; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+.fmap-start-dot { fill: var(--green-dark); stroke: #fff; stroke-width: 22; }
+.fmap-start-pill { fill: var(--green-deep); }
+.fmap-start-text { font-family: "Segoe UI", Arial, sans-serif; font-size: 290px; font-weight: 700; fill: #fff; }
+.fmap-label-dest {
+  font-family: "Segoe UI", Arial, sans-serif; font-size: 330px; font-weight: 800;
+  fill: #9a3b00; stroke: #fff; stroke-width: 30; paint-order: stroke;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fmap-route, .fmap-pulse { animation: none; }
+}
+
 .answer-head .symbol svg,
 .answer-icon svg {
   fill: none;
@@ -579,6 +628,12 @@ footer {
 
       </div>
     </div>
+
+    <!-- FLOOR-MAP NAVIGATION (shown when the answer names a room) -->
+    <div class="fmap-wrap" id="answerMap" style="display:none">
+      <div class="fmap-head"><span id="answerMapLabel"></span><span class="fmap-floor" id="answerMapFloor"></span></div>
+      <div class="fmap" id="fmapBox"></div>
+    </div>
   </section>
 
 </main>
@@ -615,6 +670,7 @@ function setProcessing(question) {
   listeningView.style.display = "none";
   welcomeHint.style.display = "none";
   processingView.style.display = "flex";
+  hideMap();
 
   statusPill.classList.add("processing");
   document.getElementById("statusText")
@@ -631,6 +687,7 @@ function setListening() {
   welcomeHint.style.display = "flex";
   welcomeHint.style.flexDirection = "column";
   welcomeHint.style.alignItems = "center";
+  hideMap();
   statusPill.classList.remove("processing");
 
   document.getElementById("statusText")
@@ -650,6 +707,97 @@ function glyphFor(icon) {
   if (icon === "🏢" || icon === "building") return GLYPH_SVGS.building;
   return GLYPH_SVGS.info;
 }
+
+/* ---- Floor-map navigation (standalone mirror of the React /tv map) ---- */
+const FLOOR_META = {
+  grd: { label: "Ground Floor", file: "grd", start: [5150, 4700], startLabel: "You Are Here • Lobby", southY: 3750, northY: 2750, westX: 1300, eastX: 7800, idDigit: "1", crop: [200, 1850, 9550, 3950] },
+  "2f": { label: "2nd Floor", file: "2f", start: [4274, 3551], startLabel: "You Are Here • Elevator", southY: 3800, northY: 2330, westX: 1280, eastX: 8950, idDigit: "2", crop: [200, 1550, 9550, 3200] },
+  "3f": { label: "3rd Floor", file: "3f", start: [4245, 3841], startLabel: "You Are Here • Elevator", southY: 4080, northY: 2640, westX: 1280, eastX: 8950, idDigit: "2", crop: [200, 1850, 9550, 3200] },
+  "4f": { label: "4th Floor", file: "4f", start: [4245, 3868], startLabel: "You Are Here • Elevator", southY: 4105, northY: 2670, westX: 1280, eastX: 8950, idDigit: "2", crop: [200, 1880, 9550, 3200] }
+};
+const FLOOR_BOXES = {"grd":{"M134":[806,3276,385,604],"M133":[420,3276,450,604],"M132":[518,2474,754,579],"M131":[1326,2612,766,441],"M128":[1518,3052,539,224],"M125":[4567,4871,421,582],"M124":[6391,3239,385,302],"M123":[6383,2995,381,241],"M122":[6376,2756,379,239],"M121":[6961,2759,414,968],"M120":[6593,2283,484,326],"M119":[6125,2283,480,326],"M118":[5658,2283,475,326],"M117":[3673,2144,711,324],"M116":[3201,2144,482,325],"M115":[2729,2145,487,324],"M114":[2260,2145,490,324],"M113":[1790,2146,494,324],"M112":[1637,3880,516,343],"CR F NE":[8464,2174,220,291],"CR M SE":[8620,4022,231,310],"M111":[2127,3879,513,344],"M110":[2618,3879,509,344],"M109":[3111,3879,504,344],"M108":[3603,3879,501,344],"M107":[4095,3879,496,343],"M106":[5676,3878,496,344],"M105":[6163,3878,500,344],"M104":[6655,3878,504,344],"M103":[7143,3878,508,344],"M102":[7629,3877,512,344],"M101":[8117,3877,516,344],"Elevator":[4369,3542,117,87],"DISD":[7061,2282,1436,326],"Comms":[8190,2757,1325,970],"Canteen":[4593,2467,1078,1261]},"2f":{"Elevator 2nd":[4211,3502,127,99],"M231":[5584,3896,537,389],"M230":[6106,3896,538,390],"M229":[6622,3896,544,390],"M228":[7139,3896,550,390],"M227":[7655,3896,553,390],"M226":[8169,3896,567,390],"M221":[7982,2064,540,361],"CR F NE":[8469,1963,223,314],"CR F NW":[1322,1807,218,312],"CR M SE":[8712,4057,238,345],"M220":[7496,2064,525,361],"M219":[7008,2064,519,361],"M218":[6522,2064,511,361],"M217":[6034,2064,508,361],"M216":[5538,2064,510,361],"M215":[4936,1904,415,359],"M214":[4449,1904,489,359],"M213":[3956,1904,492,359],"M212":[3467,1904,498,359],"M211":[2974,1904,508,359],"M210":[2480,1904,514,359],"M208":[1460,2927,313,257],"M208 ?":[1496,1904,524,359],"M209A&B":[1989,1904,519,359],"M207B":[1486,2446,331,481],"M207A":[1408,3184,342,516],"M206":[1289,3894,558,390],"M205":[1813,3894,550,390],"M204":[2335,3894,544,390],"M203":[2857,3895,538,389],"M202":[3379,3895,532,389],"M201":[3901,3895,534,390]},"3f":{"Elevator 2nd":[4182,3792,127,98],"M231":[5572,4184,537,389],"M230":[6093,4184,537,389],"M229":[6608,4184,544,389],"M228":[7124,4185,550,389],"M227":[7640,4185,553,389],"M226":[8153,4185,567,389],"M221":[7963,2356,541,361],"CR F NE":[8449,2255,224,313],"CR F NW":[1314,2100,216,311],"CR M SE":[8696,4345,239,341],"M220":[7478,2356,525,361],"M219":[6991,2356,519,361],"M218":[6506,2356,510,360],"M217":[6018,2356,508,360],"M216":[5523,2356,510,360],"M215":[4922,2196,415,359],"M214":[4436,2196,488,359],"M213":[3943,2196,491,359],"M212":[3455,2196,497,358],"M211":[2963,2196,507,358],"M210":[2470,2196,512,358],"M208":[1453,3217,312,257],"M208 ?":[1487,2196,523,358],"M209A&B":[1979,2196,518,358],"M207B":[1478,2737,330,480],"M207A":[1402,3474,340,515],"M206":[1283,4183,557,388],"M205":[1807,4183,548,389],"M204":[2328,4183,542,389],"M203":[2849,4183,537,389],"M202":[3370,4183,531,389],"M201":[3891,4184,533,388]},"4f":{"Elevator 2nd":[4182,3819,127,99],"M231":[5572,4212,537,389],"M230":[6093,4212,537,389],"M229":[6608,4212,544,389],"M228":[7124,4212,550,389],"M227":[7640,4212,553,389],"M226":[8153,4213,567,389],"M221":[7963,2383,541,361],"CR F NE":[8449,2283,224,313],"CR F NW":[1314,2127,216,311],"CR M SE":[8696,4373,239,341],"M220":[7478,2383,525,361],"M219":[6991,2383,519,361],"M218":[6506,2383,510,361],"M217":[6018,2383,508,361],"M216":[5523,2383,510,361],"M215":[4922,2224,415,358],"M214":[4436,2224,488,358],"M213":[3943,2224,491,358],"M212":[3455,2224,497,358],"M211":[2963,2224,507,358],"M210":[2470,2224,512,358],"M208":[1453,3245,312,257],"M208 ?":[1487,2224,523,358],"M209A&B":[1979,2224,518,358],"M207B":[1478,2765,330,480],"M207A":[1402,3502,340,514],"M206":[1283,4210,557,389],"M205":[1807,4210,548,389],"M204":[2328,4211,542,388],"M203":[2849,4211,537,389],"M202":[3370,4211,531,389],"M201":[3891,4211,533,389]}};
+const NAMED_PINS = [
+  { keys: ["clinic"], floor: "2f", label: "University Clinic", code: "M235", pin: [4750, 2880] },
+  { keys: ["registrar"], floor: "2f", label: "Registrar’s Office", pin: [5200, 2980] },
+  { keys: ["multimedia"], floor: "3f", label: "Multimedia Office", code: "335", pin: [6900, 3050] },
+  { keys: ["gymnasium"], floor: "4f", label: "NEU Gymnasium", pin: [950, 3350] },
+  { keys: ["university hall"], floor: "4f", label: "University Hall", pin: [8900, 3350] },
+  { keys: ["multi-purpose", "multipurpose"], floor: "2f", label: "NEU Multi-purpose Hall", pin: [1050, 3200] },
+  { keys: ["arts and sciences", "cas dean"], floor: "3f", label: "CAS Dean’s Office", code: "M325", box: ["3f", "M226"] }
+];
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+function resolveMapDest(data) {
+  const texts = [data.title, data.text, data.room].filter(Boolean).join(" ").toLowerCase();
+  for (const n of NAMED_PINS) {
+    if (n.keys.some((k) => texts.includes(k))) return n;
+  }
+  const m = (String(data.room || "") + " " + texts).match(/\bM?\s?(\d{3})\b/i);
+  if (!m) return null;
+  const digits = m[1];
+  const floor = texts.includes("2nd") ? "2f" : texts.includes("3rd") ? "3f"
+    : texts.includes("4th") ? "4f" : texts.includes("ground") || texts.includes("1st") ? "grd"
+    : { "1": "grd", "2": "2f", "3": "3f", "4": "4f" }[digits[0]];
+  if (!floor) return null;
+  const box = FLOOR_BOXES[floor] || {};
+  const cand = "M" + FLOOR_META[floor].idDigit + digits.slice(-2);
+  const key = Object.keys(box).find((k) => k.toUpperCase() === cand)
+    || Object.keys(box).find((k) => k.toUpperCase() === ("M" + digits));
+  if (!key) return null;
+  return { floor, code: digits, box: [floor, key] };
+}
+function doorRoute(meta, door) {
+  const pts = [meta.start, [meta.start[0], meta.southY]];
+  if (door[1] < meta.northY + 350) {
+    const vx = door[0] < 5100 ? meta.westX : meta.eastX;
+    pts.push([vx, meta.southY], [vx, meta.northY], [door[0], meta.northY]);
+  } else {
+    pts.push([door[0], meta.southY]);
+  }
+  pts.push(door);
+  return pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]);
+}
+function renderMap(data) {
+  const wrap = document.getElementById("answerMap");
+  const dest = resolveMapDest(data);
+  if (!dest) { wrap.style.display = "none"; return; }
+  const meta = FLOOR_META[dest.floor];
+  let door, highlight = "";
+  if (dest.box) {
+    const b = FLOOR_BOXES[dest.box[0]][dest.box[1]];
+    highlight = `<rect class="fmap-highlight" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" rx="18"/>`;
+    door = (b[1] + b[3] / 2) < meta.northY + 350 ? [b[0] + b[2] / 2, b[1] + b[3]] : [b[0] + b[2] / 2, b[1]];
+  } else {
+    door = dest.pin;
+  }
+  const pts = doorRoute(meta, door).map((p) => p.map(Math.round).join(",")).join(" ");
+  const label = dest.code ? `Room ${dest.code}` : dest.label;
+  document.getElementById("answerMapLabel").textContent = dest.label || label;
+  document.getElementById("answerMapFloor").textContent = meta.label;
+  const pillW = meta.startLabel.length * 168 + 300;
+  const pillX = Math.max(60, Math.min(9934 - pillW - 60, meta.start[0] - pillW / 2));
+  const pillY = Math.max(80, meta.start[1] - 520);
+  const labelX = Math.max(950, Math.min(9934 - 950, door[0]));
+  const labelY = door[1] > 1400 ? door[1] - 280 : door[1] + 430;
+  const [cx, cy, cw, ch] = meta.crop;
+  const box = document.getElementById("fmapBox");
+  box.style.setProperty("--map-ar", `${cw / ch}`);
+  box.style.aspectRatio = `${cw} / ${ch}`;
+  box.innerHTML =
+    `<img src="floors/${meta.file}.svg" alt="" style="width:${(9934 / cw) * 100}%;transform:translate(${-(cx / 9934) * 100}%,${-(cy / 7017) * 100}%)">` +
+    `<svg viewBox="${cx} ${cy} ${cw} ${ch}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
+    highlight +
+    `<polyline points="${pts}" class="fmap-route"/>` +
+    `<circle cx="${door[0]}" cy="${door[1]}" r="115" class="fmap-pulse"/>` +
+    `<circle cx="${door[0]}" cy="${door[1]}" r="115" class="fmap-marker"/>` +
+    `<text x="${labelX}" y="${labelY}" text-anchor="middle" class="fmap-label-dest">${esc(label)}</text>` +
+    `<circle cx="${meta.start[0]}" cy="${meta.start[1]}" r="105" class="fmap-start-dot"/>` +
+    `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="340" rx="170" class="fmap-start-pill"/>` +
+    `<text x="${pillX + pillW / 2}" y="${pillY + 235}" text-anchor="middle" class="fmap-start-text">${esc(meta.startLabel)}</text>` +
+    `</svg>`;
+  wrap.style.display = "block";
+  wrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function hideMap() { document.getElementById("answerMap").style.display = "none"; }
 
 // Display answer from the backend or ESP32
 function showAnswer(data = {}) {
@@ -695,6 +843,8 @@ function showAnswer(data = {}) {
     steps.appendChild(li);
 
   });
+
+  renderMap(data);
 }
 
 // Functions accessible to your application

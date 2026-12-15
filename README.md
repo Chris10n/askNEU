@@ -46,7 +46,16 @@ Assistant" subtitle in dark green in the header, white sound/status pills,
 a welcome screen with a mic prompt pill and 3 dashed-linked step cards, a
 hairline footer rule with the brand, hint and live clock, and a large answer
 card (tricolor stripe, green header; red for fallbacks) for finished turns.
-The TV never shows a listening state — that belongs to the
+When a finished turn names a room/office that exists on the Main Building
+floor plans, the card also shows a floor-map navigation view: the real floor
+SVG (`public/floors/`, from the architects' GF/2F/3F/4F drawings) with the
+destination room highlighted and an animated dashed route from “You Are
+Here” (the Lobby on the ground floor, the Elevator on upper floors) along the
+corridors to the room door. Matching lives in `src/floorMap.ts` (room paths
+extracted into `src/floorRooms.json`) and uses the referred office, its room
+string, and room codes/names mentioned in the question or answer; the
+named-place alias table at the top of that file is the place to correct or
+extend destinations. The TV never shows a listening state — that belongs to the
 devkit, which is the microphone. From the moment capture starts the TV shows
 pulsing dots with "Processing answer..." (before any information is
 released), then the finished answer. It scales with the viewport, so the

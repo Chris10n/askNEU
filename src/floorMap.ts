@@ -1,0 +1,396 @@
+// Floor-map navigation data + routing for the TV screen.
+//
+// Base maps are the real Main Building floor plans (public/floors/*.svg,
+// viewBox 9934x7017). Room paths/bounding boxes were extracted from those
+// SVGs into floorRooms.json. Routes follow a simple corridor skeleton per
+// floor (south/north corridor lines joined by west/east verticals); the
+// destination door is the room-side midpoint nearest to a corridor, and
+// the path from the start anchor ("You Are Here") is found with Dijkstra.
+//
+// NOTE on 3F/4F: those SVG files internally reuse the 2F room path IDs
+// (M201...), so a displayed room like M335 on the 3rd floor maps to path
+// M235 on 3f.svg. Aliases below cover the rooms whose paths are missing
+// or unnumbered in the source drawings (large named spaces). Staff can
+// correct/extend NAMED without touching the map component.
+import floorRooms from './floorRooms.json'
+
+export type FloorKey = 'grd' | '2f' | '3f' | '4f'
+export type Pt = [number, number]
+export type BBox = [number, number, number, number]
+
+export const VIEW_W = 9934
+export const VIEW_H = 7017
+
+type FloorMeta = {
+  label: string
+  file: string
+  start: Pt
+  startLabel: string
+  southY: number
+  northY: number
+  westX: number
+  eastX: number
+  /** Digit used in this file's room path IDs (3F/4F reuse the 2F IDs). */
+  idDigit: string
+  /** [x, y, w, h] crop of the drawing area inside the 9934x7017 sheet
+   *  (the source SVGs have large empty margins around the plan). */
+  crop: BBox
+}
+
+export const FLOOR_META: Record<FloorKey, FloorMeta> = {
+  grd: {
+    label: 'Ground Floor',
+    file: 'grd',
+    start: [5150, 4700],
+    startLabel: 'You Are Here • Lobby',
+    southY: 3750,
+    northY: 2750,
+    westX: 1300,
+    eastX: 7800,
+    idDigit: '1',
+    crop: [200, 1850, 9550, 3950],
+  },
+  '2f': {
+    label: '2nd Floor',
+    file: '2f',
+    start: [4274, 3551],
+    startLabel: 'You Are Here • Elevator',
+    southY: 3800,
+    northY: 2330,
+    westX: 1280,
+    eastX: 8950,
+    idDigit: '2',
+    crop: [200, 1550, 9550, 3200],
+  },
+  '3f': {
+    label: '3rd Floor',
+    file: '3f',
+    start: [4245, 3841],
+    startLabel: 'You Are Here • Elevator',
+    southY: 4080,
+    northY: 2640,
+    westX: 1280,
+    eastX: 8950,
+    idDigit: '2',
+    crop: [200, 1850, 9550, 3200],
+  },
+  '4f': {
+    label: '4th Floor',
+    file: '4f',
+    start: [4245, 3868],
+    startLabel: 'You Are Here • Elevator',
+    southY: 4105,
+    northY: 2670,
+    westX: 1280,
+    eastX: 8950,
+    idDigit: '2',
+    crop: [200, 1880, 9550, 3200],
+  },
+}
+
+export type MapDestination = {
+  floor: FloorKey
+  /** Short display label, e.g. "Room M106" or the office name. */
+  label: string
+  roomCode?: string
+  pathId?: string
+  d?: string
+  bbox?: BBox
+  pin?: Pt
+}
+
+type RoomEntry = { bbox: BBox; d: string }
+const ROOMS = floorRooms as unknown as Record<FloorKey, Record<string, RoomEntry>>
+
+function normId(id: string) {
+  return id.replace(/&amp;/g, '&').replace(/\s+/g, '').toUpperCase()
+}
+
+const ROOM_INDEX: Record<FloorKey, Map<string, RoomEntry>> = {
+  grd: new Map(),
+  '2f': new Map(),
+  '3f': new Map(),
+  '4f': new Map(),
+}
+for (const fl of Object.keys(ROOMS) as FloorKey[]) {
+  for (const [id, entry] of Object.entries(ROOMS[fl] ?? {})) {
+    ROOM_INDEX[fl].set(normId(id), entry)
+  }
+}
+
+function roomEntry(floor: FloorKey, pathId: string) {
+  return ROOM_INDEX[floor].get(normId(pathId))
+}
+
+/** Resolve a displayed room code ("M106", "335", "M207A") on a floor to
+ *  the path ID used inside that floor's SVG file. */
+function resolvePathId(floor: FloorKey, code: string) {
+  const clean = normId(code.replace(/^ROOM/, ''))
+  if (roomEntry(floor, clean)) return clean
+  const digits = clean.replace(/\D/g, '')
+  const letter = clean.match(/[A-Z]$/u) ? clean.slice(-1) : ''
+  if (digits.length < 2) return undefined
+  const last2 = digits.slice(-2)
+  const base = `M${FLOOR_META[floor].idDigit}${last2}`
+  if (letter && roomEntry(floor, base + letter)) return base + letter
+  if (roomEntry(floor, base)) return base
+  if (letter === 'B' && roomEntry(floor, `${base}A&B`)) return `${base}A&B`
+  return undefined
+}
+
+type NamedDest = {
+  keys: string[]
+  floor: FloorKey
+  label: string
+  pathId?: string
+  pin?: Pt
+  code?: string
+}
+
+// Named places whose room path is missing/unnumbered in the source SVG
+// use a pin point estimated from the floor plan. Keep this table in sync
+// with the staff FAQ office names/rooms (scripts/seed-faqs.ts).
+const NAMED: NamedDest[] = [
+  // Ground floor
+  { keys: ['admission'], floor: 'grd', label: 'Admissions Office', pathId: 'M106', code: 'M106' },
+  { keys: ['college of engineering', 'cea dean', 'engineering and architecture'], floor: 'grd', label: 'CEA Dean’s Office', pathId: 'M123', code: 'M123' },
+  { keys: ['college of communication', 'coc dean'], floor: 'grd', label: 'COC Dean’s Office', pathId: 'M128', code: 'M128' },
+  { keys: ['bookstore'], floor: 'grd', label: 'NEU Bookstore', pathId: 'M112', code: '112' },
+  { keys: ['canteen'], floor: 'grd', label: 'Canteen', pathId: 'Canteen' },
+  { keys: ['digital infrastructure', 'disd'], floor: 'grd', label: 'DISD', pathId: 'DISD' },
+  { keys: ['comms', 'communication office'], floor: 'grd', label: 'Comms Office', pathId: 'Comms' },
+  { keys: ['safety officer'], floor: 'grd', label: 'Safety Officer', pathId: 'M125' },
+  { keys: ['quadrangle'], floor: 'grd', label: 'Quadrangle', pin: [3300, 3250] },
+  // 2nd floor
+  { keys: ['clinic'], floor: '2f', label: 'University Clinic', code: 'M235', pin: [4750, 2880] },
+  { keys: ['registrar'], floor: '2f', label: 'Registrar’s Office', pin: [5200, 2980] },
+  { keys: ['cashier'], floor: '2f', label: 'Cashier', pathId: 'M202', code: '202' },
+  { keys: ['nstp', 'national service training'], floor: '2f', label: 'NSTP Office', pathId: 'M201', code: '201' },
+  { keys: ['guidance', 'counseling', 'gcc'], floor: '2f', label: 'Guidance and Counseling Center', pathId: 'M210', code: '210' },
+  { keys: ['multi-purpose', 'multipurpose'], floor: '2f', label: 'NEU Multi-purpose Hall', pin: [1050, 3200] },
+  { keys: ['nursing'], floor: '2f', label: 'College of Nursing Faculty', pin: [8400, 3300] },
+  // 3rd floor
+  { keys: ['multimedia'], floor: '3f', label: 'Multimedia Office', code: '335', pin: [6900, 3050] },
+  { keys: ['college of arts and sciences', 'cas dean'], floor: '3f', label: 'CAS Dean’s Office', pathId: 'M226', code: 'M325' },
+  { keys: ['academic inquiries'], floor: '3f', label: 'Academic Inquiries', pathId: 'M203', code: 'M303' },
+  { keys: ['president'], floor: '3f', label: 'University President’s Office', pin: [5265, 3300] },
+  { keys: ['human resources', 'hr office', 'hr department'], floor: '3f', label: 'Human Resources Department', pin: [4620, 2950] },
+  // 4th floor
+  { keys: ['gymnasium'], floor: '4f', label: 'NEU Gymnasium', pin: [950, 3350] },
+  { keys: ['university hall'], floor: '4f', label: 'University Hall', pin: [8900, 3350] },
+  { keys: ['osd', 'student discipline'], floor: '4f', label: 'OSD Office', pathId: 'M230', code: '430' },
+  { keys: ['osas', 'student affairs'], floor: '4f', label: 'OSAS Office', code: '434', pin: [4620, 3420] },
+  { keys: ['central student council', 'csc'], floor: '4f', label: 'Central Student Council', code: 'M434', pin: [4620, 3420] },
+  { keys: ['informatics and computing', 'cics'], floor: '4f', label: 'CICS Dean’s Office', pathId: 'M213', code: 'M415' },
+  { keys: ['criminology', 'ccr'], floor: '4f', label: 'CCR Dean’s Office', pathId: 'M216', code: 'M418' },
+  // Restrooms exist on every floor (far ends of the building).
+  { keys: ['restroom', 'restrooms', 'cr '], floor: 'grd', label: 'Restrooms', pathId: 'CR F NE' },
+]
+
+function destFromNamed(n: NamedDest, officeName?: string): MapDestination {
+  const entry = n.pathId ? roomEntry(n.floor, n.pathId) : undefined
+  return {
+    floor: n.floor,
+    label: officeName?.trim() ? officeName.trim() : n.label,
+    roomCode: n.code,
+    pathId: entry ? n.pathId : undefined,
+    d: entry?.d,
+    bbox: entry?.bbox,
+    pin: entry ? undefined : n.pin,
+  }
+}
+
+function floorFromText(text: string, digits: string): FloorKey | undefined {
+  const t = text.toLowerCase()
+  if (/ground|1st floor|first floor/.test(t)) return 'grd'
+  if (/2nd floor|second floor/.test(t)) return '2f'
+  if (/3rd floor|third floor/.test(t)) return '3f'
+  if (/4th floor|fourth floor/.test(t)) return '4f'
+  const first = digits[0]
+  if (first === '1') return 'grd'
+  if (first === '2') return '2f'
+  if (first === '3') return '3f'
+  if (first === '4') return '4f'
+  return undefined
+}
+
+export type MapQuery = {
+  officeName?: string | null
+  officeRoom?: string | null
+  question?: string | null
+  answerText?: string | null
+}
+
+/** Find the floor-map destination for a finished TV turn, if the turn is
+ *  about a room/office that exists on the Main Building floor plans. */
+export function findMapDestination(q: MapQuery): MapDestination | undefined {
+  const officeName = q.officeName?.trim() || undefined
+  const haystacks = [officeName, q.officeRoom, q.question, q.answerText]
+    .filter(Boolean)
+    .map((s) => (s as string).toLowerCase())
+
+  // 1) Named places (office name first, then the question/answer text).
+  for (const hay of haystacks) {
+    const hit = NAMED.find((n) => n.keys.some((k) => hay.includes(k)))
+    if (hit) return destFromNamed(hit, officeName)
+    // Restroom alias is floor-generic for upper floors too.
+    if (hay.includes('restroom')) {
+      const fl = floorFromText(hay, '1') ?? 'grd'
+      const entry = roomEntry(fl, 'CR F NE') ?? roomEntry(fl, 'CR M SE')
+      if (entry) {
+        return {
+          floor: fl,
+          label: officeName ?? 'Restrooms',
+          pathId: 'CR F NE',
+          d: entry.d,
+          bbox: entry.bbox,
+        }
+      }
+    }
+  }
+
+  // 2) Explicit room code, e.g. "Room M106", "M235, 2nd Floor", "335".
+  const codeSource = [q.officeRoom, q.question, q.answerText].find(Boolean) ?? ''
+  const m = codeSource.match(/\bM?\s?(\d{3})\b/i)
+  if (m) {
+    const digits = m[1]
+    const floor = floorFromText(codeSource, digits)
+    if (floor) {
+      const byCode = NAMED.find((n) => n.code && normId(n.code).includes(digits) && n.floor === floor)
+      if (byCode) return destFromNamed(byCode, officeName)
+      const pathId = resolvePathId(floor, digits)
+      if (pathId) {
+        const entry = roomEntry(floor, pathId)
+        if (entry) {
+          return {
+            floor,
+            label: officeName ?? `Room ${digits}`,
+            roomCode: digits,
+            pathId,
+            d: entry.d,
+            bbox: entry.bbox,
+          }
+        }
+      }
+    }
+  }
+  return undefined
+}
+
+/* ------------------------------------------------------------------ */
+/* Routing over the per-floor corridor skeleton                        */
+/* ------------------------------------------------------------------ */
+
+type Seg = { a: string; b: string; pa: Pt; pb: Pt }
+
+function dist(a: Pt, b: Pt) {
+  return Math.hypot(a[0] - b[0], a[1] - b[1])
+}
+
+function nearestOnSegment(pt: Pt, a: Pt, b: Pt): { proj: Pt; d: number } {
+  const vx = b[0] - a[0]
+  const vy = b[1] - a[1]
+  const len2 = vx * vx + vy * vy || 1
+  const t = Math.max(0, Math.min(1, ((pt[0] - a[0]) * vx + (pt[1] - a[1]) * vy) / len2))
+  const proj: Pt = [a[0] + vx * t, a[1] + vy * t]
+  return { proj, d: dist(pt, proj) }
+}
+
+export type RouteResult = { points: Pt[]; door: Pt }
+
+export function computeRoute(
+  floor: FloorKey,
+  target: { bbox: BBox } | { pin: Pt },
+): RouteResult {
+  const meta = FLOOR_META[floor]
+  const nodes: Record<string, Pt> = {
+    S: meta.start,
+    S1: [meta.start[0], meta.southY],
+    SW: [meta.westX, meta.southY],
+    SE: [meta.eastX, meta.southY],
+    NW: [meta.westX, meta.northY],
+    NE: [meta.eastX, meta.northY],
+  }
+  const edges: Seg[] = [
+    { a: 'S', b: 'S1', pa: nodes.S, pb: nodes.S1 },
+    { a: 'S1', b: 'SW', pa: nodes.S1, pb: nodes.SW },
+    { a: 'S1', b: 'SE', pa: nodes.S1, pb: nodes.SE },
+    { a: 'SW', b: 'NW', pa: nodes.SW, pb: nodes.NW },
+    { a: 'SE', b: 'NE', pa: nodes.SE, pb: nodes.NE },
+    { a: 'NW', b: 'NE', pa: nodes.NW, pb: nodes.NE },
+  ]
+
+  // Door point: for a room rect, the side midpoint closest to a corridor.
+  let doorCandidates: Pt[]
+  if ('bbox' in target) {
+    const [x0, y0, x1, y1] = target.bbox
+    const cx = (x0 + x1) / 2
+    const cy = (y0 + y1) / 2
+    doorCandidates = [
+      [cx, y0],
+      [cx, y1],
+      [x0, cy],
+      [x1, cy],
+    ]
+  } else {
+    doorCandidates = [target.pin]
+  }
+
+  let best: { door: Pt; seg: Seg; proj: Pt; d: number } | undefined
+  for (const door of doorCandidates) {
+    for (const seg of edges) {
+      const { proj, d } = nearestOnSegment(door, seg.pa, seg.pb)
+      if (!best || d < best.d) best = { door, seg, proj, d }
+    }
+  }
+  const door = best!.door
+  nodes.P = best!.proj
+  nodes.D = door
+  const allEdges: Seg[] = [
+    ...edges,
+    { a: 'P', b: best!.seg.a, pa: best!.proj, pb: best!.seg.pa },
+    { a: 'P', b: best!.seg.b, pa: best!.proj, pb: best!.seg.pb },
+    { a: 'P', b: 'D', pa: best!.proj, pb: door },
+  ]
+
+  // Dijkstra from S to D over the tiny skeleton graph.
+  const adj = new Map<string, { to: string; w: number }[]>()
+  for (const e of allEdges) {
+    const w = dist(e.pa, e.pb)
+    if (!adj.has(e.a)) adj.set(e.a, [])
+    if (!adj.has(e.b)) adj.set(e.b, [])
+    adj.get(e.a)!.push({ to: e.b, w })
+    adj.get(e.b)!.push({ to: e.a, w })
+  }
+  const seen = new Set<string>()
+  const prev = new Map<string, string>()
+  const cost = new Map<string, number>([['S', 0]])
+  const frontier: [number, string][] = [[0, 'S']]
+  while (frontier.length) {
+    frontier.sort((a, b) => a[0] - b[0])
+    const [c, u] = frontier.shift()!
+    if (seen.has(u)) continue
+    seen.add(u)
+    if (u === 'D') break
+    for (const { to, w } of adj.get(u) ?? []) {
+      const nc = c + w
+      if (nc < (cost.get(to) ?? Infinity)) {
+        cost.set(to, nc)
+        prev.set(to, u)
+        frontier.push([nc, to])
+      }
+    }
+  }
+  const pathIds: string[] = []
+  for (let cur: string | undefined = 'D'; cur; cur = prev.get(cur)) {
+    pathIds.unshift(cur)
+    if (cur === 'S') break
+  }
+  const points: Pt[] = []
+  for (const id of pathIds) {
+    const pt = nodes[id]
+    const last = points[points.length - 1]
+    if (!last || dist(last, pt) > 1) points.push(pt)
+  }
+  return { points, door }
+}
