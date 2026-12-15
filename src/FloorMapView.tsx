@@ -144,12 +144,40 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     return [zx0, zy0, w, h] as const
   })()
 
-  // Label/marker sizes scale with the zoom crop (u = 1 at full-plan zoom).
+  // Fit the cropped plan into the offered box, preserving aspect ratio.
+  const sizerRef = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
+  useEffect(() => {
+    const el = sizerRef.current
+    if (!el) return
+    const fit = () => {
+      const r = el.getBoundingClientRect()
+      if (r.width < 10 || r.height < 10) return
+      const ar = cropW / cropH
+      let w = r.width
+      let h = w / ar
+      if (h > r.height) {
+        h = r.height
+        w = h * ar
+      }
+      setSize({ w: Math.floor(w), h: Math.floor(h) })
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [cropW, cropH])
+
+  // Label/marker sizes are screen-based (target px at the measured box
+  // width) so the pill/labels stay a consistent readable size at any
+  // zoom — the old crop-relative sizing made the pill gigantic on
+  // full-floor views while tiny-room labels shrank to illegibility.
   const u = cropW / 9550
-  const destFont = Math.round(330 * u)
-  const startFont = Math.round(290 * u)
-  const markerR = Math.round(clamp(cropW * 0.013, 64, 120))
-  const startDotR = Math.round(clamp(cropW * 0.011, 54, 105))
+  const boxW = size?.w ?? 1000
+  const destFont = Math.round(clamp((26 * cropW) / boxW, 90, 340))
+  const startFont = Math.round(clamp((22 * cropW) / boxW, 80, 300))
+  const markerR = Math.round(clamp((13 * cropW) / boxW, 48, 150))
+  const startDotR = Math.round(clamp((11 * cropW) / boxW, 42, 130))
   const destHalfText = Math.round(shortLabel.length * destFont * 0.37)
   const destLabelY = clamp(
     door[1] > 1400 ? door[1] - destFont * 0.85 : door[1] + destFont * 1.3,
@@ -193,35 +221,11 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     }
   }
 
-  // Fit the cropped plan into the offered box, preserving aspect ratio.
-  const sizerRef = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
-  useEffect(() => {
-    const el = sizerRef.current
-    if (!el) return
-    const fit = () => {
-      const r = el.getBoundingClientRect()
-      if (r.width < 10 || r.height < 10) return
-      const ar = cropW / cropH
-      let w = r.width
-      let h = w / ar
-      if (h > r.height) {
-        h = r.height
-        w = h * ar
-      }
-      setSize({ w: Math.floor(w), h: Math.floor(h) })
-    }
-    fit()
-    const ro = new ResizeObserver(fit)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [cropW, cropH])
-
   const boxStyle: CSSProperties = {
     ...(size ? { width: size.w, height: size.h } : { aspectRatio: `${cropW} / ${cropH}`, width: '100%' }),
   }
 
-  const corridorFont = Math.round(clamp(150 * u, 54, 150))
+  const corridorFont = Math.round(clamp((15 * cropW) / boxW, 60, 170))
   const corridorLabels: { text: string; x: number; y: number }[] = [
     { text: 'SOUTH MAIN HALLWAY', x: 2900, y: meta.southY - 90 },
     { text: 'NORTH WING CORRIDOR', x: 3500, y: meta.northY - 90 },
@@ -256,13 +260,20 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     // Tiny rooms (elevator, CRs): the code cannot fit inside, so put the
     // label above the block with a white halo instead of a scribble.
     const tiny = iw < 300
+    // Comfort rooms get a short, clear label on every floor:
+    // "CR" big, with Female/Male + wing as the subtitle.
+    const isCR = /^CR\b/i.test(id)
+    const displayLabel = isCR ? 'CR' : label
+    const displaySub = isCR
+      ? `${id.includes(' F ') ? 'Female' : 'Male'}${id.includes('NE') ? ' • NE' : id.includes('NW') ? ' • NW' : id.includes('SE') ? ' • SE' : ''}`
+      : subtitle
     // Subtitles only when they can actually be read at this size.
-    const subFont = subtitle
-      ? Math.min(font * 0.55, (iw * 0.92) / (subtitle.length * 0.62))
+    const subFont = displaySub
+      ? Math.min(font * 0.55, (iw * 0.92) / (displaySub.length * 0.62))
       : 0
     const showSub =
-      !!subtitle && iw >= 420 && subFont >= 52 && subFont * ((size?.w ?? 1000) / cropW) >= 10
-    const tinyFont = Math.round(clamp(cropW * 0.0085, 72, 170))
+      !!displaySub && iw >= 420 && subFont >= 52 && subFont * ((size?.w ?? 1000) / cropW) >= 10
+    const tinyFont = Math.round(clamp((11 * cropW) / boxW, 72, 210))
     return (
       <g key={key}>
         <rect
@@ -279,15 +290,15 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           <text
             x={clamp(
               cx,
-              cropX + (label.length * tinyFont * 0.62) / 2 + 40,
-              cropX + cropW - (label.length * tinyFont * 0.62) / 2 - 40,
+              cropX + (displayLabel.length * tinyFont * 0.62) / 2 + 40,
+              cropX + cropW - (displayLabel.length * tinyFont * 0.62) / 2 - 40,
             )}
             y={iy0 - tinyFont * 0.55}
             textAnchor="middle"
             className="tv-map-room-label tv-map-room-label--tiny"
             style={{ fontSize: tinyFont, strokeWidth: Math.round(tinyFont * 0.18) }}
           >
-            {label}
+            {displayLabel}
           </text>
         ) : (
           <>
@@ -298,7 +309,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               className="tv-map-room-label"
               style={{ fontSize: font }}
             >
-              {label}
+              {displayLabel}
             </text>
             {showSub && (
               <text
@@ -308,7 +319,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
                 className="tv-map-room-sub"
                 style={{ fontSize: Math.round(subFont) }}
               >
-                {subtitle}
+                {displaySub}
               </text>
             )}
           </>

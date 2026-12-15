@@ -789,7 +789,8 @@ const TINTS = {
   bluegrey: { fill: "#e4ebf0", stroke: "#c3d2dd" }
 };
 function roomTint(id) {
-  if (/^CR\b/i.test(id) || /elevator/i.test(id)) return "grey";
+  if (/^CR\b/i.test(id)) return "bluegrey";
+  if (/elevator/i.test(id)) return "grey";
   if (id === "Canteen" || id === "DISD" || id === "Comms") return "bluegrey";
   let h = 0; for (const ch of id) h += ch.charCodeAt(0);
   return h % 2 ? "mint" : "pink";
@@ -865,9 +866,11 @@ function renderMap(data) {
   zw = zx1b - cx; zh = zy1b - cy;
   const cw = zw, ch = zh;
   const u = cw / 9550;
-  const destFont = Math.round(330 * u), startFont = Math.round(290 * u);
-  const markerR = Math.max(64, Math.min(120, Math.round(cw * 0.013)));
-  const startDotR = Math.max(54, Math.min(105, Math.round(cw * 0.011)));
+  const scrW = document.getElementById("fmapBox")?.clientWidth || 1000;
+  const destFont = Math.round(Math.max(90, Math.min(340, (26 * cw) / scrW)));
+  const startFont = Math.round(Math.max(80, Math.min(300, (22 * cw) / scrW)));
+  const markerR = Math.round(Math.max(48, Math.min(150, (13 * cw) / scrW)));
+  const startDotR = Math.round(Math.max(42, Math.min(130, (11 * cw) / scrW)));
   const pillH = Math.round(startFont * 1.45);
   const pillW = Math.round(meta.startLabel.length * startFont * 0.62 + startFont * 1.1);
   const pillCands = [
@@ -904,15 +907,20 @@ function renderMap(data) {
     const f = fitFont(txt, w, h);
     const dr = Math.round(Math.max(18, Math.min(34, w * 0.055)));
     const tiny = w < 300;
-    const subFont = sub ? Math.min(f * 0.55, (w * 0.92) / (sub.length * 0.62)) : 0;
+    const isCR = /^CR\b/i.test(txt);
+    const dispLabel = isCR ? "CR" : txt;
+    const dispSub = isCR
+      ? `${txt.includes(" F ") ? "Female" : "Male"}${txt.includes("NE") ? " • NE" : txt.includes("NW") ? " • NW" : txt.includes("SE") ? " • SE" : ""}`
+      : sub;
+    const subFont = dispSub ? Math.min(f * 0.55, (w * 0.92) / (dispSub.length * 0.62)) : 0;
     const boxW = (document.getElementById("fmapBox")?.clientWidth || 1000);
-    const showSub = !!sub && w >= 420 && subFont >= 52 && subFont * (boxW / cw) >= 10;
-    const tinyFont = Math.round(Math.max(72, Math.min(170, cw * 0.0085)));
+    const showSub = !!dispSub && w >= 420 && subFont >= 52 && subFont * (boxW / cw) >= 10;
+    const tinyFont = Math.round(Math.max(72, Math.min(210, (11 * cw) / boxW)));
     return `<rect x="${ix0}" y="${iy0}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="${c.fill}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}"/>` +
       (tiny
-        ? `<text x="${Math.max(cx + (txt.length * tinyFont * 0.62) / 2 + 40, Math.min(cx + cw - (txt.length * tinyFont * 0.62) / 2 - 40, ccx))}" y="${iy0 - tinyFont * 0.55}" text-anchor="middle" class="fmap-room-label fmap-room-label--tiny" style="font-size:${tinyFont}px;stroke-width:${Math.round(tinyFont * 0.18)}px">${esc(txt)}</text>`
-        : `<text x="${ccx}" y="${showSub ? ccy - f * 0.18 : ccy + f * 0.36}" text-anchor="middle" class="fmap-room-label" style="font-size:${f}px">${esc(txt)}</text>` +
-          (showSub ? `<text x="${ccx}" y="${ccy + f * 0.62}" text-anchor="middle" class="fmap-room-sub" style="font-size:${Math.round(subFont)}px">${esc(sub)}</text>` : "")) +
+        ? `<text x="${Math.max(cx + (dispLabel.length * tinyFont * 0.62) / 2 + 40, Math.min(cx + cw - (dispLabel.length * tinyFont * 0.62) / 2 - 40, ccx))}" y="${iy0 - tinyFont * 0.55}" text-anchor="middle" class="fmap-room-label fmap-room-label--tiny" style="font-size:${tinyFont}px;stroke-width:${Math.round(tinyFont * 0.18)}px">${esc(dispLabel)}</text>`
+        : `<text x="${ccx}" y="${showSub ? ccy - f * 0.18 : ccy + f * 0.36}" text-anchor="middle" class="fmap-room-label" style="font-size:${f}px">${esc(dispLabel)}</text>` +
+          (showSub ? `<text x="${ccx}" y="${ccy + f * 0.62}" text-anchor="middle" class="fmap-room-sub" style="font-size:${Math.round(subFont)}px">${esc(dispSub)}</text>` : "")) +
       `<circle cx="${ccx}" cy="${iy1 + 4}" r="${dr}" class="fmap-door-dot"/>`;
   };
   let roomsSvg = `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="#ffffff"/>`;
@@ -927,7 +935,7 @@ function renderMap(data) {
     const sub = (ROOM_NAMES[dest.floor] || {})[id];
     roomsSvg += blockSvg(bb, id, sub && sub.toLowerCase() !== id.toLowerCase() ? sub : null, destKey === id ? "dest" : roomTint(id));
   }
-  const corrFont = Math.max(54, Math.min(150, Math.round(150 * u)));
+  const corrFont = Math.round(Math.max(60, Math.min(170, (15 * cw) / scrW)));
   const corrSvg = [["SOUTH MAIN HALLWAY", 2900, meta.southY - 90], ["NORTH WING CORRIDOR", 3500, meta.northY - 90], ["FAR EAST END", meta.eastX, meta.southY + 640]]
     .map(([t, x, y]) => `<text x="${Math.max(cx + t.length * corrFont * 0.5, Math.min(cx + cw - t.length * corrFont * 0.5, x))}" y="${Math.max(cy + corrFont * 1.2, Math.min(cy + ch - corrFont * 0.4, y))}" text-anchor="middle" class="fmap-corridor-label" stroke-width="${Math.round(corrFont * 0.16)}" style="font-size:${corrFont}px;letter-spacing:0.32em">${esc(t)}</text>`).join("");
   box.innerHTML =

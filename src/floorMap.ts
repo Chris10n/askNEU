@@ -123,7 +123,8 @@ export type RoomTint = 'grey' | 'bluegrey' | 'mint' | 'pink'
 
 /** Schematic fill category per room (destination is handled separately). */
 export function roomTint(id: string): RoomTint {
-  if (/^CR\b/i.test(id) || /elevator/i.test(id)) return 'grey'
+  if (/^CR\b/i.test(id)) return 'bluegrey'
+  if (/elevator/i.test(id)) return 'grey'
   if (id === 'Canteen' || id === 'DISD' || id === 'Comms') return 'bluegrey'
   let h = 0
   for (const ch of id) h += ch.charCodeAt(0)
