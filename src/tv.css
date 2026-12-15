@@ -651,13 +651,23 @@
   white-space: nowrap;
 }
 
-.tv-map {
+/* The sizer gets all remaining card height (flex); FloorMapView fits
+   the cropped plan inside it by pixel size, preserving aspect ratio,
+   so the map is as large as the screen allows on any TV size. */
+.tv-map-sizer {
   position: relative;
-  /* Height-capped via the crop aspect ratio (set inline as --map-ar) so
-     the whole plan stays visible on screen without scrolling. */
-  width: min(100%, calc(30vh * var(--map-ar, 2.4)));
-  margin-inline: auto;
-  aspect-ratio: var(--map-ar, 9934 / 7017);
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
+.tv-map {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  margin: auto;
   overflow: hidden;
   border: 1.5px solid rgba(4, 108, 58, 0.28);
   border-radius: clamp(12px, 1.4vw, 20px);
@@ -671,26 +681,38 @@
   height: auto;
 }
 
-/* With a map, the card drops its side icon column and tightens spacing
-   so text + steps + map fit the stage height. */
+/* Map-first layout: header, then the map filling all remaining stage
+   height, then a compact caption (title/text/steps) at the bottom.
+   DOM order is head/body/map; flex order puts the map in the middle. */
+.tv-card--with-map {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 100%;
+}
+
+.tv-card--with-map .tv-card-head {
+  order: 1;
+}
+
+.tv-card--with-map .tv-map-wrap {
+  order: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 0;
+}
+
 .tv-card--with-map .tv-card-body {
+  order: 3;
   grid-template-columns: 1fr;
   gap: 0;
-  padding-bottom: clamp(10px, 1.2vw, 16px);
+  padding: clamp(10px, 1.2vw, 16px) clamp(20px, 2.6vw, 40px) clamp(14px, 1.6vw, 22px);
 }
 
 .tv-card--with-map .tv-card-icon {
   display: none;
-}
-
-.tv-card--with-map .tv-map-wrap {
-  padding-top: 0;
-}
-
-/* Compact type/spacing when a map is present so card + map fit the
-   stage height on a 1080p TV (and smaller lobby panels). */
-.tv-card--with-map .tv-card-body {
-  padding: clamp(14px, 1.6vw, 22px) clamp(20px, 2.6vw, 40px) clamp(8px, 1vw, 12px);
 }
 
 .tv-card--with-map .tv-card-content h3 {
@@ -701,6 +723,10 @@
 .tv-card--with-map .tv-card-text {
   font-size: clamp(16px, 1.35vw, 21px);
   line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .tv-card--with-map .tv-steps {
