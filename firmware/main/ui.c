@@ -63,7 +63,6 @@ static lv_obj_t *s_pill;
 static lv_obj_t *s_pill_dot;
 static lv_obj_t *s_pill_label;
 static lv_obj_t *s_stage;
-static lv_obj_t *s_footer;
 static lv_obj_t *s_footer_bar;
 static lv_obj_t *s_clock;
 static lv_obj_t *s_orb;
@@ -71,10 +70,8 @@ static lv_obj_t *s_mic;
 static lv_obj_t *s_wave_l;
 static lv_obj_t *s_wave_r;
 static lv_obj_t *s_wave_bars[14];
-static lv_obj_t *s_glow;
 static lv_obj_t *s_breathe;
 static lv_obj_t *s_pulse_a;
-static lv_obj_t *s_pulse_b;
 static lv_obj_t *s_core;
 static lv_obj_t *s_spinner;
 static lv_obj_t *s_bars[BAR_COUNT];
@@ -223,7 +220,6 @@ static void anim_stop_all(void)
 {
     lv_anim_delete(s_breathe, breathe_anim_cb);
     lv_anim_delete(s_pulse_a, pulse_anim_cb);
-    lv_anim_delete(s_pulse_b, pulse_anim_cb);
     lv_anim_delete(s_spinner, spin_anim_cb);
     lv_anim_delete(s_count_fill, count_anim_cb);
 
@@ -238,7 +234,6 @@ static void anim_stop_all(void)
     }
 
     lv_obj_set_style_border_opa(s_pulse_a, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_opa(s_pulse_b, LV_OPA_TRANSP, 0);
     lv_obj_set_width(s_count_fill, 1);
 }
 
@@ -374,27 +369,19 @@ static void bars_visible(bool visible)
 
 static void orb_apply(orb_mode_t mode)
 {
-    const bool listening = mode == ORB_LISTENING;
-
     anim_stop_all();
     lv_obj_set_hidden(s_pulse_a, true);
-    lv_obj_set_hidden(s_pulse_b, true);
     lv_obj_set_hidden(s_spinner, true);
     lv_obj_set_hidden(s_countdown, true);
     lv_obj_set_hidden(s_mic, true);
     wave_visible(false);
     bars_visible(false);
 
-    if (s_glow != NULL) {
-        lv_obj_set_hidden(s_glow, !listening);
-    }
-
     switch (mode) {
     case ORB_LISTENING:
         set_core(COLOR_RED, COLOR_RED_DARK, LV_OPA_COVER, 0xFFFFFF, LV_OPA_COVER);
         start_breathe(78, 92, 520, LV_OPA_60);
         start_pulse(s_pulse_a, 0);
-        start_pulse(s_pulse_b, 750);
         lv_obj_set_hidden(s_mic, false);
         wave_visible(true);
         start_wave_bars();
@@ -435,13 +422,13 @@ static void build_header(lv_obj_t *screen)
 
     lv_obj_t *logo = lv_image_create(s_header);
     lv_image_set_src(logo, &askneu_logo);
-    lv_obj_set_size(logo, 44, 44);
-    lv_obj_align(logo, LV_ALIGN_TOP_LEFT, 6, 0);
+    lv_obj_set_size(logo, 36, 36);
+    lv_obj_align(logo, LV_ALIGN_TOP_LEFT, 6, 2);
 
     lv_obj_t *university = make_label(s_header, "NEW ERA\nUNIVERSITY", COLOR_GREEN_DARK,
                                       &lv_font_montserrat_14);
     lv_obj_set_style_text_letter_space(university, 1, 0);
-    lv_obj_align(university, LV_ALIGN_TOP_LEFT, 52, 5);
+    lv_obj_align(university, LV_ALIGN_TOP_LEFT, 48, 4);
 
     s_pill = make_obj(s_header);
     lv_obj_set_size(s_pill, 124, 24);
@@ -472,36 +459,15 @@ static void build_orb(lv_obj_t *stage)
     lv_obj_add_event_cb(s_orb, on_orb_released, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(s_orb, on_orb_long_press, LV_EVENT_LONG_PRESSED, NULL);
 
-    lv_obj_t *halo = make_circle(s_orb, ORB_SIZE, COLOR_GREEN_DARK, LV_OPA_10);
-    lv_obj_center(halo);
-
-    // Crisp outer rim at the full orb diameter so the silhouette is
-    // one complete circle.
-    lv_obj_t *halo_rim = make_ring(s_orb, ORB_SIZE, COLOR_GREEN_DARK, LV_OPA_60, 2);
-    lv_obj_center(halo_rim);
-
+    /* Simple orb: just the breathing ring, one listening pulse ring
+       (added per-state by orb_apply), and the solid core. The old
+       halo/glass/glow layers made it look like stacked target rings. */
     s_pulse_a = make_ring(s_orb, PULSE_MIN, COLOR_RED, LV_OPA_TRANSP, 2);
     lv_obj_center(s_pulse_a);
     lv_obj_set_hidden(s_pulse_a, true);
 
-    s_pulse_b = make_ring(s_orb, PULSE_MIN, COLOR_RED, LV_OPA_TRANSP, 2);
-    lv_obj_center(s_pulse_b);
-    lv_obj_set_hidden(s_pulse_b, true);
-
     s_breathe = make_ring(s_orb, 88, COLOR_GREEN_DARK, LV_OPA_40, 2);
     lv_obj_center(s_breathe);
-
-    s_glow = make_ring(s_orb, 86, COLOR_RED, LV_OPA_COVER, 3);
-    lv_obj_center(s_glow);
-    lv_obj_set_hidden(s_glow, true);
-
-    lv_obj_t *glass = make_circle(s_orb, 80, COLOR_GREEN_DARK, LV_OPA_20);
-    lv_obj_set_style_bg_grad_color(glass, lv_color_hex(COLOR_GREEN), 0);
-    lv_obj_set_style_bg_grad_dir(glass, LV_GRAD_DIR_VER, 0);
-    lv_obj_set_style_border_width(glass, 1, 0);
-    lv_obj_set_style_border_color(glass, lv_color_hex(COLOR_GREEN_DARK), 0);
-    lv_obj_set_style_border_opa(glass, LV_OPA_30, 0);
-    lv_obj_center(glass);
 
     s_core = make_circle(s_orb, CORE_SIZE, COLOR_GREEN, LV_OPA_COVER);
     lv_obj_set_style_bg_grad_color(s_core, lv_color_hex(COLOR_GREEN_DARK), 0);
@@ -648,11 +614,8 @@ static void build_idle_screen(void)
     lv_obj_set_style_border_color(s_footer_bar, lv_color_hex(COLOR_BORDER), 0);
     lv_obj_set_style_border_opa(s_footer_bar, LV_OPA_COVER, 0);
 
-    s_footer = make_label(s_footer_bar, "NEW ERA UNIVERSITY", COLOR_MUTED,
-                          &lv_font_montserrat_14);
-    lv_obj_set_style_text_letter_space(s_footer, 1, 0);
-    lv_obj_align(s_footer, LV_ALIGN_LEFT_MID, 10, 0);
-
+    /* Footer bar shows the clock only — the university name already
+       appears in the header, so repeating it here was clutter. */
     s_clock = make_label(s_footer_bar, "--:--", COLOR_TEXT, &lv_font_montserrat_14);
     lv_obj_align(s_clock, LV_ALIGN_RIGHT_MID, -10, 0);
     clock_timer_cb(NULL);
