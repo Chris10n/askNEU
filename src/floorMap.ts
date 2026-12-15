@@ -123,9 +123,16 @@ export const ROOM_NAMES: Record<FloorKey, Record<string, string>> = {
     Comms: 'Comms Office',
     M125: 'Safety Officer',
   },
-  '2f': { M201: 'NSTP Office', M202: 'Cashier', M210: 'Guidance Center' },
+  '2f': {
+    M201: 'NSTP Office',
+    M202: 'Cashier',
+    M214: 'Guidance Center (GCC)',
+    M216: 'Record Section',
+    M228: 'Accounting Office',
+    M230: 'Auditing Office',
+  },
   '3f': { M226: 'CAS Dean’s Office', M203: 'Academic Inquiries' },
-  '4f': { M210: 'OSD Office', M213: 'CICS Dean’s Office', M216: 'CCR Dean’s Office' },
+  '4f': { M213: 'CICS Dean’s Office', M216: 'CCR Dean’s Office', M230: 'OSD Office' },
 }
 
 export type RoomTint = 'grey' | 'bluegrey' | 'mint' | 'pink'
@@ -156,12 +163,21 @@ export type ExtraBlock = {
 export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
   grd: [
     { id: 'quadrangle', label: 'Quadrangle', bbox: [1850, 2820, 4380, 3720], tint: 'grey' },
+    // Far-west comfort rooms: fragments of the M112 path in the source
+    // SVG (Male Restroom NW by Building Admin, Female Restroom SW by the
+    // Bookstore) — they have no room IDs of their own in the plan file.
+    { id: 'CR M NW', label: 'CR', bbox: [1606, 2044, 1826, 2333], tint: 'bluegrey' },
+    { id: 'CR F W', label: 'CR', bbox: [1420, 4024, 1652, 4334], tint: 'bluegrey' },
   ],
   '2f': [
     { id: 'multipurpose', label: 'NEU Multi-purpose Hall', bbox: [350, 2450, 1400, 3900], tint: 'grey' },
-    { id: 'clinic', label: 'College Clinic', bbox: [4400, 2600, 5100, 3150], tint: 'pink' },
-    { id: 'registrar', label: 'Registrar’s Office', bbox: [4950, 2650, 5450, 3250], tint: 'pink' },
-    { id: 'nursing', label: 'College of Nursing Faculty', bbox: [8150, 2900, 8750, 3700], tint: 'mint' },
+    { id: 'clinic', label: 'College Clinic', bbox: [4443, 2397, 4878, 3058], tint: 'pink' },
+    { id: 'registrar', label: 'Registrar’s Office', bbox: [5125, 2820, 5570, 3371], tint: 'pink' },
+    { id: 'nursing', label: 'College of Nursing Faculty', bbox: [8201, 2561, 9104, 3652], tint: 'mint' },
+    // Unlabeled inner-court wing blocks on the plan (east court): the
+    // staff FAQ places the science/academic laboratory rooms "along the
+    // inner court wings" on the 2nd Floor, so this estimates that area.
+    { id: 'science-labs', label: 'Science & Academic Laboratories', bbox: [6296, 2549, 7386, 3665], tint: 'mint' },
   ],
   '3f': [
     { id: 'multimedia', label: 'Multimedia Office', bbox: [6500, 2750, 7300, 3350], tint: 'mint' },
@@ -170,7 +186,6 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
   ],
   '4f': [
     { id: 'gymnasium', label: 'NEU Gymnasium', bbox: [300, 2400, 1400, 4000], tint: 'grey' },
-    { id: 'university-hall', label: 'University Hall', bbox: [8100, 2400, 9600, 4000], tint: 'mint' },
     { id: 'osas', label: 'OSAS / CSC', bbox: [4400, 3200, 4850, 3650], tint: 'pink' },
   ],
 }
@@ -239,6 +254,7 @@ const NAMED: NamedDest[] = [
   { keys: ['record section'], floor: '2f', label: 'College Registrar Record Section', pathId: 'M216', code: 'M216' },
   { keys: ['accounting'], floor: '2f', label: 'Accounting Office', pathId: 'M228', code: 'M228' },
   { keys: ['registrar'], floor: '2f', label: 'Registrar’s Office', pin: [5200, 2980] },
+  { keys: ['auditing', 'internal audit'], floor: '2f', label: 'Auditing Office', pathId: 'M230', code: 'M230' },
   { keys: ['cashier'], floor: '2f', label: 'Cashier', pathId: 'M202', code: '202' },
   { keys: ['nstp', 'national service training'], floor: '2f', label: 'NSTP Office', pathId: 'M201', code: '201' },
   { keys: ['guidance', 'counseling', 'gcc'], floor: '2f', label: 'Guidance and Counseling Center', pathId: 'M214', code: 'M214' },
@@ -251,15 +267,20 @@ const NAMED: NamedDest[] = [
   { keys: ['president'], floor: '3f', label: 'University President’s Office', pin: [5265, 3300] },
   { keys: ['human resources', 'hr office', 'hr department'], floor: '3f', label: 'Human Resources Department', pin: [4620, 2950] },
   // 4th floor
-  { keys: ['gymnasium'], floor: '4f', label: 'NEU Gymnasium', pin: [950, 3350] },
-  { keys: ['university hall'], floor: '4f', label: 'University Hall', pin: [8900, 3350] },
+  { keys: ['computer laboratories', 'computer labs'], floor: '4f', label: 'Computer Laboratories', pathId: 'M213', code: 'M415' },
+  { keys: ['science & academic laboratories', 'laboratory rooms'], floor: '2f', label: 'Science & Academic Laboratories', pin: [6841, 3107] },
+  { keys: ['gymnasium', 'badminton', 'basketball', 'sports facilities'], floor: '4f', label: 'NEU Gymnasium', pin: [950, 3350] },
+  // The FAQ puts the University Hall in the campus complex and points to
+  // the Stage/Multi-Purpose Areas on the 2nd Floor inside the Main
+  // Building, so the map routes there instead of an invented 4F block.
+  { keys: ['university hall'], floor: '2f', label: 'University Hall', pin: [950, 3200] },
   { keys: ['osd', 'student discipline'], floor: '4f', label: 'OSD Office', pathId: 'M230', code: '430' },
   { keys: ['osas', 'student affairs'], floor: '4f', label: 'OSAS Office', code: '434', pin: [4620, 3420] },
   { keys: ['central student council', 'csc'], floor: '4f', label: 'Central Student Council', code: 'M434', pin: [4620, 3420] },
   { keys: ['informatics and computing', 'cics'], floor: '4f', label: 'CICS Dean’s Office', pathId: 'M213', code: 'M415' },
   { keys: ['criminology', 'ccr'], floor: '4f', label: 'CCR Dean’s Office', pathId: 'M216', code: 'M418' },
-  // Restrooms exist on every floor (far ends of the building).
-  { keys: ['restroom', 'restrooms', 'cr '], floor: 'grd', label: 'Restrooms', pathId: 'CR F NE' },
+  // Restrooms are handled floor-generically in findMapDestination below
+  // (every floor has CRs at its far ends, incl. the GRD far-west pair).
 ]
 
 function destFromNamed(n: NamedDest, officeName?: string): MapDestination {
@@ -306,22 +327,27 @@ export function findMapDestination(q: MapQuery): MapDestination | undefined {
 
   // 1) Named places (office name first, then the question/answer text).
   for (const hay of haystacks) {
-    const hit = NAMED.find((n) => n.keys.some((k) => hay.includes(k)))
-    if (hit) return destFromNamed(hit, officeName)
-    // Restroom alias is floor-generic for upper floors too.
-    if (hay.includes('restroom')) {
+    // Restrooms first (before NAMED): every floor has CRs at its far
+    // ends, so a "restroom on the 2nd/3rd/4th floor" question must land
+    // on that floor's CR, not always the ground floor. Generic asks
+    // ("where is the restroom?") default to the ground floor.
+    if (/restroom|comfort room/.test(hay) || /\bcr\b/.test(hay)) {
       const fl = floorFromText(hay, '1') ?? 'grd'
-      const entry = roomEntry(fl, 'CR F NE') ?? roomEntry(fl, 'CR M SE')
-      if (entry) {
-        return {
-          floor: fl,
-          label: officeName ?? 'Restrooms',
-          pathId: 'CR F NE',
-          d: entry.d,
-          bbox: entry.bbox,
+      for (const crId of ['CR F NE', 'CR M SE', 'CR F NW']) {
+        const entry = roomEntry(fl, crId)
+        if (entry) {
+          return {
+            floor: fl,
+            label: officeName ?? 'Restrooms',
+            pathId: crId,
+            d: entry.d,
+            bbox: entry.bbox,
+          }
         }
       }
     }
+    const hit = NAMED.find((n) => n.keys.some((k) => hay.includes(k)))
+    if (hit) return destFromNamed(hit, officeName)
   }
 
   // 2) Explicit room code, e.g. "Room M106", "M235, 2nd Floor", "335".

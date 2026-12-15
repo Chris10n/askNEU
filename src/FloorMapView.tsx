@@ -278,7 +278,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const isCR = /^CR\b/i.test(id)
     const displayLabel = isCR ? 'CR' : label
     const displaySub = isCR
-      ? `${id.includes(' F ') ? 'Female' : 'Male'}${id.includes('NE') ? ' • NE' : id.includes('NW') ? ' • NW' : id.includes('SE') ? ' • SE' : ''}`
+      ? `${id.includes(' F ') ? 'Female' : 'Male'}${id.includes('NE') ? ' • NE' : id.includes('NW') ? ' • NW' : id.includes('SE') ? ' • SE' : id.includes(' W') ? ' • W' : ''}`
       : subtitle
     // Subtitles only when they can actually be read at this size.
     const subFont = displaySub
@@ -485,7 +485,9 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
             renderBlock(`lx-${e.id}`, e.id, e.bbox, e.label, undefined, extraHit?.id === e.id ? 'dest' : e.tint, 'labels'),
           )}
           {visibleRooms.map(([id, room]) =>
-            renderBlock(`l-${id}`, id, room.bbox, id, subFor(id), isDestRoom(id) ? 'dest' : roomTint(id), 'labels'),
+            // The source plan has one room keyed "M208 ?" (uncertain
+            // number) — show the clean code on the schematic.
+            renderBlock(`l-${id}`, id, room.bbox, id.replace(/\s*\?$/, ''), subFor(id), isDestRoom(id) ? 'dest' : roomTint(id), 'labels'),
           )}
           {/* Waypoint dots at every route turn. */}
           {points.slice(1, -1).map(([x, y], i) => (
