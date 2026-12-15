@@ -16,28 +16,23 @@
 
 static const char *TAG = "askneu_ui";
 
-#define COLOR_BG_TOP 0x7A111D
-#define COLOR_BG_BOTTOM 0x4E0A13
-#define COLOR_TEXT 0x4E1020
-#define COLOR_MUTED 0x8A6870
-#define COLOR_MAROON 0x781B2B
-#define COLOR_RED 0xA52D32
-#define COLOR_GREEN 0x42A66A
-#define COLOR_GREEN_DARK 0x2F7D4F
-#define COLOR_GREEN_TINT 0xEAF7EF
-#define COLOR_AMBER 0xE7A04A
-#define COLOR_AMBER_DARK 0x8A6400
-#define COLOR_AMBER_TINT 0xFFF4E0
-#define COLOR_RED_TINT 0xFDECEC
-#define COLOR_ERROR 0xA52D32
+/* Green / white / red palette, matching the TV screen (src/tv.css):
+   white surfaces, green = ready/thinking, red = listening/alert/offline. */
+#define COLOR_BG_TOP 0xFFFFFF
+#define COLOR_BG_BOTTOM 0xF2F7F3
+#define COLOR_TEXT 0x0A2E1F
+#define COLOR_MUTED 0x416052
+#define COLOR_GREEN 0x0A8A44
+#define COLOR_GREEN_DARK 0x046C3A
+#define COLOR_GREEN_DEEP 0x064E31
+#define COLOR_GREEN_TINT 0xE7F6EC
+#define COLOR_RED 0xC8102E
+#define COLOR_RED_DARK 0x8F0A20
+#define COLOR_RED_TINT 0xFDEBEC
+#define COLOR_ERROR 0xC8102E
 #define COLOR_PANEL 0xFFFFFF
-#define COLOR_BORDER 0xEAD9D5
-#define COLOR_RAIL 0xF7E8E4
-#define COLOR_DISABLED 0xE8DDDA
-#define COLOR_ON_MAROON 0xFFFFFF
-#define COLOR_ON_DARK_MUTED 0xD9B8BC
-#define COLOR_LOGO_GREEN 0x177245
-#define COLOR_LOGO_MAROON 0x7A1E05
+#define COLOR_BORDER 0xDCE8DF
+#define COLOR_RAIL 0xDDEEE3
 
 #define ORB_SIZE 96
 #define CORE_SIZE 56
@@ -396,7 +391,7 @@ static void orb_apply(orb_mode_t mode)
 
     switch (mode) {
     case ORB_LISTENING:
-        set_core(COLOR_RED, COLOR_MAROON, LV_OPA_COVER, 0xFFFFFF, LV_OPA_COVER);
+        set_core(COLOR_RED, COLOR_RED_DARK, LV_OPA_COVER, 0xFFFFFF, LV_OPA_COVER);
         start_breathe(78, 92, 520, LV_OPA_60);
         start_pulse(s_pulse_a, 0);
         start_pulse(s_pulse_b, 750);
@@ -406,20 +401,20 @@ static void orb_apply(orb_mode_t mode)
         start_countdown();
         break;
     case ORB_THINKING:
-        set_core(COLOR_MAROON, COLOR_MAROON, LV_OPA_80, 0xFFFFFF, LV_OPA_60);
+        set_core(COLOR_GREEN_DEEP, COLOR_GREEN_DARK, LV_OPA_80, 0xFFFFFF, LV_OPA_60);
         start_breathe(76, 84, 1100, LV_OPA_30);
         lv_obj_set_hidden(s_spinner, false);
         start_spinner();
         break;
     case ORB_ALERT:
-        set_core(COLOR_ERROR, COLOR_MAROON, LV_OPA_COVER, 0xFFFFFF, LV_OPA_COVER);
+        set_core(COLOR_ERROR, COLOR_RED_DARK, LV_OPA_COVER, 0xFFFFFF, LV_OPA_COVER);
         start_breathe(76, 88, 900, LV_OPA_50);
         bars_visible(true);
         bars_static();
         break;
     case ORB_IDLE:
     default:
-        set_core(COLOR_RED, COLOR_MAROON, LV_OPA_COVER, 0xFFFFFF, LV_OPA_COVER);
+        set_core(COLOR_GREEN, COLOR_GREEN_DARK, LV_OPA_COVER, 0xFFFFFF, LV_OPA_COVER);
         start_breathe(78, 92, 1800, LV_OPA_40);
         lv_obj_set_hidden(s_mic, false);
         break;
@@ -443,7 +438,7 @@ static void build_header(lv_obj_t *screen)
     lv_obj_set_size(logo, 44, 44);
     lv_obj_align(logo, LV_ALIGN_TOP_LEFT, 6, 0);
 
-    lv_obj_t *university = make_label(s_header, "NEW ERA\nUNIVERSITY", 0xFFFFFF,
+    lv_obj_t *university = make_label(s_header, "NEW ERA\nUNIVERSITY", COLOR_GREEN_DARK,
                                       &lv_font_montserrat_14);
     lv_obj_set_style_text_letter_space(university, 1, 0);
     lv_obj_align(university, LV_ALIGN_TOP_LEFT, 52, 5);
@@ -477,12 +472,12 @@ static void build_orb(lv_obj_t *stage)
     lv_obj_add_event_cb(s_orb, on_orb_released, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(s_orb, on_orb_long_press, LV_EVENT_LONG_PRESSED, NULL);
 
-    lv_obj_t *halo = make_circle(s_orb, ORB_SIZE, COLOR_MAROON, LV_OPA_10);
+    lv_obj_t *halo = make_circle(s_orb, ORB_SIZE, COLOR_GREEN_DARK, LV_OPA_10);
     lv_obj_center(halo);
 
     // Crisp outer rim at the full orb diameter so the silhouette is
     // one complete circle.
-    lv_obj_t *halo_rim = make_ring(s_orb, ORB_SIZE, COLOR_MAROON, LV_OPA_60, 2);
+    lv_obj_t *halo_rim = make_ring(s_orb, ORB_SIZE, COLOR_GREEN_DARK, LV_OPA_60, 2);
     lv_obj_center(halo_rim);
 
     s_pulse_a = make_ring(s_orb, PULSE_MIN, COLOR_RED, LV_OPA_TRANSP, 2);
@@ -493,23 +488,23 @@ static void build_orb(lv_obj_t *stage)
     lv_obj_center(s_pulse_b);
     lv_obj_set_hidden(s_pulse_b, true);
 
-    s_breathe = make_ring(s_orb, 88, COLOR_MAROON, LV_OPA_40, 2);
+    s_breathe = make_ring(s_orb, 88, COLOR_GREEN_DARK, LV_OPA_40, 2);
     lv_obj_center(s_breathe);
 
-    s_glow = make_ring(s_orb, 86, 0xFFC98A, LV_OPA_COVER, 3);
+    s_glow = make_ring(s_orb, 86, COLOR_RED, LV_OPA_COVER, 3);
     lv_obj_center(s_glow);
     lv_obj_set_hidden(s_glow, true);
 
-    lv_obj_t *glass = make_circle(s_orb, 80, COLOR_MAROON, LV_OPA_20);
-    lv_obj_set_style_bg_grad_color(glass, lv_color_hex(COLOR_RED), 0);
+    lv_obj_t *glass = make_circle(s_orb, 80, COLOR_GREEN_DARK, LV_OPA_20);
+    lv_obj_set_style_bg_grad_color(glass, lv_color_hex(COLOR_GREEN), 0);
     lv_obj_set_style_bg_grad_dir(glass, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_border_width(glass, 1, 0);
-    lv_obj_set_style_border_color(glass, lv_color_hex(COLOR_MAROON), 0);
+    lv_obj_set_style_border_color(glass, lv_color_hex(COLOR_GREEN_DARK), 0);
     lv_obj_set_style_border_opa(glass, LV_OPA_30, 0);
     lv_obj_center(glass);
 
-    s_core = make_circle(s_orb, CORE_SIZE, COLOR_RED, LV_OPA_COVER);
-    lv_obj_set_style_bg_grad_color(s_core, lv_color_hex(COLOR_MAROON), 0);
+    s_core = make_circle(s_orb, CORE_SIZE, COLOR_GREEN, LV_OPA_COVER);
+    lv_obj_set_style_bg_grad_color(s_core, lv_color_hex(COLOR_GREEN_DARK), 0);
     lv_obj_set_style_bg_grad_dir(s_core, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_border_width(s_core, 3, 0);
     lv_obj_set_style_border_color(s_core, lv_color_hex(0xFFFFFF), 0);
@@ -605,7 +600,7 @@ static void build_orb(lv_obj_t *stage)
     lv_obj_set_style_pad_all(s_spinner, 0, 0);
     lv_obj_set_style_arc_opa(s_spinner, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_set_style_arc_width(s_spinner, 4, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(s_spinner, lv_color_hex(COLOR_MAROON), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(s_spinner, lv_color_hex(0xFFFFFF), LV_PART_INDICATOR);
     lv_obj_set_style_arc_opa(s_spinner, LV_OPA_70, LV_PART_INDICATOR);
     lv_obj_set_clickable(s_spinner, false);
     lv_arc_set_bg_angles(s_spinner, 0, 360);
@@ -641,44 +636,12 @@ static void build_idle_screen(void)
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     lv_obj_set_scrollable(screen, false);
 
-    lv_obj_t *shape_tl = make_decor(screen);
-    lv_obj_set_size(shape_tl, 480, 170);
-    lv_obj_set_pos(shape_tl, -110, -115);
-    lv_obj_set_style_radius(shape_tl, 85, 0);
-    lv_obj_set_style_bg_color(shape_tl, lv_color_hex(COLOR_RED), 0);
-    lv_obj_set_style_bg_grad_color(shape_tl, lv_color_hex(0xC65B3C), 0);
-    lv_obj_set_style_bg_grad_dir(shape_tl, LV_GRAD_DIR_VER, 0);
-    lv_obj_set_style_bg_opa(shape_tl, LV_OPA_COVER, 0);
-
-    lv_obj_t *shape_br = make_decor(screen);
-    lv_obj_set_size(shape_br, 170, 170);
-    lv_obj_set_pos(shape_br, 222, 138);
-    lv_obj_set_style_radius(shape_br, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(shape_br, lv_color_hex(0x8B1524), 0);
-    lv_obj_set_style_bg_grad_color(shape_br, lv_color_hex(COLOR_MAROON), 0);
-    lv_obj_set_style_bg_grad_dir(shape_br, LV_GRAD_DIR_VER, 0);
-    lv_obj_set_style_bg_opa(shape_br, LV_OPA_COVER, 0);
-
-    lv_obj_t *shape_bottom = make_decor(screen);
-    lv_obj_set_size(shape_bottom, 380, 110);
-    lv_obj_set_pos(shape_bottom, -30, 185);
-    lv_obj_set_style_radius(shape_bottom, 55, 0);
-    lv_obj_set_style_bg_color(shape_bottom, lv_color_hex(COLOR_RED), 0);
-    lv_obj_set_style_bg_grad_color(shape_bottom, lv_color_hex(COLOR_MAROON), 0);
-    lv_obj_set_style_bg_grad_dir(shape_bottom, LV_GRAD_DIR_VER, 0);
-    lv_obj_set_style_bg_opa(shape_bottom, LV_OPA_COVER, 0);
-
-    lv_obj_t *shape_mid = make_decor(screen);
-    lv_obj_set_size(shape_mid, 320, 200);
-    lv_obj_set_pos(shape_mid, -170, 55);
-    lv_obj_set_style_radius(shape_mid, 100, 0);
-    lv_obj_set_style_bg_color(shape_mid, lv_color_hex(0x550B14), 0);
-    lv_obj_set_style_bg_opa(shape_mid, LV_OPA_COVER, 0);
-
+    /* Simple light surface (matching the TV): no decorative shapes,
+       just the white stage panel and footer bar added below. */
     s_footer_bar = make_obj(screen);
     lv_obj_set_size(s_footer_bar, BSP_LCD_H_RES, 26);
     lv_obj_align(s_footer_bar, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_set_style_bg_color(s_footer_bar, lv_color_hex(0xFFF9F4), 0);
+    lv_obj_set_style_bg_color(s_footer_bar, lv_color_hex(COLOR_PANEL), 0);
     lv_obj_set_style_bg_opa(s_footer_bar, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_footer_bar, 1, 0);
     lv_obj_set_style_border_side(s_footer_bar, LV_BORDER_SIDE_TOP, 0);
@@ -705,7 +668,7 @@ static void build_idle_screen(void)
     lv_obj_set_style_border_color(s_stage, lv_color_hex(COLOR_BORDER), 0);
     lv_obj_set_style_border_opa(s_stage, LV_OPA_COVER, 0);
     lv_obj_set_style_shadow_width(s_stage, 10, 0);
-    lv_obj_set_style_shadow_color(s_stage, lv_color_hex(COLOR_MAROON), 0);
+    lv_obj_set_style_shadow_color(s_stage, lv_color_hex(COLOR_GREEN_DARK), 0);
     lv_obj_set_style_shadow_opa(s_stage, LV_OPA_20, 0);
     lv_obj_set_style_shadow_offset_y(s_stage, 3, 0);
     lv_obj_set_overflow_visible(s_stage, true);
@@ -734,7 +697,7 @@ static void build_idle_screen(void)
     s_count_fill = make_obj(s_countdown);
     lv_obj_set_size(s_count_fill, 1, 4);
     lv_obj_set_style_radius(s_count_fill, 2, 0);
-    lv_obj_set_style_bg_color(s_count_fill, lv_color_hex(COLOR_MAROON), 0);
+    lv_obj_set_style_bg_color(s_count_fill, lv_color_hex(COLOR_GREEN_DARK), 0);
     lv_obj_set_style_bg_opa(s_count_fill, LV_OPA_COVER, 0);
     lv_obj_align(s_count_fill, LV_ALIGN_LEFT_MID, 0, 0);
 
@@ -793,13 +756,13 @@ static void build_setup_screen(lv_obj_t *screen)
     lv_obj_set_style_bg_opa(s_setup, LV_OPA_TRANSP, 0);
     lv_obj_set_hidden(s_setup, true);
 
-    lv_obj_t *dot = make_circle(s_setup, 7, 0xFFFFFF, LV_OPA_COVER);
+    lv_obj_t *dot = make_circle(s_setup, 7, COLOR_GREEN, LV_OPA_COVER);
     lv_obj_align(dot, LV_ALIGN_TOP_LEFT, 16, 13);
 
-    lv_obj_t *title = make_label(s_setup, "Wi-Fi setup", 0xFFFFFF, &lv_font_montserrat_20);
+    lv_obj_t *title = make_label(s_setup, "Wi-Fi setup", COLOR_GREEN_DARK, &lv_font_montserrat_20);
     lv_obj_align(title, LV_ALIGN_TOP_LEFT, 30, 8);
 
-    lv_obj_t *badge = make_label(s_setup, "AskNEU", COLOR_ON_DARK_MUTED, &lv_font_montserrat_14);
+    lv_obj_t *badge = make_label(s_setup, "AskNEU", COLOR_MUTED, &lv_font_montserrat_14);
     lv_obj_align(badge, LV_ALIGN_TOP_RIGHT, -16, 12);
 
     lv_obj_t *qr_card = make_obj(s_setup);
@@ -815,24 +778,24 @@ static void build_setup_screen(lv_obj_t *screen)
     lv_obj_center(qr);
 
     lv_obj_t *lead = make_label(s_setup, "Scan with the ESP SoftAP\nProvisioning app",
-                                COLOR_ON_DARK_MUTED, &lv_font_montserrat_14);
+                                COLOR_MUTED, &lv_font_montserrat_14);
     lv_obj_set_width(lead, 144);
     lv_label_set_long_mode(lead, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_align(lead, LV_ALIGN_TOP_LEFT, 168, 46);
 
-    lv_obj_t *join = make_label(s_setup, "or join", COLOR_ON_DARK_MUTED, &lv_font_montserrat_14);
+    lv_obj_t *join = make_label(s_setup, "or join", COLOR_MUTED, &lv_font_montserrat_14);
     lv_obj_align(join, LV_ALIGN_TOP_LEFT, 168, 106);
 
-    s_setup_ssid = make_label(s_setup, "", 0xFFFFFF, &lv_font_montserrat_14);
+    s_setup_ssid = make_label(s_setup, "", COLOR_TEXT, &lv_font_montserrat_14);
     lv_obj_align(s_setup_ssid, LV_ALIGN_TOP_LEFT, 168, 126);
 
-    lv_obj_t *code = make_label(s_setup, "code", COLOR_ON_DARK_MUTED, &lv_font_montserrat_14);
+    lv_obj_t *code = make_label(s_setup, "code", COLOR_MUTED, &lv_font_montserrat_14);
     lv_obj_align(code, LV_ALIGN_TOP_LEFT, 168, 152);
 
-    s_setup_code = make_label(s_setup, "", 0xFFFFFF, &lv_font_montserrat_20);
+    s_setup_code = make_label(s_setup, "", COLOR_GREEN_DARK, &lv_font_montserrat_20);
     lv_obj_align(s_setup_code, LV_ALIGN_TOP_LEFT, 168, 170);
 
-    lv_obj_t *band = make_label(s_setup, "2.4 GHz only", COLOR_ON_DARK_MUTED, &lv_font_montserrat_14);
+    lv_obj_t *band = make_label(s_setup, "2.4 GHz only", COLOR_MUTED, &lv_font_montserrat_14);
     lv_obj_align(band, LV_ALIGN_TOP_LEFT, 168, 202);
 }
 
@@ -892,15 +855,15 @@ void ui_set_status(ui_status_t status)
         orb_apply(ORB_THINKING);
         label_set(s_caption, "Processing Answer...", COLOR_TEXT);
         hint_set("Searching... tap the orb to ask again", COLOR_MUTED);
-        pill_set("PROCESSING", COLOR_AMBER, COLOR_AMBER_TINT, COLOR_AMBER_DARK);
+        pill_set("PROCESSING", COLOR_RED, COLOR_RED_TINT, COLOR_RED_DARK);
         break;
     case UI_STATUS_TOO_SHORT:
         show_idle_widgets();
         lv_obj_remove_state(s_orb, LV_STATE_DISABLED);
         orb_apply(ORB_ALERT);
         label_set(s_caption, "Tap to Ask", COLOR_TEXT);
-        hint_set("That was too quick - ask again", COLOR_AMBER_DARK);
-        pill_set("TOO SHORT", COLOR_AMBER, COLOR_AMBER_TINT, COLOR_AMBER_DARK);
+        hint_set("That was too quick - ask again", COLOR_RED_DARK);
+        pill_set("TOO SHORT", COLOR_RED, COLOR_RED_TINT, COLOR_RED_DARK);
         break;
     case UI_STATUS_ERROR:
         show_idle_widgets();
@@ -930,7 +893,7 @@ static void on_talk_button(lv_event_t *event)
         orb_apply(ORB_LISTENING);
         label_set(s_caption, "Listening...", COLOR_TEXT);
         hint_set("Tap to send, hold to cancel", COLOR_MUTED);
-        pill_set("LISTENING", COLOR_GREEN, 0x5A0D16, 0xFFFFFF);
+        pill_set("LISTENING", 0xFFFFFF, COLOR_RED_DARK, 0xFFFFFF);
         conversation_restart();
         return;
     }
@@ -968,7 +931,7 @@ static void on_orb_released(lv_event_t *event)
     orb_apply(ORB_THINKING);
     label_set(s_caption, "Processing Answer...", COLOR_TEXT);
     hint_set("Searching the university database...", COLOR_MUTED);
-    pill_set("PROCESSING", COLOR_AMBER, COLOR_AMBER_TINT, COLOR_AMBER_DARK);
+    pill_set("PROCESSING", COLOR_RED, COLOR_RED_TINT, COLOR_RED_DARK);
     audio_clip_end();
 }
 
@@ -997,7 +960,7 @@ void ui_set_capturing(void)
         orb_apply(ORB_LISTENING);
         label_set(s_caption, "Listening...", COLOR_TEXT);
         hint_set("Tap to send, hold to cancel", COLOR_MUTED);
-        pill_set("LISTENING", COLOR_GREEN, 0x5A0D16, 0xFFFFFF);
+        pill_set("LISTENING", 0xFFFFFF, COLOR_RED_DARK, 0xFFFFFF);
     }
 
     bsp_display_unlock();
@@ -1048,7 +1011,7 @@ void ui_show_setup(const char *ssid, const char *pop)
     lv_obj_set_width(s_hint, 156);
     lv_obj_align(s_hint, LV_ALIGN_TOP_LEFT, 8, 198);
     lv_obj_set_hidden(s_hint, false);
-    hint_set("waiting for your phone...", COLOR_ON_DARK_MUTED);
+    hint_set("waiting for your phone...", COLOR_MUTED);
 
     bsp_display_unlock();
 }
@@ -1063,7 +1026,7 @@ void ui_setup_note(const char *note)
         return;
     }
 
-    hint_set(note, COLOR_ON_DARK_MUTED);
+    hint_set(note, COLOR_MUTED);
 
     bsp_display_unlock();
 }
