@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
+  DISPLAY_CODES,
   FLOOR_EXTRAS,
   FLOOR_META,
   ROOMS,
@@ -224,6 +225,14 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       const ox = Math.min(x + startPillW, rx1) - Math.max(x, rx0)
       const oy = Math.min(y + pillH, ry1) - Math.max(y, ry0)
       if (ox > 0 && oy > 0) score += ox * oy
+    }
+    // Never let the start pill bury the destination itself (e.g. OSAS
+    // sits right next to the 4F elevator start) — penalize heavily.
+    if (destBBox) {
+      const [rx0, ry0, rx1, ry1] = destBBox
+      const ox = Math.min(x + startPillW, rx1) - Math.max(x, rx0)
+      const oy = Math.min(y + pillH, ry1) - Math.max(y, ry0)
+      if (ox > 0 && oy > 0) score += ox * oy * 10
     }
     if (score < bestPillScore) {
       bestPillScore = score
@@ -486,8 +495,18 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           )}
           {visibleRooms.map(([id, room]) =>
             // The source plan has one room keyed "M208 ?" (uncertain
-            // number) — show the clean code on the schematic.
-            renderBlock(`l-${id}`, id, room.bbox, id.replace(/\s*\?$/, ''), subFor(id), isDestRoom(id) ? 'dest' : roomTint(id), 'labels'),
+            // number) — show the clean code on the schematic. Rooms whose
+            // 3F/4F path ID differs from the staff code (M226→M325 etc.)
+            // show the FAQ/staff code so that number exists on the map.
+            renderBlock(
+              `l-${id}`,
+              id,
+              room.bbox,
+              DISPLAY_CODES[dest.floor]?.[id] ?? id.replace(/\s*\?$/, ''),
+              subFor(id),
+              isDestRoom(id) ? 'dest' : roomTint(id),
+              'labels',
+            ),
           )}
           {/* Waypoint dots at every route turn. */}
           {points.slice(1, -1).map(([x, y], i) => (

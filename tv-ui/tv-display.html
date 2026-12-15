@@ -752,7 +752,7 @@ const NAMED_PINS = [
   { keys: ["multimedia"], floor: "3f", label: "Multimedia Office", code: "335", pin: [6900, 3050] },
   { keys: ["auditing", "internal audit"], floor: "2f", label: "Auditing Office", code: "M230", box: ["2f", "M230"] },
   { keys: ["computer laboratories", "computer labs"], floor: "4f", label: "Computer Laboratories", box: ["4f", "M213"] },
-  { keys: ["science & academic laboratories", "laboratory rooms"], floor: "2f", label: "Science & Academic Laboratories", pin: [6841, 3107] },
+  { keys: ["science & academic laboratories", "laboratory rooms", "physics lab", "232a"], floor: "2f", label: "Science & Academic Laboratories", pin: [6841, 3107] },
   { keys: ["gymnasium", "badminton", "basketball", "sports facilities"], floor: "4f", label: "NEU Gymnasium", pin: [950, 3350] },
   { keys: ["university hall"], floor: "2f", label: "University Hall", pin: [950, 3200] },
   { keys: ["multi-purpose", "multipurpose"], floor: "2f", label: "NEU Multi-purpose Hall", pin: [1050, 3200] },
@@ -761,6 +761,8 @@ const NAMED_PINS = [
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
 function resolveMapDest(data) {
   const texts = [data.title, data.text, data.room].filter(Boolean).join(" ").toLowerCase();
+  // Integrated School Building B rooms are not on the Main Building plans.
+  if (texts.includes("building b") || /\bB\d{3}\b/.test(String(data.room || ""))) return null;
   // Restrooms exist on every floor: route to that floor's CR when named.
   if (/restroom|comfort room/.test(texts) || /\bcr\b/.test(texts)) {
     const fl = texts.includes("2nd") ? "2f" : texts.includes("3rd") ? "3f"
@@ -808,7 +810,7 @@ const FLOOR_EXTRAS = {
   ],
   "2f": [
     { id: "multipurpose", label: "NEU Multi-purpose Hall", bbox: [350, 2450, 1400, 3900], tint: "grey" },
-    { id: "clinic", label: "College Clinic", bbox: [4443, 2397, 4878, 3058], tint: "pink" },
+    { id: "clinic", label: "Clinic M235", bbox: [4443, 2397, 4878, 3058], tint: "pink" },
     { id: "registrar", label: "Registrar’s Office", bbox: [5125, 2820, 5570, 3371], tint: "pink" },
     { id: "nursing", label: "College of Nursing Faculty", bbox: [8201, 2561, 9104, 3652], tint: "mint" },
     { id: "science-labs", label: "Science & Academic Laboratories", bbox: [6296, 2549, 7386, 3665], tint: "mint" }
@@ -820,8 +822,12 @@ const FLOOR_EXTRAS = {
   ],
   "4f": [
     { id: "gymnasium", label: "NEU Gymnasium", bbox: [300, 2400, 1400, 4000], tint: "grey" },
-    { id: "osas", label: "OSAS / CSC", bbox: [4400, 3200, 4850, 3650], tint: "pink" }
+    { id: "osas", label: "OSAS/CSC 434", bbox: [4400, 3200, 4850, 3650], tint: "pink" }
   ]
+};
+const DISPLAY_CODES = {
+  "3f": { M226: "M325", M203: "M303" },
+  "4f": { M230: "M430", M213: "M415", M216: "M418" }
 };
 const ROOM_NAMES = {
   grd: { M106: "Admission Office", M112: "NEU Bookstore", M123: "CEA Dean’s Office", M128: "COC Dean’s Office", Canteen: "Canteen", DISD: "DISD", Comms: "Comms Office", M125: "Safety Officer" },
@@ -945,6 +951,12 @@ function renderMap(data) {
       const oy = Math.min(y + pillH, ry1) - Math.max(y, ry0);
       if (ox > 0 && oy > 0) score += ox * oy;
     }
+    if (destRect) {
+      const [rx0, ry0, rx1, ry1] = destRect;
+      const ox = Math.min(x + pillW, rx1) - Math.max(x, rx0);
+      const oy = Math.min(y + pillH, ry1) - Math.max(y, ry0);
+      if (ox > 0 && oy > 0) score += ox * oy * 10;
+    }
     if (score < bestPillScore) { bestPillScore = score; pillX = x; pillY = y; }
   }
   const labelHalf = label.length * destFont * 0.37;
@@ -1013,7 +1025,7 @@ function renderMap(data) {
     const sub = (ROOM_NAMES[dest.floor] || {})[id];
     const isDestR = destKey === id;
     (isDestR ? destFaceParts : faceParts).push(blockFaces(bb, isDestR ? "dest" : roomTint(id)));
-    labelParts.push(blockLabels(bb, id.replace(/\s*\?$/, ""), sub && sub.toLowerCase() !== id.toLowerCase() ? sub : null, isDestR ? "dest" : roomTint(id)));
+    labelParts.push(blockLabels(bb, (DISPLAY_CODES[dest.floor] || {})[id] || id.replace(/\s*\?$/, ""), sub && sub.toLowerCase() !== id.toLowerCase() ? sub : null, isDestR ? "dest" : roomTint(id)));
   }
   roomsSvg += faceParts.join("") + destFaceParts.join("");
   // Elevator pictogram + label beside the elevator block.

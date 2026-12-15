@@ -111,6 +111,17 @@ export type MapDestination = {
 type RoomEntry = { bbox: BBox; d: string }
 export const ROOMS = floorRooms as unknown as Record<FloorKey, Record<string, RoomEntry>>
 
+/**
+ * Staff room codes whose blocks carry a different path ID inside the
+ * 3F/4F plan files (those SVGs reuse the 2F IDs). The schematic shows
+ * the staff/FAQ code so every room number in the FAQs literally exists
+ * as a label on the map (e.g. the CAS block is path M226 but Room M325).
+ */
+export const DISPLAY_CODES: Partial<Record<FloorKey, Record<string, string>>> = {
+  '3f': { M226: 'M325', M203: 'M303' },
+  '4f': { M230: 'M430', M213: 'M415', M216: 'M418' },
+}
+
 /** Short occupant names shown under the room code in the schematic map. */
 export const ROOM_NAMES: Record<FloorKey, Record<string, string>> = {
   grd: {
@@ -171,7 +182,7 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
   ],
   '2f': [
     { id: 'multipurpose', label: 'NEU Multi-purpose Hall', bbox: [350, 2450, 1400, 3900], tint: 'grey' },
-    { id: 'clinic', label: 'College Clinic', bbox: [4443, 2397, 4878, 3058], tint: 'pink' },
+    { id: 'clinic', label: 'Clinic M235', bbox: [4443, 2397, 4878, 3058], tint: 'pink' },
     { id: 'registrar', label: 'Registrar’s Office', bbox: [5125, 2820, 5570, 3371], tint: 'pink' },
     { id: 'nursing', label: 'College of Nursing Faculty', bbox: [8201, 2561, 9104, 3652], tint: 'mint' },
     // Unlabeled inner-court wing blocks on the plan (east court): the
@@ -186,7 +197,7 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
   ],
   '4f': [
     { id: 'gymnasium', label: 'NEU Gymnasium', bbox: [300, 2400, 1400, 4000], tint: 'grey' },
-    { id: 'osas', label: 'OSAS / CSC', bbox: [4400, 3200, 4850, 3650], tint: 'pink' },
+    { id: 'osas', label: 'OSAS/CSC 434', bbox: [4400, 3200, 4850, 3650], tint: 'pink' },
   ],
 }
 
@@ -268,7 +279,7 @@ const NAMED: NamedDest[] = [
   { keys: ['human resources', 'hr office', 'hr department'], floor: '3f', label: 'Human Resources Department', pin: [4620, 2950] },
   // 4th floor
   { keys: ['computer laboratories', 'computer labs'], floor: '4f', label: 'Computer Laboratories', pathId: 'M213', code: 'M415' },
-  { keys: ['science & academic laboratories', 'laboratory rooms'], floor: '2f', label: 'Science & Academic Laboratories', pin: [6841, 3107] },
+  { keys: ['science & academic laboratories', 'laboratory rooms', 'physics lab', '232a'], floor: '2f', label: 'Science & Academic Laboratories', code: '232A', pin: [6841, 3107] },
   { keys: ['gymnasium', 'badminton', 'basketball', 'sports facilities'], floor: '4f', label: 'NEU Gymnasium', pin: [950, 3350] },
   // The FAQ puts the University Hall in the campus complex and points to
   // the Stage/Multi-Purpose Areas on the 2nd Floor inside the Main
@@ -320,6 +331,15 @@ export type MapQuery = {
 /** Find the floor-map destination for a finished TV turn, if the turn is
  *  about a room/office that exists on the Main Building floor plans. */
 export function findMapDestination(q: MapQuery): MapDestination | undefined {
+  // Integrated School Building B rooms (CED/COM/SGS: B421/B437/B449…)
+  // are not on the Main Building plans — never route them onto a Main
+  // Building floor just because the last two digits collide with one.
+  const buildingBText = [q.officeRoom, q.officeName, q.question, q.answerText]
+    .filter(Boolean)
+    .join(' ')
+  if (/integrated school building b/i.test(buildingBText) || /\bB\d{3}\b/.test(q.officeRoom ?? '')) {
+    return undefined
+  }
   const officeName = q.officeName?.trim() || undefined
   const haystacks = [officeName, q.officeRoom, q.question, q.answerText]
     .filter(Boolean)
