@@ -95,10 +95,35 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       zy0 = c - minH / 2
       zy1 = c + minH / 2
     }
-    const w = Math.min(zx1 - zx0, fw)
-    const h = Math.min(zy1 - zy0, fh)
+    let w = Math.min(zx1 - zx0, fw)
+    let h = Math.min(zy1 - zy0, fh)
     zx0 = clamp(zx0, fx, fx + fw - w)
     zy0 = clamp(zy0, fy, fy + fh - h)
+    zx1 = zx0 + w
+    zy1 = zy0 + h
+    // Polish: never slice through a room block at the crop edge — grow
+    // the frame to fully include any rect it partially cuts (bounded
+    // passes to avoid cascading across the whole floor, then re-clamp).
+    const allRects: BBox[] = [
+      ...Object.values(ROOMS[dest.floor]).map((r) => r.bbox),
+      ...FLOOR_EXTRAS[dest.floor].map((e) => e.bbox),
+    ]
+    for (let pass = 0; pass < 2; pass++) {
+      for (const [rx0, ry0, rx1, ry1] of allRects) {
+        if (rx0 < zx1 && rx1 > zx0 && ry0 < zy1 && ry1 > zy0) {
+          zx0 = Math.min(zx0, rx0)
+          zy0 = Math.min(zy0, ry0)
+          zx1 = Math.max(zx1, rx1)
+          zy1 = Math.max(zy1, ry1)
+        }
+      }
+      w = Math.min(zx1 - zx0, fw)
+      h = Math.min(zy1 - zy0, fh)
+      zx0 = clamp(zx0, fx, fx + fw - w)
+      zy0 = clamp(zy0, fy, fy + fh - h)
+      zx1 = zx0 + w
+      zy1 = zy0 + h
+    }
     return [zx0, zy0, w, h] as const
   })()
 
@@ -108,11 +133,11 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const startFont = Math.round(290 * u)
   const markerR = Math.round(clamp(cropW * 0.013, 64, 120))
   const startDotR = Math.round(clamp(cropW * 0.011, 54, 105))
-  const destHalfText = Math.round(shortLabel.length * destFont * 0.34)
+  const destHalfText = Math.round(shortLabel.length * destFont * 0.37)
   const destLabelY = clamp(
     door[1] > 1400 ? door[1] - destFont * 0.85 : door[1] + destFont * 1.3,
-    cropY + destFont * 1.1,
-    cropY + cropH - 120,
+    cropY + destFont * 1.25,
+    cropY + cropH - destFont * 0.45,
   )
   const destLabelX = clamp(door[0], cropX + destHalfText, cropX + cropW - destHalfText)
 
@@ -120,7 +145,11 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const pillH = Math.round(startFont * 1.45)
   const startPillW = Math.round(startText.length * startFont * 0.62 + startFont * 1.1)
   const startPillX = clamp(meta.start[0] - startPillW / 2, cropX + 60, cropX + cropW - startPillW - 60)
-  const startPillY = Math.max(cropY + 80, meta.start[1] - pillH - 220 * u - 60)
+  const startPillY = clamp(
+    meta.start[1] - pillH - 220 * u - 60,
+    cropY + 60,
+    cropY + cropH - pillH - 60,
+  )
 
   // Fit the cropped plan into the offered box, preserving aspect ratio.
   const sizerRef = useRef<HTMLDivElement>(null)
@@ -248,8 +277,12 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           {corridorLabels.map((l) => (
             <text
               key={l.text}
-              x={clamp(l.x, cropX + 700, cropX + cropW - 700)}
-              y={clamp(l.y, cropY + corridorFont, cropY + cropH - 40)}
+              x={clamp(
+                l.x,
+                cropX + l.text.length * corridorFont * 0.5,
+                cropX + cropW - l.text.length * corridorFont * 0.5,
+              )}
+              y={clamp(l.y, cropY + corridorFont * 1.2, cropY + cropH - corridorFont * 0.4)}
               textAnchor="middle"
               className="tv-map-corridor-label"
               style={{ fontSize: corridorFont, letterSpacing: '0.32em' }}

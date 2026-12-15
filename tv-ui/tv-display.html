@@ -823,9 +823,27 @@ function renderMap(data) {
   zx0 -= padX; zx1 += padX; zy0 -= padY; zy1 += padY;
   if (zx1 - zx0 < 4200) { const c = (zx0 + zx1) / 2; zx0 = c - 2100; zx1 = c + 2100; }
   if (zy1 - zy0 < 2600) { const c = (zy0 + zy1) / 2; zy0 = c - 1300; zy1 = c + 1300; }
-  const zw = Math.min(zx1 - zx0, fw), zh = Math.min(zy1 - zy0, fh);
-  const cx = Math.max(fx, Math.min(fx + fw - zw, zx0));
-  const cy = Math.max(fy, Math.min(fy + fh - zh, zy0));
+  let zw = Math.min(zx1 - zx0, fw), zh = Math.min(zy1 - zy0, fh);
+  let cx = Math.max(fx, Math.min(fx + fw - zw, zx0));
+  let cy = Math.max(fy, Math.min(fy + fh - zh, zy0));
+  let zx1b = cx + zw, zy1b = cy + zh;
+  // Polish: grow the frame to fully include any room it partially cuts.
+  const allRects = [
+    ...Object.values(FLOOR_BOXES[dest.floor] || {}).map((b) => [b[0], b[1], b[0] + b[2], b[1] + b[3]]),
+    ...(FLOOR_EXTRAS[dest.floor] || []).map((e) => e.bbox)
+  ];
+  for (let pass = 0; pass < 2; pass++) {
+    for (const [rx0, ry0, rx1, ry1] of allRects) {
+      if (rx0 < zx1b && rx1 > cx && ry0 < zy1b && ry1 > cy) {
+        cx = Math.min(cx, rx0); cy = Math.min(cy, ry0);
+        zx1b = Math.max(zx1b, rx1); zy1b = Math.max(zy1b, ry1);
+      }
+    }
+    zw = Math.min(zx1b - cx, fw); zh = Math.min(zy1b - cy, fh);
+    cx = Math.max(fx, Math.min(fx + fw - zw, cx));
+    cy = Math.max(fy, Math.min(fy + fh - zh, cy));
+    zx1b = cx + zw; zy1b = cy + zh;
+  }
   const cw = zw, ch = zh;
   const u = cw / 9550;
   const destFont = Math.round(330 * u), startFont = Math.round(290 * u);
@@ -834,10 +852,10 @@ function renderMap(data) {
   const pillH = Math.round(startFont * 1.45);
   const pillW = Math.round(meta.startLabel.length * startFont * 0.62 + startFont * 1.1);
   const pillX = Math.max(cx + 60, Math.min(cx + cw - pillW - 60, meta.start[0] - pillW / 2));
-  const pillY = Math.max(cy + 80, meta.start[1] - pillH - 220 * u - 60);
-  const labelHalf = label.length * destFont * 0.34;
+  const pillY = Math.max(cy + 60, Math.min(cy + ch - pillH - 60, meta.start[1] - pillH - 220 * u - 60));
+  const labelHalf = label.length * destFont * 0.37;
   const labelX = Math.max(cx + labelHalf, Math.min(cx + cw - labelHalf, door[0]));
-  const labelY = Math.max(cy + destFont * 1.1, Math.min(cy + ch - 120, door[1] > 1400 ? door[1] - destFont * 0.85 : door[1] + destFont * 1.3));
+  const labelY = Math.max(cy + destFont * 1.25, Math.min(cy + ch - destFont * 0.45, door[1] > 1400 ? door[1] - destFont * 0.85 : door[1] + destFont * 1.3));
   const box = document.getElementById("fmapBox");
   box.style.setProperty("--map-ar", `${cw / ch}`);
   box.style.aspectRatio = `${cw} / ${ch}`;
@@ -862,7 +880,7 @@ function renderMap(data) {
   }
   const corrFont = Math.max(54, Math.min(150, Math.round(150 * u)));
   const corrSvg = [["SOUTH MAIN HALLWAY", 2900, meta.southY - 90], ["NORTH WING CORRIDOR", 3500, meta.northY - 90], ["FAR EAST END", meta.eastX, meta.southY + 640]]
-    .map(([t, x, y]) => `<text x="${Math.max(cx + 700, Math.min(cx + cw - 700, x))}" y="${Math.max(cy + corrFont, Math.min(cy + ch - 40, y))}" text-anchor="middle" class="fmap-corridor-label" style="font-size:${corrFont}px;letter-spacing:0.32em">${esc(t)}</text>`).join("");
+    .map(([t, x, y]) => `<text x="${Math.max(cx + t.length * corrFont * 0.5, Math.min(cx + cw - t.length * corrFont * 0.5, x))}" y="${Math.max(cy + corrFont * 1.2, Math.min(cy + ch - corrFont * 0.4, y))}" text-anchor="middle" class="fmap-corridor-label" style="font-size:${corrFont}px;letter-spacing:0.32em">${esc(t)}</text>`).join("");
   box.innerHTML =
     `<svg viewBox="${cx} ${cy} ${cw} ${ch}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
     roomsSvg + corrSvg +
