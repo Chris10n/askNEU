@@ -161,18 +161,37 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const startText = meta.startLabel
   const pillH = Math.round(startFont * 1.45)
   const startPillW = Math.round(startText.length * startFont * 0.62 + startFont * 1.1)
-  const startPillX = clamp(meta.start[0] - startPillW / 2, cropX + 60, cropX + cropW - startPillW - 60)
-  // Pill sits above the start dot normally, but below it when the
-  // destination is well above the start — otherwise it covers the
-  // destination label/door (e.g. Lobby → M106 right above).
-  const pillBelow = door[1] < meta.start[1] - 400
-  const startPillY = clamp(
-    pillBelow
-      ? meta.start[1] + startDotR + 180 * u + 40
-      : meta.start[1] - pillH - 220 * u - 60,
-    cropY + 60,
-    cropY + cropH - pillH - 60,
-  )
+  // Pill placement: try above/below/left/right of the start dot and pick
+  // the spot that overlaps the fewest room blocks (e.g. the GRD lobby
+  // pill must not bury M125, and must not cover the destination door).
+  const pillRects: BBox[] = [
+    ...Object.values(ROOMS[dest.floor]).map((r) => r.bbox),
+    ...FLOOR_EXTRAS[dest.floor].map((e) => e.bbox),
+  ]
+  const pillCandidates: [number, number][] = [
+    [meta.start[0] - startPillW / 2, meta.start[1] - pillH - 220 * u - 60],
+    [meta.start[0] - startPillW / 2, meta.start[1] + startDotR + 180 * u + 40],
+    [meta.start[0] - startPillW - 160 * u - 60, meta.start[1] - pillH / 2],
+    [meta.start[0] + 160 * u + 60, meta.start[1] - pillH / 2],
+  ]
+  let startPillX = 0
+  let startPillY = 0
+  let bestPillScore = Infinity
+  for (const [candX, candY] of pillCandidates) {
+    const x = clamp(candX, cropX + 60, cropX + cropW - startPillW - 60)
+    const y = clamp(candY, cropY + 60, cropY + cropH - pillH - 60)
+    let score = 0
+    for (const [rx0, ry0, rx1, ry1] of pillRects) {
+      const ox = Math.min(x + startPillW, rx1) - Math.max(x, rx0)
+      const oy = Math.min(y + pillH, ry1) - Math.max(y, ry0)
+      if (ox > 0 && oy > 0) score += ox * oy
+    }
+    if (score < bestPillScore) {
+      bestPillScore = score
+      startPillX = x
+      startPillY = y
+    }
+  }
 
   // Fit the cropped plan into the offered box, preserving aspect ratio.
   const sizerRef = useRef<HTMLDivElement>(null)
@@ -241,7 +260,9 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const subFont = subtitle
       ? Math.min(font * 0.55, (iw * 0.92) / (subtitle.length * 0.62))
       : 0
-    const showSub = !!subtitle && iw >= 420 && subFont >= 52
+    const showSub =
+      !!subtitle && iw >= 420 && subFont >= 52 && subFont * ((size?.w ?? 1000) / cropW) >= 10
+    const tinyFont = Math.round(clamp(cropW * 0.0085, 72, 170))
     return (
       <g key={key}>
         <rect
@@ -256,11 +277,15 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
         />
         {tiny ? (
           <text
-            x={cx}
-            y={iy0 - font * 0.55}
+            x={clamp(
+              cx,
+              cropX + (label.length * tinyFont * 0.62) / 2 + 40,
+              cropX + cropW - (label.length * tinyFont * 0.62) / 2 - 40,
+            )}
+            y={iy0 - tinyFont * 0.55}
             textAnchor="middle"
             className="tv-map-room-label tv-map-room-label--tiny"
-            style={{ fontSize: font, strokeWidth: Math.round(font * 0.18) }}
+            style={{ fontSize: tinyFont, strokeWidth: Math.round(tinyFont * 0.18) }}
           >
             {label}
           </text>
@@ -306,17 +331,33 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       >
         <svg viewBox={`${cropX} ${cropY} ${cropW} ${cropH}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <rect x={cropX} y={cropY} width={cropW} height={cropH} fill="#ffffff" />
-          {FLOOR_EXTRAS[dest.floor].map((e) =>
-            renderBlock(
-              `x-${e.id}`,
-              e.id,
-              e.bbox,
-              e.label,
-              undefined,
-              extraHit?.id === e.id ? 'dest' : e.tint,
-            ),
-          )}
-          {Object.entries(ROOMS[dest.floor]).map(([id, room]) =>
+          {FLOOR_EXTRAS[dest.floor]
+            .filter(
+              (e) =>
+                e.bbox[0] >= cropX - 40 &&
+                e.bbox[2] <= cropX + cropW + 40 &&
+                e.bbox[1] >= cropY - 40 &&
+                e.bbox[3] <= cropY + cropH + 40,
+            )
+            .map((e) =>
+              renderBlock(
+                `x-${e.id}`,
+                e.id,
+                e.bbox,
+                e.label,
+                undefined,
+                extraHit?.id === e.id ? 'dest' : e.tint,
+              ),
+            )}
+          {Object.entries(ROOMS[dest.floor])
+            .filter(
+              ([, room]) =>
+                room.bbox[0] >= cropX - 40 &&
+                room.bbox[2] <= cropX + cropW + 40 &&
+                room.bbox[1] >= cropY - 40 &&
+                room.bbox[3] <= cropY + cropH + 40,
+            )
+            .map(([id, room]) =>
             renderBlock(
               id,
               id,

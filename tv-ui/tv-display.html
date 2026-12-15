@@ -757,7 +757,7 @@ function doorRoute(meta, door) {
   return pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]);
 }
 const FLOOR_EXTRAS = {
-  grd: [{ id: "quadrangle", label: "Quadrangle", bbox: [1600, 2750, 4450, 3900], tint: "grey" }],
+  grd: [{ id: "quadrangle", label: "Quadrangle", bbox: [1850, 2820, 4380, 3880], tint: "grey" }],
   "2f": [
     { id: "multipurpose", label: "NEU Multi-purpose Hall", bbox: [350, 2450, 1400, 3900], tint: "grey" },
     { id: "clinic", label: "College Clinic", bbox: [4400, 2600, 5100, 3150], tint: "pink" },
@@ -870,9 +870,24 @@ function renderMap(data) {
   const startDotR = Math.max(54, Math.min(105, Math.round(cw * 0.011)));
   const pillH = Math.round(startFont * 1.45);
   const pillW = Math.round(meta.startLabel.length * startFont * 0.62 + startFont * 1.1);
-  const pillX = Math.max(cx + 60, Math.min(cx + cw - pillW - 60, meta.start[0] - pillW / 2));
-  const pillBelow = door[1] < meta.start[1] - 400;
-  const pillY = Math.max(cy + 60, Math.min(cy + ch - pillH - 60, pillBelow ? meta.start[1] + startDotR + 180 * u + 40 : meta.start[1] - pillH - 220 * u - 60));
+  const pillCands = [
+    [meta.start[0] - pillW / 2, meta.start[1] - pillH - 220 * u - 60],
+    [meta.start[0] - pillW / 2, meta.start[1] + startDotR + 180 * u + 40],
+    [meta.start[0] - pillW - 160 * u - 60, meta.start[1] - pillH / 2],
+    [meta.start[0] + 160 * u + 60, meta.start[1] - pillH / 2]
+  ];
+  let pillX = 0, pillY = 0, bestPillScore = Infinity;
+  for (const [candX, candY] of pillCands) {
+    const x = Math.max(cx + 60, Math.min(cx + cw - pillW - 60, candX));
+    const y = Math.max(cy + 60, Math.min(cy + ch - pillH - 60, candY));
+    let score = 0;
+    for (const [rx0, ry0, rx1, ry1] of allRects) {
+      const ox = Math.min(x + pillW, rx1) - Math.max(x, rx0);
+      const oy = Math.min(y + pillH, ry1) - Math.max(y, ry0);
+      if (ox > 0 && oy > 0) score += ox * oy;
+    }
+    if (score < bestPillScore) { bestPillScore = score; pillX = x; pillY = y; }
+  }
   const labelHalf = label.length * destFont * 0.37;
   const labelX = Math.max(cx + labelHalf, Math.min(cx + cw - labelHalf, door[0]));
   const labelY = Math.max(cy + destFont * 1.25, Math.min(cy + ch - destFont * 0.45, door[1] > 1400 ? door[1] - destFont * 0.85 : door[1] + destFont * 1.3));
@@ -890,21 +905,27 @@ function renderMap(data) {
     const dr = Math.round(Math.max(18, Math.min(34, w * 0.055)));
     const tiny = w < 300;
     const subFont = sub ? Math.min(f * 0.55, (w * 0.92) / (sub.length * 0.62)) : 0;
-    const showSub = !!sub && w >= 420 && subFont >= 52;
+    const boxW = (document.getElementById("fmapBox")?.clientWidth || 1000);
+    const showSub = !!sub && w >= 420 && subFont >= 52 && subFont * (boxW / cw) >= 10;
+    const tinyFont = Math.round(Math.max(72, Math.min(170, cw * 0.0085)));
     return `<rect x="${ix0}" y="${iy0}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="${c.fill}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}"/>` +
       (tiny
-        ? `<text x="${ccx}" y="${iy0 - f * 0.55}" text-anchor="middle" class="fmap-room-label fmap-room-label--tiny" style="font-size:${f}px;stroke-width:${Math.round(f * 0.18)}px">${esc(txt)}</text>`
+        ? `<text x="${Math.max(cx + (txt.length * tinyFont * 0.62) / 2 + 40, Math.min(cx + cw - (txt.length * tinyFont * 0.62) / 2 - 40, ccx))}" y="${iy0 - tinyFont * 0.55}" text-anchor="middle" class="fmap-room-label fmap-room-label--tiny" style="font-size:${tinyFont}px;stroke-width:${Math.round(tinyFont * 0.18)}px">${esc(txt)}</text>`
         : `<text x="${ccx}" y="${showSub ? ccy - f * 0.18 : ccy + f * 0.36}" text-anchor="middle" class="fmap-room-label" style="font-size:${f}px">${esc(txt)}</text>` +
           (showSub ? `<text x="${ccx}" y="${ccy + f * 0.62}" text-anchor="middle" class="fmap-room-sub" style="font-size:${Math.round(subFont)}px">${esc(sub)}</text>` : "")) +
       `<circle cx="${ccx}" cy="${iy1 + 4}" r="${dr}" class="fmap-door-dot"/>`;
   };
   let roomsSvg = `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="#ffffff"/>`;
+  const fullyInside = (bb) => bb[0] >= cx - 40 && bb[2] <= cx + cw + 40 && bb[1] >= cy - 40 && bb[3] <= cy + ch + 40;
   for (const e of FLOOR_EXTRAS[dest.floor] || []) {
+    if (!fullyInside(e.bbox)) continue;
     roomsSvg += blockSvg(e.bbox, e.label, null, destExtraId === e.id ? "dest" : e.tint);
   }
   for (const [id, b] of Object.entries(FLOOR_BOXES[dest.floor] || {})) {
+    const bb = [b[0], b[1], b[0] + b[2], b[1] + b[3]];
+    if (!fullyInside(bb)) continue;
     const sub = (ROOM_NAMES[dest.floor] || {})[id];
-    roomsSvg += blockSvg([b[0], b[1], b[0] + b[2], b[1] + b[3]], id, sub && sub.toLowerCase() !== id.toLowerCase() ? sub : null, destKey === id ? "dest" : roomTint(id));
+    roomsSvg += blockSvg(bb, id, sub && sub.toLowerCase() !== id.toLowerCase() ? sub : null, destKey === id ? "dest" : roomTint(id));
   }
   const corrFont = Math.max(54, Math.min(150, Math.round(150 * u)));
   const corrSvg = [["SOUTH MAIN HALLWAY", 2900, meta.southY - 90], ["NORTH WING CORRIDOR", 3500, meta.northY - 90], ["FAR EAST END", meta.eastX, meta.southY + 640]]
