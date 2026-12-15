@@ -34,14 +34,14 @@ type SeedFaq = { question: string; answer: string; category: string; office?: st
 
 const OFFICES: SeedOffice[] = [
   { name: 'University Clinic', room: 'M235, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'Multimedia Office', room: '335, 3rd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'OSD Office', room: '410, 4th Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Multimedia Office', room: '3rd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'OSD Office', room: 'M430, 4th Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Cashier', room: '202 (M201–M202), 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'NEU Bookstore', room: '112', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Admissions Office', room: 'M106, 1st Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'College of Engineering and Architecture (CEA)', room: 'Room M123', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
   { name: 'College of Communication (COC)', room: 'Room M128', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
-  { name: 'Guidance and Counseling Center (GCC)', room: 'Room 210', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'Guidance and Counseling Center (GCC)', room: 'Room M214', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
   { name: 'NSTP Office', room: 'Room 201', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'College of Arts and Sciences (CAS)', room: 'Room M325', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
   { name: 'Academic Inquiries', room: 'Room M303', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
@@ -52,12 +52,13 @@ const OFFICES: SeedOffice[] = [
   { name: 'College of Education (CED)', room: 'Room B421', building: 'Integrated School Building B', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
   { name: 'College of Music (COM)', room: 'Room B437', building: 'Integrated School Building B', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
   { name: 'School of Graduate Studies (SGS)', room: 'Room B449 (and Room B410 for Graduate Studies inquiries)', building: 'Integrated School Building B', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
-  { name: 'Accounting Office', room: '2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'Digital Infrastructure & Service Department (DISD)', room: 'Ground Floor, East Wing', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'College Registrar', room: '2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Accounting Office', room: 'M228, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Digital Infrastructure & Service Department (DISD)', room: 'Room 120, 1st Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'College Registrar', room: '2nd Floor Lobby', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'College Registrar Record Section', room: 'M216, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Science & Academic Laboratories', room: '2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Computer Laboratories', room: '2nd and 4th Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'Internal Audit / Auditing Office', room: 'M201–M203, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Internal Audit / Auditing Office', room: 'M230–M231, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'University Hall / Auditorium', room: '2nd Floor (Stage and Multi-Purpose Areas)', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Campus Sports Facilities', room: 'NEU Gymnasium / Sports Complex', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
 ]
@@ -71,13 +72,13 @@ const FAQS: SeedFaq[] = [
   },
   {
     question: 'Where is the Multimedia Office located?',
-    answer: 'The Multimedia Office is located at Room 335 on the 3rd Floor of the Main Building.',
+    answer: 'The Multimedia Office is located at the 3rd Floor of the Main Building.',
     category: STUDENTS,
     office: 'Multimedia Office',
   },
   {
     question: 'Where is the OSD Office located?',
-    answer: 'The OSD Office is located at Room 410 on the 4th Floor of the Main Building.',
+    answer: 'The OSD Office is located at Room M430 on the 4th Floor of the Main Building.',
     category: STUDENTS,
     office: 'OSD Office',
   },
@@ -220,7 +221,7 @@ const FAQS: SeedFaq[] = [
   {
     question: 'Where is the Guidance and Counseling Center (GCC) located?',
     answer:
-      'The Guidance and Counseling Center (GCC) is located at Room 210 on the 2nd Floor of the Main Building, open Monday to Friday from 8:00 AM to 5:00 PM (guidance@neu.edu.ph / +63 977 614 3676).',
+      'The Guidance and Counseling Center (GCC) is located at Room M214 on the 2nd Floor of the Main Building, open Monday to Friday from 8:00 AM to 5:00 PM (guidance@neu.edu.ph / +63 977 614 3676).',
     category: STUDENTS,
     office: 'Guidance and Counseling Center (GCC)',
   },
@@ -312,14 +313,14 @@ const FAQS: SeedFaq[] = [
     question:
       'What services are offered at the Guidance and Counseling Center (GCC), and how can I schedule a session?',
     answer:
-      'Located at Room 210 on the 2nd Floor of the Main Building (open Monday to Friday, 8:00 AM – 5:00 PM), the Guidance and Counseling Center provides academic counseling, career guidance, personal counseling, and student testing services. You can walk in or reach them at guidance@neu.edu.ph / +63 977 614 3676.',
+      'Located at Room M214 on the 2nd Floor of the Main Building (open Monday to Friday, 8:00 AM – 5:00 PM), the Guidance and Counseling Center provides academic counseling, career guidance, personal counseling, and student testing services. You can walk in or reach them at guidance@neu.edu.ph / +63 977 614 3676.',
     category: STUDENTS,
     office: 'Guidance and Counseling Center (GCC)',
   },
   {
     question: 'Where is the Auditing Office located?',
     answer:
-      'The Internal Audit / Auditing Office is located in the administrative section of the Main Building (near the Cashier and Accounting offices on the 2nd Floor, Rooms M201–M203). You may inquire at the Main Building Lobby or Accounting Staff desk for assistance.',
+      'The Internal Audit / Auditing Office is located in the administrative section of the Main Building (near the Cashier and Accounting offices on the 2nd Floor, Rooms M230–M231). You may inquire at the Main Building Lobby or Accounting Staff desk for assistance.',
     category: STUDENTS,
     office: 'Internal Audit / Auditing Office',
   },
@@ -340,30 +341,37 @@ const FAQS: SeedFaq[] = [
   {
     question: 'Where is the Badminton Court located?',
     answer:
-      'The Badminton Court is located at the NEU Gymnasium / Multi-Purpose Sports Complex within the campus grounds. Check with the Physical Education (PE) department or OSD Office (Room 410, 4th Floor) for court schedules and reservations.',
+      'The Badminton Court is located at the NEU Gymnasium / Multi-Purpose Sports Complex within the campus grounds. Check with the Physical Education (PE) department or OSD Office (Room M430, 4th Floor) for court schedules and reservations.',
     category: STUDENTS,
     office: 'Campus Sports Facilities',
   },
   {
     question: 'Where is the Accounting Office located?',
     answer:
-      'The Accounting Office is located on the 2nd Floor of the Main Building, in the administrative section near the Cashier and Auditing Offices. Please proceed to the Accounting Office on the 2nd Floor for assistance.',
+      'The Accounting Office is located at Room M228 on the 2nd Floor of the Main Building.',
     category: STUDENTS,
     office: 'Accounting Office',
   },
   {
     question: 'Where is the Digital Infrastructure & Service Department (DISD) located?',
     answer:
-      'The Digital Infrastructure and Services Department (DISD) Office is located on the Ground Floor of the Main Building, at the east wing.',
+      'The Digital Infrastructure & Service Department (DISD) is located at Room 120 on the 1st floor of the Main Building.',
     category: STUDENTS,
     office: 'Digital Infrastructure & Service Department (DISD)',
   },
   {
     question: 'Where is the College Registrar located?',
     answer:
-      'The College Registrar’s Office is located on the 2nd Floor of the Main Building, in the administrative section near the Cashier. Please proceed to the Registrar’s Office on the 2nd Floor for enrollment and records assistance.',
+      'The College Registrar is located at the 2nd floor lobby of the Main Building.',
     category: STUDENTS,
     office: 'College Registrar',
+  },
+  {
+    question: 'Where is the College Registrar Record Section located?',
+    answer:
+      'The College Registrar Record Section is located at Room M216 on the 2nd Floor of the Main Building.',
+    category: STUDENTS,
+    office: 'College Registrar Record Section',
   },
 ]
 

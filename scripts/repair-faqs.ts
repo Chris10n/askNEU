@@ -50,29 +50,41 @@ const CORRECTIONS: Correction[] = [
   {
     question: 'Where is the Accounting Office located?',
     answer:
-      'The Accounting Office is located on the 2nd Floor of the Main Building, in the administrative section near the Cashier and Auditing Offices. Please proceed to the Accounting Office on the 2nd Floor for assistance.',
+      'The Accounting Office is located at Room M228 on the 2nd Floor of the Main Building.',
     officeName: 'Accounting Office',
-    officeRoom: '2nd Floor',
+    officeRoom: 'M228, 2nd Floor',
   },
   {
     question: 'Where is the Digital Infrastructure & Service Department (DISD) located?',
     answer:
-      'The Digital Infrastructure and Services Department (DISD) Office is located on the Ground Floor of the Main Building, at the east wing.',
+      'The Digital Infrastructure & Service Department (DISD) is located at Room 120 on the 1st floor of the Main Building.',
     officeName: 'Digital Infrastructure & Service Department (DISD)',
-    officeRoom: 'Ground Floor, East Wing',
+    officeRoom: 'Room 120, 1st Floor',
   },
   {
     question: 'Where is the College Registrar located?',
     answer:
-      'The College Registrar’s Office is located on the 2nd Floor of the Main Building, in the administrative section near the Cashier. Please proceed to the Registrar’s Office on the 2nd Floor for enrollment and records assistance.',
+      'The College Registrar is located at the 2nd floor lobby of the Main Building.',
     officeName: 'College Registrar',
-    officeRoom: '2nd Floor',
+    officeRoom: '2nd Floor Lobby',
+  },
+  {
+    question: 'Where is the College Registrar Record Section located?',
+    answer:
+      'The College Registrar Record Section is located at Room M216 on the 2nd Floor of the Main Building.',
+    officeName: 'College Registrar Record Section',
+    officeRoom: 'M216, 2nd Floor',
   },
   {
     question: 'Where is the OSD Office located?',
-    answer: 'The OSD Office is located at Room 410 on the 4th Floor of the Main Building.',
+    answer: 'The OSD Office is located at Room M430 on the 4th Floor of the Main Building.',
     officeName: 'OSD Office',
-    officeRoom: '410, 4th Floor',
+    officeRoom: 'M430, 4th Floor',
+  },
+  {
+    question: 'Where is the Multimedia Office located?',
+    answer: 'The Multimedia Office is located at the 3rd Floor of the Main Building.',
+    onlyIfIncludes: '335',
   },
   {
     question: "Where is the College of Education (CED) Dean's Office located?",
@@ -117,7 +129,8 @@ if (dryRun) {
     console.log(`  FAQ  ${c.question}${c.officeName ? ` -> office "${c.officeName}"` : ''}`)
     console.log(`       answer: ${c.answer.slice(0, 110)}${c.answer.length > 110 ? '…' : ''}`)
   }
-  console.log('\n  + delete rows whose question is blank')
+  console.log('  + room-number fixes: GCC 210 -> M214, Auditing M201-M203 -> M230-M231, Badminton ref Room 410 -> M430')
+  console.log('  + delete rows whose question is blank')
   console.log('  + unpublish any remaining published FAQ with a blank answer')
   console.log('  + regenerate audio for changed published FAQs (unpublish + warn on failure)')
   process.exit(0)
@@ -196,6 +209,11 @@ for (const c of CORRECTIONS) {
   }
 
   const wasPublished = row.status
+  if (/admission/i.test(c.question) && /lobby/i.test(row.answer)) {
+    console.warn(
+      `  NOTE: #${row.id} said the Admission Office is at the 2nd floor lobby, but the enrollment-steps FAQ, the office record, and the floor plan all say Room M106 on the 1st Floor — correcting to M106 for consistency. Verify with staff if Admissions really moved.`,
+    )
+  }
   await db.update(faqEntries).set(patch).where(eq(faqEntries.id, row.id))
   updated++
   console.log(`Updated #${row.id} ${row.question}`)
@@ -203,6 +221,64 @@ for (const c of CORRECTIONS) {
   if (wasPublished && patch.answer) {
     try {
       await ensureAudio(row.id, c.answer, true)
+      console.log(`  audio regenerated, still published #${row.id}`)
+    } catch (error) {
+      await db.update(faqEntries).set({ status: false }).where(eq(faqEntries.id, row.id))
+      unpublished++
+      console.warn(
+        `  audio regeneration failed for #${row.id} (${error instanceof Error ? error.message : error}); unpublished — press Publish in the staff console.`,
+      )
+    }
+  }
+}
+
+// Room-number string fixes inside otherwise-correct staff answers
+// (preserve the staff wording, only correct the stale room number).
+const ROOM_FIXES: { question: string; variants: string[]; to: string }[] = [
+  {
+    question: 'Where is the Guidance and Counseling Center (GCC) located?',
+    variants: ['Room 210'],
+    to: 'Room M214',
+  },
+  {
+    question:
+      'What services are offered at the Guidance and Counseling Center (GCC), and how can I schedule a session?',
+    variants: ['Room 210'],
+    to: 'Room M214',
+  },
+  {
+    question: 'Where is the Auditing Office located?',
+    variants: ['M201–M203', 'M201-M203'],
+    to: 'M230–M231',
+  },
+  {
+    question: 'Where is the Badminton Court located?',
+    variants: ['Room 410'],
+    to: 'Room M430',
+  },
+]
+
+for (const fix of ROOM_FIXES) {
+  const row = byQuestion.get(normalizeQuestion(fix.question))
+  if (!row) {
+    console.log(`Room fix not found (skipped): ${fix.question}`)
+    continue
+  }
+  let next = row.answer
+  for (const v of fix.variants) next = next.split(v).join(fix.to)
+  if (next === row.answer) {
+    alreadyOk++
+    console.log(`Skipped (room already correct) #${row.id} ${row.question}`)
+    continue
+  }
+  const wasPublished = row.status
+  await db.update(faqEntries).set({ answer: next }).where(eq(faqEntries.id, row.id))
+  row.answer = next
+  updated++
+  console.log(`Room-fixed #${row.id} ${row.question}`)
+  if (wasPublished) {
+    try {
+      await ensureAudio(row.id, next, true)
       console.log(`  audio regenerated, still published #${row.id}`)
     } catch (error) {
       await db.update(faqEntries).set({ status: false }).where(eq(faqEntries.id, row.id))

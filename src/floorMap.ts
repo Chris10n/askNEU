@@ -236,10 +236,12 @@ const NAMED: NamedDest[] = [
   { keys: ['quadrangle'], floor: 'grd', label: 'Quadrangle', pin: [3300, 3250] },
   // 2nd floor
   { keys: ['clinic'], floor: '2f', label: 'University Clinic', code: 'M235', pin: [4750, 2880] },
+  { keys: ['record section'], floor: '2f', label: 'College Registrar Record Section', pathId: 'M216', code: 'M216' },
+  { keys: ['accounting'], floor: '2f', label: 'Accounting Office', pathId: 'M228', code: 'M228' },
   { keys: ['registrar'], floor: '2f', label: 'Registrar’s Office', pin: [5200, 2980] },
   { keys: ['cashier'], floor: '2f', label: 'Cashier', pathId: 'M202', code: '202' },
   { keys: ['nstp', 'national service training'], floor: '2f', label: 'NSTP Office', pathId: 'M201', code: '201' },
-  { keys: ['guidance', 'counseling', 'gcc'], floor: '2f', label: 'Guidance and Counseling Center', pathId: 'M210', code: '210' },
+  { keys: ['guidance', 'counseling', 'gcc'], floor: '2f', label: 'Guidance and Counseling Center', pathId: 'M214', code: 'M214' },
   { keys: ['multi-purpose', 'multipurpose'], floor: '2f', label: 'NEU Multi-purpose Hall', pin: [1050, 3200] },
   { keys: ['nursing'], floor: '2f', label: 'College of Nursing Faculty', pin: [8400, 3300] },
   // 3rd floor
@@ -251,7 +253,7 @@ const NAMED: NamedDest[] = [
   // 4th floor
   { keys: ['gymnasium'], floor: '4f', label: 'NEU Gymnasium', pin: [950, 3350] },
   { keys: ['university hall'], floor: '4f', label: 'University Hall', pin: [8900, 3350] },
-  { keys: ['osd', 'student discipline'], floor: '4f', label: 'OSD Office', pathId: 'M210', code: '410' },
+  { keys: ['osd', 'student discipline'], floor: '4f', label: 'OSD Office', pathId: 'M230', code: '430' },
   { keys: ['osas', 'student affairs'], floor: '4f', label: 'OSAS Office', code: '434', pin: [4620, 3420] },
   { keys: ['central student council', 'csc'], floor: '4f', label: 'Central Student Council', code: 'M434', pin: [4620, 3420] },
   { keys: ['informatics and computing', 'cics'], floor: '4f', label: 'CICS Dean’s Office', pathId: 'M213', code: 'M415' },
