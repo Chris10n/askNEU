@@ -17,12 +17,15 @@
 static const char *TAG = "askneu_ui";
 
 /* Green / white / red palette, matching the TV screen (src/tv.css):
-   white surfaces, green = ready/thinking, red = listening/alert/offline. */
-#define COLOR_BG_TOP 0xFFFFFF
-#define COLOR_BG_BOTTOM 0xF2F7F3
+   dark-green screen background, white cards/panels, green = ready/thinking,
+   red = listening/alert/offline. */
+#define COLOR_BG_TOP 0x065F36
+#define COLOR_BG_BOTTOM 0x04331F
 #define COLOR_TEXT 0x0A2E1F
 #define COLOR_MUTED 0x416052
+#define COLOR_MUTED_ON_DARK 0xA9C8B4
 #define COLOR_GREEN 0x0A8A44
+#define COLOR_GREEN_BRIGHT 0x12B76A
 #define COLOR_GREEN_DARK 0x046C3A
 #define COLOR_GREEN_DEEP 0x064E31
 #define COLOR_GREEN_TINT 0xE7F6EC
@@ -425,7 +428,7 @@ static void build_header(lv_obj_t *screen)
     lv_obj_set_size(logo, 36, 36);
     lv_obj_align(logo, LV_ALIGN_TOP_LEFT, 6, 2);
 
-    lv_obj_t *university = make_label(s_header, "NEW ERA\nUNIVERSITY", COLOR_GREEN_DARK,
+    lv_obj_t *university = make_label(s_header, "NEW ERA\nUNIVERSITY", 0xFFFFFF,
                                       &lv_font_montserrat_14);
     lv_obj_set_style_text_letter_space(university, 1, 0);
     lv_obj_align(university, LV_ALIGN_TOP_LEFT, 48, 4);
@@ -602,8 +605,8 @@ static void build_idle_screen(void)
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     lv_obj_set_scrollable(screen, false);
 
-    /* Simple light surface (matching the TV): no decorative shapes,
-       just the white stage panel and footer bar added below. */
+    /* Dark-green gradient surface (no decorative shapes): the white
+       stage panel and footer bar below provide the contrast. */
     s_footer_bar = make_obj(screen);
     lv_obj_set_size(s_footer_bar, BSP_LCD_H_RES, 26);
     lv_obj_align(s_footer_bar, LV_ALIGN_BOTTOM_MID, 0, 0);
@@ -719,13 +722,13 @@ static void build_setup_screen(lv_obj_t *screen)
     lv_obj_set_style_bg_opa(s_setup, LV_OPA_TRANSP, 0);
     lv_obj_set_hidden(s_setup, true);
 
-    lv_obj_t *dot = make_circle(s_setup, 7, COLOR_GREEN, LV_OPA_COVER);
+    lv_obj_t *dot = make_circle(s_setup, 7, COLOR_GREEN_BRIGHT, LV_OPA_COVER);
     lv_obj_align(dot, LV_ALIGN_TOP_LEFT, 16, 13);
 
-    lv_obj_t *title = make_label(s_setup, "Wi-Fi setup", COLOR_GREEN_DARK, &lv_font_montserrat_20);
+    lv_obj_t *title = make_label(s_setup, "Wi-Fi setup", 0xFFFFFF, &lv_font_montserrat_20);
     lv_obj_align(title, LV_ALIGN_TOP_LEFT, 30, 8);
 
-    lv_obj_t *badge = make_label(s_setup, "AskNEU", COLOR_MUTED, &lv_font_montserrat_14);
+    lv_obj_t *badge = make_label(s_setup, "AskNEU", COLOR_MUTED_ON_DARK, &lv_font_montserrat_14);
     lv_obj_align(badge, LV_ALIGN_TOP_RIGHT, -16, 12);
 
     lv_obj_t *qr_card = make_obj(s_setup);
@@ -741,24 +744,24 @@ static void build_setup_screen(lv_obj_t *screen)
     lv_obj_center(qr);
 
     lv_obj_t *lead = make_label(s_setup, "Scan with the ESP SoftAP\nProvisioning app",
-                                COLOR_MUTED, &lv_font_montserrat_14);
+                                COLOR_MUTED_ON_DARK, &lv_font_montserrat_14);
     lv_obj_set_width(lead, 144);
     lv_label_set_long_mode(lead, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_align(lead, LV_ALIGN_TOP_LEFT, 168, 46);
 
-    lv_obj_t *join = make_label(s_setup, "or join", COLOR_MUTED, &lv_font_montserrat_14);
+    lv_obj_t *join = make_label(s_setup, "or join", COLOR_MUTED_ON_DARK, &lv_font_montserrat_14);
     lv_obj_align(join, LV_ALIGN_TOP_LEFT, 168, 106);
 
-    s_setup_ssid = make_label(s_setup, "", COLOR_TEXT, &lv_font_montserrat_14);
+    s_setup_ssid = make_label(s_setup, "", 0xFFFFFF, &lv_font_montserrat_14);
     lv_obj_align(s_setup_ssid, LV_ALIGN_TOP_LEFT, 168, 126);
 
-    lv_obj_t *code = make_label(s_setup, "code", COLOR_MUTED, &lv_font_montserrat_14);
+    lv_obj_t *code = make_label(s_setup, "code", COLOR_MUTED_ON_DARK, &lv_font_montserrat_14);
     lv_obj_align(code, LV_ALIGN_TOP_LEFT, 168, 152);
 
-    s_setup_code = make_label(s_setup, "", COLOR_GREEN_DARK, &lv_font_montserrat_20);
+    s_setup_code = make_label(s_setup, "", COLOR_GREEN_TINT, &lv_font_montserrat_20);
     lv_obj_align(s_setup_code, LV_ALIGN_TOP_LEFT, 168, 170);
 
-    lv_obj_t *band = make_label(s_setup, "2.4 GHz only", COLOR_MUTED, &lv_font_montserrat_14);
+    lv_obj_t *band = make_label(s_setup, "2.4 GHz only", COLOR_MUTED_ON_DARK, &lv_font_montserrat_14);
     lv_obj_align(band, LV_ALIGN_TOP_LEFT, 168, 202);
 }
 
@@ -974,7 +977,7 @@ void ui_show_setup(const char *ssid, const char *pop)
     lv_obj_set_width(s_hint, 156);
     lv_obj_align(s_hint, LV_ALIGN_TOP_LEFT, 8, 198);
     lv_obj_set_hidden(s_hint, false);
-    hint_set("waiting for your phone...", COLOR_MUTED);
+    hint_set("waiting for your phone...", COLOR_MUTED_ON_DARK);
 
     bsp_display_unlock();
 }
@@ -989,7 +992,7 @@ void ui_setup_note(const char *note)
         return;
     }
 
-    hint_set(note, COLOR_MUTED);
+    hint_set(note, COLOR_MUTED_ON_DARK);
 
     bsp_display_unlock();
 }
