@@ -419,24 +419,25 @@ h1 span { color: var(--green-deep); }
   width: 100%;
   aspect-ratio: var(--map-ar, 9934 / 7017);
   overflow: hidden;
-  /* Dark navigation theme: dimmed plan, glowing route (reference style). */
-  background: radial-gradient(circle at 50% 42%, #0c2f20 0%, #04150e 78%);
-  border: 1.5px solid rgba(18,183,106,.4); border-radius: 16px;
-  box-shadow: inset 0 0 60px rgba(0,0,0,.55);
+  /* Light schematic theme (team sample): white panel, pastel blocks. */
+  background: #fff;
+  border: 1.5px solid rgba(4,108,58,.28); border-radius: 16px;
 }
-.fmap > img { position: absolute; left: 0; top: 0; height: auto; filter: brightness(.72) saturate(.72) contrast(1.06); }
 .fmap > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.fmap-highlight { fill: rgba(255,138,30,.34); stroke: #ff8a1e; stroke-width: 26; filter: drop-shadow(0 0 16px rgba(255,138,30,.8)); }
+.fmap-room-label { font-family: "Segoe UI", Arial, sans-serif; font-weight: 800; fill: #243b2e; }
+.fmap-room-sub { font-family: "Segoe UI", Arial, sans-serif; font-weight: 600; fill: #5b6e62; }
+.fmap-corridor-label { font-family: "Segoe UI", Arial, sans-serif; font-weight: 700; fill: #93a89a; }
+.fmap-door-dot { fill: #fff; stroke: #b9c8be; stroke-width: 14; }
 .fmap-route {
-  fill: none; stroke: #ff8a1e; stroke-width: 54;
+  fill: none; stroke: #e85d04; stroke-width: 54;
   stroke-linecap: round; stroke-linejoin: round;
-  stroke-dasharray: 120 80; filter: drop-shadow(0 0 12px rgba(255,138,30,.9));
+  stroke-dasharray: 120 80;
   animation: fmap-march 1.1s linear infinite;
 }
 @keyframes fmap-march { to { stroke-dashoffset: -200; } }
-.fmap-marker { fill: #ff8a1e; stroke: #fff; stroke-width: 22; filter: drop-shadow(0 0 14px rgba(255,138,30,.9)); }
+.fmap-marker { fill: #e85d04; stroke: #fff; stroke-width: 22; }
 .fmap-pulse {
-  fill: none; stroke: #ff8a1e; stroke-width: 26;
+  fill: none; stroke: #e85d04; stroke-width: 26;
   transform-box: fill-box; transform-origin: center;
   animation: fmap-pulse 1.6s ease-out infinite;
 }
@@ -449,7 +450,7 @@ h1 span { color: var(--green-deep); }
 .fmap-start-text { font-family: "Segoe UI", Arial, sans-serif; font-size: 290px; font-weight: 700; fill: #fff; }
 .fmap-label-dest {
   font-family: "Segoe UI", Arial, sans-serif; font-size: 330px; font-weight: 800;
-  fill: #ffd166; stroke: #04150e; stroke-width: 34; paint-order: stroke;
+  fill: #b34700; stroke: #fff; stroke-width: 34; paint-order: stroke;
 }
 @media (prefers-reduced-motion: reduce) {
   .fmap-route, .fmap-pulse { animation: none; }
@@ -746,18 +747,66 @@ function doorRoute(meta, door) {
   pts.push(door);
   return pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]);
 }
+const FLOOR_EXTRAS = {
+  grd: [{ id: "quadrangle", label: "Quadrangle", bbox: [1600, 2750, 4450, 3900], tint: "grey" }],
+  "2f": [
+    { id: "multipurpose", label: "NEU Multi-purpose Hall", bbox: [350, 2450, 1400, 3900], tint: "grey" },
+    { id: "clinic", label: "College Clinic", bbox: [4400, 2600, 5100, 3150], tint: "pink" },
+    { id: "registrar", label: "Registrar’s Office", bbox: [4950, 2650, 5450, 3250], tint: "pink" },
+    { id: "nursing", label: "College of Nursing Faculty", bbox: [8150, 2900, 8750, 3700], tint: "mint" }
+  ],
+  "3f": [
+    { id: "multimedia", label: "Multimedia Office", bbox: [6500, 2750, 7300, 3350], tint: "mint" },
+    { id: "president", label: "University President’s Office", bbox: [5050, 3050, 5450, 3550], tint: "grey" },
+    { id: "hr", label: "Human Resources", bbox: [4400, 2700, 4850, 3200], tint: "grey" }
+  ],
+  "4f": [
+    { id: "gymnasium", label: "NEU Gymnasium", bbox: [300, 2400, 1400, 4000], tint: "grey" },
+    { id: "university-hall", label: "University Hall", bbox: [8100, 2400, 9600, 4000], tint: "mint" },
+    { id: "osas", label: "OSAS / CSC", bbox: [4400, 3200, 4850, 3650], tint: "pink" }
+  ]
+};
+const ROOM_NAMES = {
+  grd: { M106: "Admission Office", M112: "NEU Bookstore", M123: "CEA Dean’s Office", M128: "COC Dean’s Office", Canteen: "Canteen", DISD: "DISD", Comms: "Comms Office", M125: "Safety Officer" },
+  "2f": { M201: "NSTP Office", M202: "Cashier", M210: "Guidance Center" },
+  "3f": { M226: "CAS Dean’s Office", M203: "Academic Inquiries" },
+  "4f": { M210: "OSD Office", M213: "CICS Dean’s Office", M216: "CCR Dean’s Office" }
+};
+const TINTS = {
+  dest: { fill: "#ffe3b3", stroke: "#e85d04" },
+  mint: { fill: "#d8efe0", stroke: "#bcd8c6" },
+  pink: { fill: "#fbe1e8", stroke: "#eec3d0" },
+  grey: { fill: "#e7ecef", stroke: "#ccd6dd" },
+  bluegrey: { fill: "#e4ebf0", stroke: "#c3d2dd" }
+};
+function roomTint(id) {
+  if (/^CR\b/i.test(id) || /elevator/i.test(id)) return "grey";
+  if (id === "Canteen" || id === "DISD" || id === "Comms") return "bluegrey";
+  let h = 0; for (const ch of id) h += ch.charCodeAt(0);
+  return h % 2 ? "mint" : "pink";
+}
+function fitFont(text, w, h) {
+  let f = Math.max(56, Math.min(240, Math.min(w * 0.32, h * 0.36)));
+  const m = (w * 0.92) / (text.length * 0.62);
+  if (f > m) f = Math.max(48, m);
+  return Math.round(f);
+}
 function renderMap(data) {
   const wrap = document.getElementById("answerMap");
   const dest = resolveMapDest(data);
   if (!dest) { wrap.style.display = "none"; return; }
   const meta = FLOOR_META[dest.floor];
-  let door, highlight = "";
+  let door, destRect = null, destExtraId = null;
   if (dest.box) {
     const b = FLOOR_BOXES[dest.box[0]][dest.box[1]];
-    highlight = `<rect class="fmap-highlight" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" rx="18"/>`;
+    destRect = [b[0], b[1], b[0] + b[2], b[1] + b[3]];
     door = (b[1] + b[3] / 2) < meta.northY + 350 ? [b[0] + b[2] / 2, b[1] + b[3]] : [b[0] + b[2] / 2, b[1]];
+  } else if (dest.pin) {
+    const ex = (FLOOR_EXTRAS[dest.floor] || []).find((e) => dest.pin[0] >= e.bbox[0] && dest.pin[0] <= e.bbox[2] && dest.pin[1] >= e.bbox[1] && dest.pin[1] <= e.bbox[3]);
+    if (ex) { destRect = ex.bbox; destExtraId = ex.id; door = [(ex.bbox[0] + ex.bbox[2]) / 2, ex.bbox[3]]; }
+    else door = dest.pin;
   } else {
-    door = dest.pin;
+    door = meta.start;
   }
   const routePts = doorRoute(meta, door);
   const pts = routePts.map((p) => p.map(Math.round).join(",")).join(" ");
@@ -767,10 +816,7 @@ function renderMap(data) {
   // Zoom crop ("malapitan"): frame just the route + destination.
   const [fx, fy, fw, fh] = meta.crop;
   const zpts = [meta.start, door, ...routePts];
-  if (dest.box) {
-    const b0 = FLOOR_BOXES[dest.box[0]][dest.box[1]];
-    zpts.push([b0[0], b0[1]], [b0[0] + b0[2], b0[1] + b0[3]]);
-  }
+  if (destRect) zpts.push([destRect[0], destRect[1]], [destRect[2], destRect[3]]);
   let zx0 = Math.min(...zpts.map((p) => p[0])), zx1 = Math.max(...zpts.map((p) => p[0]));
   let zy0 = Math.min(...zpts.map((p) => p[1])), zy1 = Math.max(...zpts.map((p) => p[1]));
   const padX = Math.max(1000, (zx1 - zx0) * 0.3), padY = Math.max(800, (zy1 - zy0) * 0.32);
@@ -795,14 +841,35 @@ function renderMap(data) {
   const box = document.getElementById("fmapBox");
   box.style.setProperty("--map-ar", `${cw / ch}`);
   box.style.aspectRatio = `${cw} / ${ch}`;
+  const destKey = dest.box ? dest.box[1] : null;
+  const blockSvg = (bb, txt, sub, tintKey) => {
+    const c = TINTS[tintKey];
+    const w = bb[2] - bb[0], h = bb[3] - bb[1], ccx = (bb[0] + bb[2]) / 2, ccy = (bb[1] + bb[3]) / 2;
+    const f = fitFont(txt, w, h);
+    const dr = Math.round(Math.max(18, Math.min(34, w * 0.055)));
+    return `<rect x="${bb[0]}" y="${bb[1]}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="${c.fill}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}"/>` +
+      `<text x="${ccx}" y="${sub ? ccy - f * 0.18 : ccy + f * 0.36}" text-anchor="middle" class="fmap-room-label" style="font-size:${f}px">${esc(txt)}</text>` +
+      (sub ? `<text x="${ccx}" y="${ccy + f * 0.62}" text-anchor="middle" class="fmap-room-sub" style="font-size:${Math.round(f * 0.52)}px">${esc(sub)}</text>` : "") +
+      `<circle cx="${ccx}" cy="${bb[3] + 4}" r="${dr}" class="fmap-door-dot"/>`;
+  };
+  let roomsSvg = `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="#ffffff"/>`;
+  for (const e of FLOOR_EXTRAS[dest.floor] || []) {
+    roomsSvg += blockSvg(e.bbox, e.label, null, destExtraId === e.id ? "dest" : e.tint);
+  }
+  for (const [id, b] of Object.entries(FLOOR_BOXES[dest.floor] || {})) {
+    const sub = (ROOM_NAMES[dest.floor] || {})[id];
+    roomsSvg += blockSvg([b[0], b[1], b[0] + b[2], b[1] + b[3]], id, sub && sub.toLowerCase() !== id.toLowerCase() ? sub : null, destKey === id ? "dest" : roomTint(id));
+  }
+  const corrFont = Math.max(54, Math.min(150, Math.round(150 * u)));
+  const corrSvg = [["SOUTH MAIN HALLWAY", 2900, meta.southY - 90], ["NORTH WING CORRIDOR", 3500, meta.northY - 90], ["FAR EAST END", meta.eastX, meta.southY + 640]]
+    .map(([t, x, y]) => `<text x="${Math.max(cx + 700, Math.min(cx + cw - 700, x))}" y="${Math.max(cy + corrFont, Math.min(cy + ch - 40, y))}" text-anchor="middle" class="fmap-corridor-label" style="font-size:${corrFont}px;letter-spacing:0.32em">${esc(t)}</text>`).join("");
   box.innerHTML =
-    `<img src="floors/${meta.file}.svg" alt="" style="width:${(9934 / cw) * 100}%;transform:translate(${-(cx / 9934) * 100}%,${-(cy / 7017) * 100}%)">` +
     `<svg viewBox="${cx} ${cy} ${cw} ${ch}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
-    highlight +
+    roomsSvg + corrSvg +
     `<polyline points="${pts}" class="fmap-route"/>` +
     `<circle cx="${door[0]}" cy="${door[1]}" r="${markerR}" class="fmap-pulse"/>` +
     `<circle cx="${door[0]}" cy="${door[1]}" r="${markerR}" class="fmap-marker"/>` +
-    `<text x="${labelX}" y="${labelY}" text-anchor="middle" class="fmap-label-dest" style="font-size:${destFont}px">${esc(label)}</text>` +
+    (destRect ? "" : `<text x="${labelX}" y="${labelY}" text-anchor="middle" class="fmap-label-dest" style="font-size:${destFont}px">${esc(label)}</text>`) +
     `<circle cx="${meta.start[0]}" cy="${meta.start[1]}" r="${startDotR}" class="fmap-start-dot"/>` +
     `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="${pillH / 2}" class="fmap-start-pill"/>` +
     `<text x="${pillX + pillW / 2}" y="${pillY + pillH * 0.72}" text-anchor="middle" class="fmap-start-text" style="font-size:${startFont}px">${esc(meta.startLabel)}</text>` +

@@ -1,45 +1,77 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
+  FLOOR_EXTRAS,
   FLOOR_META,
+  ROOMS,
+  ROOM_NAMES,
   VIEW_H,
   VIEW_W,
   computeRoute,
+  roomTint,
+  type BBox,
+  type ExtraBlock,
   type MapDestination,
+  type RoomTint,
 } from './floorMap'
 
 function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v))
 }
 
+const TINTS: Record<RoomTint | 'dest', { fill: string; stroke: string }> = {
+  dest: { fill: '#ffe3b3', stroke: '#e85d04' },
+  mint: { fill: '#d8efe0', stroke: '#bcd8c6' },
+  pink: { fill: '#fbe1e8', stroke: '#eec3d0' },
+  grey: { fill: '#e7ecef', stroke: '#ccd6dd' },
+  bluegrey: { fill: '#e4ebf0', stroke: '#c3d2dd' },
+}
+
+function fitFont(text: string, w: number, h: number) {
+  let font = clamp(Math.min(w * 0.32, h * 0.36), 56, 240)
+  const maxByLen = (w * 0.92) / (text.length * 0.62)
+  if (font > maxByLen) font = Math.max(48, maxByLen)
+  return Math.round(font)
+}
+
 /**
- * Floor-plan navigation view for the TV: the real Main Building floor SVG
- * with the destination room highlighted and an animated dashed route from
- * "You Are Here" (Lobby on the ground floor, Elevator on upper floors) to
- * the destination door — the interaction in the team's sample mockup.
+ * Schematic floor-map navigation for the TV, in the team's sample style:
+ * pastel room blocks with labels inside and a door dot per room, the
+ * destination in orange with a pulsing door marker, corridor captions,
+ * and an animated dashed route from "You Are Here" (Lobby on the ground
+ * floor, Elevator on upper floors) to the destination door.
  *
- * The map is sized to fill whatever space its container offers (the
- * answer card gives it all remaining stage height) while keeping the
- * plan's crop aspect ratio, so it stays big and fully visible on small
- * and large screens alike without scrolling.
+ * Geometry comes from the real floor plans (room bounding boxes extracted
+ * into floorRooms.json; large unnumbered spaces in FLOOR_EXTRAS), and the
+ * view auto-zooms to frame the route so it stays readable on small TVs.
  */
-export default function FloorMap({ dest }: { dest: MapDestination }) {
+export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const meta = FLOOR_META[dest.floor]
-  const target = dest.bbox ? { bbox: dest.bbox } : { pin: dest.pin ?? meta.start }
+
+  // Destination rectangle: the numbered room, or the named-space block
+  // whose rectangle contains the pin.
+  const extraHit: ExtraBlock | undefined = dest.pin
+    ? FLOOR_EXTRAS[dest.floor].find(
+        (e) =>
+          dest.pin![0] >= e.bbox[0] &&
+          dest.pin![0] <= e.bbox[2] &&
+          dest.pin![1] >= e.bbox[1] &&
+          dest.pin![1] <= e.bbox[3],
+      )
+    : undefined
+  const destBBox: BBox | undefined = dest.bbox ?? extraHit?.bbox
+  const target = destBBox ? { bbox: destBBox } : { pin: dest.pin ?? meta.start }
   const { points, door } = computeRoute(dest.floor, target)
   const polyline = points.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(' ')
 
   const shortLabel = dest.roomCode ? `Room ${dest.roomCode}` : dest.label
 
   // Zoom crop ("malapitan"): frame just the route (start → corridors →
-  // destination) with padding, clamped to the plan's drawing area. On a
-  // small TV this keeps rooms/labels readable instead of shrinking the
-  // whole floor plan into a strip; far destinations naturally zoom out
-  // to most of the floor.
+  // destination) with padding, clamped to the plan's drawing area.
   const [cropX, cropY, cropW, cropH] = (() => {
     const [fx, fy, fw, fh] = meta.crop
     const pts: [number, number][] = [meta.start, door, ...points]
-    if (dest.bbox) {
-      pts.push([dest.bbox[0], dest.bbox[1]], [dest.bbox[2], dest.bbox[3]])
+    if (destBBox) {
+      pts.push([destBBox[0], destBBox[1]], [destBBox[2], destBBox[3]])
     }
     let zx0 = Math.min(...pts.map((p) => p[0]))
     let zx1 = Math.max(...pts.map((p) => p[0]))
@@ -69,9 +101,8 @@ export default function FloorMap({ dest }: { dest: MapDestination }) {
     zy0 = clamp(zy0, fy, fy + fh - h)
     return [zx0, zy0, w, h] as const
   })()
-  // Label/marker sizes scale with the zoom crop (u = 1 at full-plan
-  // zoom) so a tight close-up does not blow the pill/labels past the
-  // crop edges, while a full-floor view keeps the original sizes.
+
+  // Label/marker sizes scale with the zoom crop (u = 1 at full-plan zoom).
   const u = cropW / 9550
   const destFont = Math.round(330 * u)
   const startFont = Math.round(290 * u)
@@ -115,35 +146,126 @@ export default function FloorMap({ dest }: { dest: MapDestination }) {
     return () => ro.disconnect()
   }, [cropW, cropH])
 
-  // The source sheet is mostly empty margin around the plan; crop to the
-  // drawing area (meta.crop) via a transformed <img> under a cropped
-  // overlay viewBox so both layers stay registered.
-  const imgStyle: CSSProperties = {
-    width: `${(VIEW_W / cropW) * 100}%`,
-    transform: `translate(${-((cropX / VIEW_W) * 100)}%, ${-((cropY / VIEW_H) * 100)}%)`,
-  }
   const boxStyle: CSSProperties = {
     ...(size ? { width: size.w, height: size.h } : { aspectRatio: `${cropW} / ${cropH}`, width: '100%' }),
+  }
+
+  const corridorFont = Math.round(clamp(150 * u, 54, 150))
+  const corridorLabels: { text: string; x: number; y: number }[] = [
+    { text: 'SOUTH MAIN HALLWAY', x: 2900, y: meta.southY - 90 },
+    { text: 'NORTH WING CORRIDOR', x: 3500, y: meta.northY - 90 },
+    { text: 'FAR EAST END', x: meta.eastX, y: meta.southY + 640 },
+  ]
+
+  const renderBlock = (
+    key: string,
+    id: string,
+    bbox: BBox,
+    label: string,
+    subtitle: string | undefined,
+    tint: RoomTint | 'dest',
+  ) => {
+    const [x0, y0, x1, y1] = bbox
+    const w = x1 - x0
+    const h = y1 - y0
+    const cx = (x0 + x1) / 2
+    const cy = (y0 + y1) / 2
+    const font = fitFont(label, w, h)
+    const colors = TINTS[tint]
+    const doorR = Math.round(clamp(w * 0.055, 18, 34))
+    return (
+      <g key={key}>
+        <rect
+          x={x0}
+          y={y0}
+          width={w}
+          height={h}
+          rx={Math.min(90, h * 0.18)}
+          fill={colors.fill}
+          stroke={colors.stroke}
+          strokeWidth={tint === 'dest' ? 26 : 14}
+        />
+        <text
+          x={cx}
+          y={subtitle ? cy - font * 0.18 : cy + font * 0.36}
+          textAnchor="middle"
+          className="tv-map-room-label"
+          style={{ fontSize: font }}
+        >
+          {label}
+        </text>
+        {subtitle && (
+          <text
+            x={cx}
+            y={cy + font * 0.62}
+            textAnchor="middle"
+            className="tv-map-room-sub"
+            style={{ fontSize: Math.round(font * 0.52) }}
+          >
+            {subtitle}
+          </text>
+        )}
+        <circle cx={cx} cy={y1 + 4} r={doorR} className="tv-map-door-dot" />
+        <title>
+          {id}
+        </title>
+      </g>
+    )
   }
 
   return (
     <div className="tv-map-sizer" ref={sizerRef}>
       <div
-        className="tv-map"
+        className="tv-map tv-map--schematic"
         style={boxStyle}
         role="img"
         aria-label={`Floor map — route to ${shortLabel} on the ${meta.label}`}
       >
-        <img src={`/floors/${meta.file}.svg`} alt="" draggable={false} style={imgStyle} />
         <svg viewBox={`${cropX} ${cropY} ${cropW} ${cropH}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-          {dest.d && <path d={dest.d} className="tv-map-highlight" />}
+          <rect x={cropX} y={cropY} width={cropW} height={cropH} fill="#ffffff" />
+          {FLOOR_EXTRAS[dest.floor].map((e) =>
+            renderBlock(
+              `x-${e.id}`,
+              e.id,
+              e.bbox,
+              e.label,
+              undefined,
+              extraHit?.id === e.id ? 'dest' : e.tint,
+            ),
+          )}
+          {Object.entries(ROOMS[dest.floor]).map(([id, room]) =>
+            renderBlock(
+              id,
+              id,
+              room.bbox,
+              id,
+              ROOM_NAMES[dest.floor][id]?.toLowerCase() === id.toLowerCase()
+                ? undefined
+                : ROOM_NAMES[dest.floor][id],
+              dest.pathId && id.toUpperCase() === dest.pathId.toUpperCase() ? 'dest' : roomTint(id),
+            ),
+          )}
+          {corridorLabels.map((l) => (
+            <text
+              key={l.text}
+              x={clamp(l.x, cropX + 700, cropX + cropW - 700)}
+              y={clamp(l.y, cropY + corridorFont, cropY + cropH - 40)}
+              textAnchor="middle"
+              className="tv-map-corridor-label"
+              style={{ fontSize: corridorFont, letterSpacing: '0.32em' }}
+            >
+              {l.text}
+            </text>
+          ))}
           <polyline points={polyline} className="tv-map-route" />
           {/* Destination marker + pulsing ring */}
           <circle cx={door[0]} cy={door[1]} r={markerR} className="tv-map-pulse" />
           <circle cx={door[0]} cy={door[1]} r={markerR} className="tv-map-marker" />
-          <text x={destLabelX} y={destLabelY} textAnchor="middle" className="tv-map-label-dest" style={{ fontSize: destFont }}>
-            {shortLabel}
-          </text>
+          {!destBBox && (
+            <text x={destLabelX} y={destLabelY} textAnchor="middle" className="tv-map-label-dest" style={{ fontSize: destFont }}>
+              {shortLabel}
+            </text>
+          )}
           {/* You-Are-Here marker + pill */}
           <circle cx={meta.start[0]} cy={meta.start[1]} r={startDotR} className="tv-map-start-dot" />
           <rect x={startPillX} y={startPillY} width={startPillW} height={pillH} rx={pillH / 2} className="tv-map-start-pill" />

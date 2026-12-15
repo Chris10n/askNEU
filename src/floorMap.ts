@@ -100,7 +100,70 @@ export type MapDestination = {
 }
 
 type RoomEntry = { bbox: BBox; d: string }
-const ROOMS = floorRooms as unknown as Record<FloorKey, Record<string, RoomEntry>>
+export const ROOMS = floorRooms as unknown as Record<FloorKey, Record<string, RoomEntry>>
+
+/** Short occupant names shown under the room code in the schematic map. */
+export const ROOM_NAMES: Record<FloorKey, Record<string, string>> = {
+  grd: {
+    M106: 'Admission Office',
+    M112: 'NEU Bookstore',
+    M123: 'CEA Dean’s Office',
+    M128: 'COC Dean’s Office',
+    Canteen: 'Canteen',
+    DISD: 'DISD',
+    Comms: 'Comms Office',
+    M125: 'Safety Officer',
+  },
+  '2f': { M201: 'NSTP Office', M202: 'Cashier', M210: 'Guidance Center' },
+  '3f': { M226: 'CAS Dean’s Office', M203: 'Academic Inquiries' },
+  '4f': { M210: 'OSD Office', M213: 'CICS Dean’s Office', M216: 'CCR Dean’s Office' },
+}
+
+export type RoomTint = 'grey' | 'bluegrey' | 'mint' | 'pink'
+
+/** Schematic fill category per room (destination is handled separately). */
+export function roomTint(id: string): RoomTint {
+  if (/^CR\b/i.test(id) || /elevator/i.test(id)) return 'grey'
+  if (id === 'Canteen' || id === 'DISD' || id === 'Comms') return 'bluegrey'
+  let h = 0
+  for (const ch of id) h += ch.charCodeAt(0)
+  return h % 2 ? 'mint' : 'pink'
+}
+
+export type ExtraBlock = {
+  id: string
+  label: string
+  bbox: BBox
+  tint: RoomTint
+}
+
+/**
+ * Large named spaces that have no numbered room path in the source SVGs
+ * (courtyards, halls, admin blocks). Rectangles are estimated from the
+ * floor plans so the schematic map still provides orientation context;
+ * correct them here if the plans change.
+ */
+export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
+  grd: [
+    { id: 'quadrangle', label: 'Quadrangle', bbox: [1600, 2750, 4450, 3900], tint: 'grey' },
+  ],
+  '2f': [
+    { id: 'multipurpose', label: 'NEU Multi-purpose Hall', bbox: [350, 2450, 1400, 3900], tint: 'grey' },
+    { id: 'clinic', label: 'College Clinic', bbox: [4400, 2600, 5100, 3150], tint: 'pink' },
+    { id: 'registrar', label: 'Registrar’s Office', bbox: [4950, 2650, 5450, 3250], tint: 'pink' },
+    { id: 'nursing', label: 'College of Nursing Faculty', bbox: [8150, 2900, 8750, 3700], tint: 'mint' },
+  ],
+  '3f': [
+    { id: 'multimedia', label: 'Multimedia Office', bbox: [6500, 2750, 7300, 3350], tint: 'mint' },
+    { id: 'president', label: 'University President’s Office', bbox: [5050, 3050, 5450, 3550], tint: 'grey' },
+    { id: 'hr', label: 'Human Resources', bbox: [4400, 2700, 4850, 3200], tint: 'grey' },
+  ],
+  '4f': [
+    { id: 'gymnasium', label: 'NEU Gymnasium', bbox: [300, 2400, 1400, 4000], tint: 'grey' },
+    { id: 'university-hall', label: 'University Hall', bbox: [8100, 2400, 9600, 4000], tint: 'mint' },
+    { id: 'osas', label: 'OSAS / CSC', bbox: [4400, 3200, 4850, 3650], tint: 'pink' },
+  ],
+}
 
 function normId(id: string) {
   return id.replace(/&amp;/g, '&').replace(/\s+/g, '').toUpperCase()
