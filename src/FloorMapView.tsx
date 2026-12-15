@@ -27,9 +27,9 @@ const TINTS: Record<RoomTint | 'dest', { fill: string; stroke: string }> = {
 }
 
 function fitFont(text: string, w: number, h: number) {
-  let font = clamp(Math.min(w * 0.32, h * 0.36), 56, 240)
-  const maxByLen = (w * 0.92) / (text.length * 0.62)
-  if (font > maxByLen) font = Math.max(48, maxByLen)
+  let font = clamp(Math.min(w * 0.36, h * 0.42), 64, 260)
+  const maxByLen = (w * 0.96) / (text.length * 0.62)
+  if (font > maxByLen) font = Math.max(52, maxByLen)
   return Math.round(font)
 }
 
@@ -134,6 +134,13 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       zx1 = zx0 + w
       zy1 = zy0 + h
     }
+    // Safety pad so nothing (markers, pill, labels) touches the frame.
+    zx0 = Math.max(fx, zx0 - 220)
+    zy0 = Math.max(fy, zy0 - 220)
+    zx1 = Math.min(fx + fw, zx1 + 220)
+    zy1 = Math.min(fy + fh, zy1 + 220)
+    w = zx1 - zx0
+    h = zy1 - zy0
     return [zx0, zy0, w, h] as const
   })()
 
@@ -213,44 +220,75 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const [x0, y0, x1, y1] = bbox
     const w = x1 - x0
     const h = y1 - y0
-    const cx = (x0 + x1) / 2
-    const cy = (y0 + y1) / 2
-    const font = fitFont(label, w, h)
+    // Inset the schematic block inside its bounding box: skewed real
+    // rooms have overlapping bboxes (e.g. M133/M134), and inset rects
+    // keep neighbouring blocks (and their labels) from colliding.
+    const ix0 = x0 + w * 0.04
+    const iy0 = y0 + h * 0.06
+    const ix1 = x1 - w * 0.04
+    const iy1 = y1 - h * 0.06
+    const iw = ix1 - ix0
+    const ih = iy1 - iy0
+    const cx = (ix0 + ix1) / 2
+    const cy = (iy0 + iy1) / 2
+    const font = fitFont(label, iw, ih)
     const colors = TINTS[tint]
-    const doorR = Math.round(clamp(w * 0.055, 18, 34))
+    const doorR = Math.round(clamp(iw * 0.055, 18, 34))
+    // Tiny rooms (elevator, CRs): the code cannot fit inside, so put the
+    // label above the block with a white halo instead of a scribble.
+    const tiny = iw < 300
+    // Subtitles only when they can actually be read at this size.
+    const subFont = subtitle
+      ? Math.min(font * 0.55, (iw * 0.92) / (subtitle.length * 0.62))
+      : 0
+    const showSub = !!subtitle && iw >= 420 && subFont >= 52
     return (
       <g key={key}>
         <rect
-          x={x0}
-          y={y0}
-          width={w}
-          height={h}
-          rx={Math.min(90, h * 0.18)}
+          x={ix0}
+          y={iy0}
+          width={iw}
+          height={ih}
+          rx={Math.min(90, ih * 0.18)}
           fill={colors.fill}
           stroke={colors.stroke}
           strokeWidth={tint === 'dest' ? 26 : 14}
         />
-        <text
-          x={cx}
-          y={subtitle ? cy - font * 0.18 : cy + font * 0.36}
-          textAnchor="middle"
-          className="tv-map-room-label"
-          style={{ fontSize: font }}
-        >
-          {label}
-        </text>
-        {subtitle && (
+        {tiny ? (
           <text
             x={cx}
-            y={cy + font * 0.62}
+            y={iy0 - font * 0.55}
             textAnchor="middle"
-            className="tv-map-room-sub"
-            style={{ fontSize: Math.round(font * 0.52) }}
+            className="tv-map-room-label tv-map-room-label--tiny"
+            style={{ fontSize: font, strokeWidth: Math.round(font * 0.18) }}
           >
-            {subtitle}
+            {label}
           </text>
+        ) : (
+          <>
+            <text
+              x={cx}
+              y={showSub ? cy - font * 0.18 : cy + font * 0.36}
+              textAnchor="middle"
+              className="tv-map-room-label"
+              style={{ fontSize: font }}
+            >
+              {label}
+            </text>
+            {showSub && (
+              <text
+                x={cx}
+                y={cy + font * 0.62}
+                textAnchor="middle"
+                className="tv-map-room-sub"
+                style={{ fontSize: Math.round(subFont) }}
+              >
+                {subtitle}
+              </text>
+            )}
+          </>
         )}
-        <circle cx={cx} cy={y1 + 4} r={doorR} className="tv-map-door-dot" />
+        <circle cx={cx} cy={iy1 + 4} r={doorR} className="tv-map-door-dot" />
         <title>
           {id}
         </title>
@@ -301,6 +339,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               y={clamp(l.y, cropY + corridorFont * 1.2, cropY + cropH - corridorFont * 0.4)}
               textAnchor="middle"
               className="tv-map-corridor-label"
+              strokeWidth={Math.round(corridorFont * 0.16)}
               style={{ fontSize: corridorFont, letterSpacing: '0.32em' }}
             >
               {l.text}

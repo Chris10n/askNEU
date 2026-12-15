@@ -776,7 +776,14 @@
 .tv-map-corridor-label {
   font-family: Poppins, 'Segoe UI', Arial, sans-serif;
   font-weight: 700;
-  fill: #93a89a;
+  fill: #7d9484;
+  stroke: #fff;
+  paint-order: stroke;
+}
+
+.tv-map-room-label--tiny {
+  stroke: #fff;
+  paint-order: stroke;
 }
 
 .tv-map-door-dot {
