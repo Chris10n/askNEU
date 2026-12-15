@@ -294,11 +294,22 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const showSub =
       !!displaySub && iw >= 420 && subFont >= 52 && subFont * ((size?.w ?? 1000) / cropW) >= 10
     const tinyFont = Math.round(clamp((11 * cropW) / boxW, 72, 210))
-    const labelCx = cx + ex
-    const labelCy = cy - ey
     const sw = tint === 'dest' ? 26 : 14
+    const labelPad = font * 0.38
+    const codeX = ix0 + ex + labelPad
+    const codeY = iy1 - ey - labelPad * 0.8
     return (
       <g key={key}>
+        {/* Soft ground shadow so the slab reads as raised (reference look). */}
+        <rect
+          x={ix0 + ex + ex * 0.35}
+          y={iy0 - ey + ey * 0.5}
+          width={iw}
+          height={ih}
+          rx={Math.min(90, ih * 0.18)}
+          fill="rgba(6,40,28,0.10)"
+          stroke="none"
+        />
         {/* Pseudo-3D extrusion: east + south side faces, then the top face. */}
         <polygon
           points={`${ix1},${iy0} ${ix1 + ex},${iy0 - ey} ${ix1 + ex},${iy1 - ey} ${ix1},${iy1}`}
@@ -327,7 +338,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
         {tiny ? (
           <text
             x={clamp(
-              labelCx,
+              cx + ex,
               cropX + (displayLabel.length * tinyFont * 0.62) / 2 + 40,
               cropX + cropW - (displayLabel.length * tinyFont * 0.62) / 2 - 40,
             )}
@@ -340,26 +351,24 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           </text>
         ) : (
           <>
-            <text
-              x={labelCx}
-              y={showSub ? labelCy - font * 0.18 : labelCy + font * 0.36}
-              textAnchor="middle"
-              className="tv-map-room-label"
-              style={{ fontSize: font }}
-            >
-              {displayLabel}
-            </text>
             {showSub && (
               <text
-                x={labelCx}
-                y={labelCy + font * 0.62}
-                textAnchor="middle"
+                x={codeX}
+                y={codeY - font * 1.05}
                 className="tv-map-room-sub"
                 style={{ fontSize: Math.round(subFont) }}
               >
                 {displaySub}
               </text>
             )}
+            <text
+              x={codeX}
+              y={codeY}
+              className="tv-map-room-label"
+              style={{ fontSize: font }}
+            >
+              {displayLabel}
+            </text>
           </>
         )}
         <circle cx={cx + ex * 0.5} cy={iy1 - ey * 0.5} r={doorR} className="tv-map-door-dot" />
@@ -380,9 +389,17 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       >
         <svg viewBox={`${cropX} ${cropY} ${cropW} ${cropH}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <rect x={cropX} y={cropY} width={cropW} height={cropH} fill="#ffffff" />
+          {/* Faint dashed corridor skeleton underneath everything. */}
+          <line x1={meta.westX} y1={meta.southY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor" />
+          <line x1={meta.westX} y1={meta.northY} x2={meta.eastX} y2={meta.northY} className="tv-map-corridor" />
+          <line x1={meta.westX} y1={meta.northY} x2={meta.westX} y2={meta.southY} className="tv-map-corridor" />
+          <line x1={meta.eastX} y1={meta.northY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor" />
           {/* Route on the ground plane, drawn before the raised blocks so
-              it realistically passes behind them at corners. */}
+              it realistically passes behind them at corners: soft underlay
+              glow, solid core, and a bright segment travelling along it. */}
           <polyline points={polyline} className="tv-map-route" />
+          <polyline points={polyline} className="tv-map-route-core" />
+          <polyline points={polyline} className="tv-map-route-flow" pathLength={100} />
           {FLOOR_EXTRAS[dest.floor]
             .filter(
               (e) =>
@@ -438,15 +455,35 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               {l.text}
             </text>
           ))}
-          {/* Destination marker + pulsing ring (on the top face) */}
+          {/* Waypoint dots at every route turn. */}
+          {points.slice(1, -1).map(([x, y], i) => (
+            <circle
+              key={i}
+              cx={x}
+              cy={y}
+              r={Math.round(markerR * 0.42)}
+              className="tv-map-waypoint"
+              strokeWidth={Math.round(markerR * 0.22)}
+            />
+          ))}
+          {/* Destination ring marker + pulsing ring (on the top face) */}
           <circle cx={doorTop[0]} cy={doorTop[1]} r={markerR} className="tv-map-pulse" />
-          <circle cx={doorTop[0]} cy={doorTop[1]} r={markerR} className="tv-map-marker" />
+          <circle
+            cx={doorTop[0]}
+            cy={doorTop[1]}
+            r={markerR}
+            className="tv-map-marker"
+            strokeWidth={Math.round(markerR * 0.34)}
+          />
+          <circle cx={doorTop[0]} cy={doorTop[1]} r={Math.round(markerR * 0.4)} className="tv-map-marker-dot" />
           {!destBBox && (
             <text x={destLabelX} y={destLabelY} textAnchor="middle" className="tv-map-label-dest" style={{ fontSize: destFont }}>
               {shortLabel}
             </text>
           )}
-          {/* You-Are-Here marker + pill */}
+          {/* You-Are-Here bullseye marker + pill */}
+          <circle cx={startPt[0]} cy={startPt[1]} r={Math.round(startDotR * 1.55)} className="tv-map-pulse-start" strokeWidth={Math.round(startDotR * 0.22)} />
+          <circle cx={startPt[0]} cy={startPt[1]} r={Math.round(startDotR * 1.3)} className="tv-map-start-ring" strokeWidth={Math.round(startDotR * 0.3)} />
           <circle cx={startPt[0]} cy={startPt[1]} r={startDotR} className="tv-map-start-dot" />
           <rect x={startPillX} y={startPillY} width={startPillW} height={pillH} rx={pillH / 2} className="tv-map-start-pill" />
           <text

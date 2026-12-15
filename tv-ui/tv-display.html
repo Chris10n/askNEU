@@ -432,19 +432,31 @@ h1 span { color: var(--green-deep); }
   border: 1.5px solid rgba(4,108,58,.28); border-radius: 16px;
 }
 .fmap > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.fmap-room-label { font-family: "Segoe UI", Arial, sans-serif; font-weight: 800; fill: #243b2e; }
+.fmap-room-label { font-family: "Segoe UI", Arial, sans-serif; font-weight: 800; fill: #243b2e; text-transform: uppercase; letter-spacing: 0.06em; }
 .fmap-room-sub { font-family: "Segoe UI", Arial, sans-serif; font-weight: 600; fill: #5b6e62; }
 .fmap-corridor-label { font-family: "Segoe UI", Arial, sans-serif; font-weight: 700; fill: #7d9484; stroke: #fff; paint-order: stroke; }
 .fmap-room-label--tiny { stroke: #fff; paint-order: stroke; }
 .fmap-door-dot { fill: #fff; stroke: #b9c8be; stroke-width: 14; }
 .fmap-route {
-  fill: none; stroke: #e85d04; stroke-width: 54;
+  fill: none; stroke: rgba(255,138,30,.32); stroke-width: 66;
   stroke-linecap: round; stroke-linejoin: round;
-  stroke-dasharray: 120 80;
-  animation: fmap-march 1.1s linear infinite;
 }
-@keyframes fmap-march { to { stroke-dashoffset: -200; } }
-.fmap-marker { fill: #e85d04; stroke: #fff; stroke-width: 22; }
+.fmap-route-core {
+  fill: none; stroke: #f97316; stroke-width: 38;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.fmap-route-flow {
+  fill: none; stroke: #fff; stroke-width: 13;
+  stroke-linecap: round; stroke-dasharray: 2.2 97.8;
+  animation: fmap-flow 2.6s linear infinite;
+}
+@keyframes fmap-flow { to { stroke-dashoffset: -100; } }
+.fmap-corridor { stroke: #bcd3c2; stroke-width: 20; stroke-dasharray: 34 26; opacity: .85; }
+.fmap-waypoint { fill: #fff; stroke: #f97316; }
+.fmap-start-ring { fill: none; stroke: #12b76a; }
+.fmap-pulse-start { fill: none; stroke: #12b76a; transform-box: fill-box; transform-origin: center; animation: fmap-pulse 1.9s ease-out infinite; }
+.fmap-marker { fill: #fff; stroke: #f97316; }
+.fmap-marker-dot { fill: #f97316; }
 .fmap-pulse {
   fill: none; stroke: #e85d04; stroke-width: 26;
   transform-box: fill-box; transform-origin: center;
@@ -502,7 +514,8 @@ footer {
 
 @media (prefers-reduced-motion: reduce) {
   .dot-loader .dot,
-  .status-pill.processing .status-dot { animation: none; }
+  .status-pill.processing .status-dot,
+  .fmap-route-flow, .fmap-pulse, .fmap-pulse-start { animation: none; }
 }
 
 @media (max-width: 760px) {
@@ -923,17 +936,27 @@ function renderMap(data) {
     const showSub = !!dispSub && w >= 420 && subFont >= 52 && subFont * (boxW / cw) >= 10;
     const tinyFont = Math.round(Math.max(72, Math.min(210, (11 * cw) / boxW)));
     const lcX = ccx + ex, lcY = ccy - ey;
-    return `<polygon points="${ix1},${iy0} ${ix1 + ex},${iy0 - ey} ${ix1 + ex},${iy1 - ey} ${ix1},${iy1}" fill="${c.east}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}" stroke-linejoin="round"/>` +
+    const labelPad = f * 0.38;
+    const codeX = ix0 + ex + labelPad;
+    const codeY = iy1 - ey - labelPad * 0.8;
+    return `<rect x="${ix0 + ex + ex * 0.35}" y="${iy0 - ey + ey * 0.5}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="rgba(6,40,28,0.10)" stroke="none"/>` +
+      `<polygon points="${ix1},${iy0} ${ix1 + ex},${iy0 - ey} ${ix1 + ex},${iy1 - ey} ${ix1},${iy1}" fill="${c.east}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}" stroke-linejoin="round"/>` +
       `<polygon points="${ix0},${iy1} ${ix1},${iy1} ${ix1 + ex},${iy1 - ey} ${ix0 + ex},${iy1 - ey}" fill="${c.south}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}" stroke-linejoin="round"/>` +
       `<rect x="${ix0 + ex}" y="${iy0 - ey}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="${c.top}" stroke="${c.stroke}" stroke-width="${tintKey === "dest" ? 26 : 14}"/>` +
       (tiny
         ? `<text x="${Math.max(cx + (dispLabel.length * tinyFont * 0.62) / 2 + 40, Math.min(cx + cw - (dispLabel.length * tinyFont * 0.62) / 2 - 40, lcX))}" y="${iy0 - ey - tinyFont * 0.55}" text-anchor="middle" class="fmap-room-label fmap-room-label--tiny" style="font-size:${tinyFont}px;stroke-width:${Math.round(tinyFont * 0.18)}px">${esc(dispLabel)}</text>`
-        : `<text x="${lcX}" y="${showSub ? lcY - f * 0.18 : lcY + f * 0.36}" text-anchor="middle" class="fmap-room-label" style="font-size:${f}px">${esc(dispLabel)}</text>` +
-          (showSub ? `<text x="${lcX}" y="${lcY + f * 0.62}" text-anchor="middle" class="fmap-room-sub" style="font-size:${Math.round(subFont)}px">${esc(dispSub)}</text>` : "")) +
+        : (showSub ? `<text x="${codeX}" y="${codeY - f * 1.05}" class="fmap-room-sub" style="font-size:${Math.round(subFont)}px">${esc(dispSub)}</text>` : "") +
+          `<text x="${codeX}" y="${codeY}" class="fmap-room-label" style="font-size:${f}px">${esc(dispLabel)}</text>`) +
       `<circle cx="${ccx + ex * 0.5}" cy="${iy1 - ey * 0.5}" r="${dr}" class="fmap-door-dot"/>`;
   };
   let roomsSvg = `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="#ffffff"/>` +
-    `<polyline points="${pts}" class="fmap-route"/>`;
+    `<line x1="${meta.westX}" y1="${meta.southY}" x2="${meta.eastX}" y2="${meta.southY}" class="fmap-corridor"/>` +
+    `<line x1="${meta.westX}" y1="${meta.northY}" x2="${meta.eastX}" y2="${meta.northY}" class="fmap-corridor"/>` +
+    `<line x1="${meta.westX}" y1="${meta.northY}" x2="${meta.westX}" y2="${meta.southY}" class="fmap-corridor"/>` +
+    `<line x1="${meta.eastX}" y1="${meta.northY}" x2="${meta.eastX}" y2="${meta.southY}" class="fmap-corridor"/>` +
+    `<polyline points="${pts}" class="fmap-route"/>` +
+    `<polyline points="${pts}" class="fmap-route-core"/>` +
+    `<polyline points="${pts}" class="fmap-route-flow" pathLength="100"/>`;
   const fullyInside = (bb) => bb[0] >= cx - 40 && bb[2] <= cx + cw + 40 && bb[1] >= cy - 40 && bb[3] <= cy + ch + 40;
   for (const e of FLOOR_EXTRAS[dest.floor] || []) {
     if (!fullyInside(e.bbox)) continue;
@@ -951,9 +974,13 @@ function renderMap(data) {
   box.innerHTML =
     `<svg viewBox="${cx} ${cy} ${cw} ${ch}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
     roomsSvg + corrSvg +
+    routePts.slice(1, -1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${Math.round(markerR * 0.42)}" class="fmap-waypoint" stroke-width="${Math.round(markerR * 0.22)}"/>`).join("") +
     `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${markerR}" class="fmap-pulse"/>` +
-    `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${markerR}" class="fmap-marker"/>` +
+    `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${markerR}" class="fmap-marker" stroke-width="${Math.round(markerR * 0.34)}"/>` +
+    `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${Math.round(markerR * 0.4)}" class="fmap-marker-dot"/>` +
     (destRect ? "" : `<text x="${labelX}" y="${labelY}" text-anchor="middle" class="fmap-label-dest" style="font-size:${destFont}px">${esc(label)}</text>`) +
+    `<circle cx="${startPt[0]}" cy="${startPt[1]}" r="${Math.round(startDotR * 1.55)}" class="fmap-pulse-start" stroke-width="${Math.round(startDotR * 0.22)}"/>` +
+    `<circle cx="${startPt[0]}" cy="${startPt[1]}" r="${Math.round(startDotR * 1.3)}" class="fmap-start-ring" stroke-width="${Math.round(startDotR * 0.3)}"/>` +
     `<circle cx="${startPt[0]}" cy="${startPt[1]}" r="${startDotR}" class="fmap-start-dot"/>` +
     `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="${pillH / 2}" class="fmap-start-pill"/>` +
     `<text x="${pillX + pillW / 2}" y="${pillY + pillH * 0.72}" text-anchor="middle" class="fmap-start-text" style="font-size:${startFont}px">${esc(meta.startLabel)}</text>` +
