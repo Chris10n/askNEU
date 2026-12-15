@@ -409,7 +409,9 @@ h1 span { color: var(--green-deep); }
 /* Full-width map mode: card widens to the page, caption becomes a
    compact two-column strip (title left, text/steps right). */
 .answer-card.with-map { width: min(100%, 1600px); }
-.answer-card.with-map .answer-body { grid-template-columns: 1fr; padding-bottom: 10px; }
+.answer-card.with-map .answer-body { grid-template-columns: 1fr; padding-bottom: 10px; background: linear-gradient(180deg, #f4faf1, #eef6e9); border-top: 1.5px solid rgba(4,108,58,.14); }
+.answer-card.with-map .steps li { align-items: center; background: #fff; border: 1.5px solid rgba(232,93,4,.35); border-radius: 999px; padding: 6px 16px 6px 7px; width: fit-content; max-width: 100%; }
+.answer-card.with-map .steps b { background: #e85d04; }
 .answer-card.with-map .answer-icon { display: none; }
 .answer-card.with-map .answer-content { display: grid; grid-template-columns: 36% 1fr; column-gap: 20px; align-items: start; text-align: left; }
 .answer-card.with-map #answerTitle { grid-column: 1; }

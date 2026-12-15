@@ -713,6 +713,10 @@
     grid-template-columns: 1fr;
   }
 
+  .tv-card--with-map .tv-card-content::before {
+    display: none;
+  }
+
   .tv-card--with-map .tv-card-content .tv-card-text,
   .tv-card--with-map .tv-card-content .tv-steps {
     grid-column: 1;
@@ -740,15 +744,57 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  /* Clear separation from the green header above (no overlap). */
+  /* Clear separation from the green header above (no overlap), and the
+     map sits close to the caption strip below (no dead white gap). */
   padding-top: clamp(10px, 1.2vw, 16px);
+  padding-bottom: clamp(8px, 1vw, 12px);
 }
 
 .tv-card--with-map .tv-card-body {
   order: 3;
   grid-template-columns: 1fr;
   gap: 0;
-  padding: clamp(8px, 1vw, 12px) clamp(20px, 2.6vw, 40px) clamp(12px, 1.4vw, 18px);
+  padding: clamp(12px, 1.4vw, 18px) clamp(20px, 2.6vw, 40px);
+  /* Caption strip: tinted footer bar bound to the card bottom. */
+  background: linear-gradient(180deg, #f4faf1, #eef6e9);
+  border-top: 1.5px solid rgba(4, 108, 58, 0.14);
+}
+
+.tv-card--with-map .tv-card-content {
+  align-items: center;
+  position: relative;
+}
+
+/* Vertical divider between the question (left) and answer (right). */
+.tv-card--with-map .tv-card-content::before {
+  content: "";
+  position: absolute;
+  left: calc(36% + 10px);
+  top: 6px;
+  bottom: 6px;
+  width: 1.5px;
+  background: rgba(4, 108, 58, 0.16);
+}
+
+.tv-card--with-map .tv-card-content h3 {
+  font-size: clamp(21px, 1.9vw, 30px);
+  line-height: 1.15;
+  margin: 0;
+}
+
+/* Route step as an orange-outlined pill (directions, not a plain list). */
+.tv-card--with-map .tv-steps li {
+  align-items: center;
+  background: #fff;
+  border: 1.5px solid rgba(232, 93, 4, 0.35);
+  border-radius: 999px;
+  padding: 6px 16px 6px 7px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.tv-card--with-map .tv-steps b {
+  background: #e85d04;
 }
 
 .tv-card--with-map .tv-card-icon {

@@ -510,7 +510,7 @@ export default function TvScreen() {
         })
       : undefined
   const routeStep = mapDest
-    ? `Follow the orange dashed route from “You Are Here” to ${mapDest.label}.`
+    ? `Follow the orange route from “You Are Here” to ${mapDest.label}.`
     : ''
   const answerSteps = override
     ? override.steps || (mapDest ? [routeStep] : [])
