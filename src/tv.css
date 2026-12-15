@@ -673,9 +673,9 @@
   overflow: hidden;
   border: 1.5px solid rgba(4, 108, 58, 0.28);
   border-radius: clamp(12px, 1.4vw, 20px);
-  /* Light schematic theme (team sample): white panel, pastel room
-     blocks, orange route — readable at a glance. */
-  background: #fff;
+  /* Light schematic theme (team sample): soft park-green panel, pastel
+     room blocks, orange route — readable at a glance. */
+  background: linear-gradient(180deg, #eef6e9 0%, #f7fbf2 55%, #edf5e7 100%);
 }
 
 /* Map-first layout: header, then the map filling all remaining stage
@@ -778,7 +778,7 @@
 .tv-map-corridor-label {
   font-family: Poppins, 'Segoe UI', Arial, sans-serif;
   font-weight: 700;
-  fill: #7d9484;
+  fill: #4a6741;
   stroke: #fff;
   paint-order: stroke;
 }
@@ -826,10 +826,36 @@
 }
 
 .tv-map-corridor {
-  stroke: #bcd3c2;
-  stroke-width: 20;
-  stroke-dasharray: 34 26;
-  opacity: 0.85;
+  stroke: #ffffff;
+  stroke-width: 150;
+  opacity: 0.95;
+}
+
+.tv-map-corridor-center {
+  stroke: #dce9dc;
+  stroke-width: 14;
+  stroke-dasharray: 26 22;
+  opacity: 0.9;
+}
+
+.tv-map-pin {
+  fill: #0a8a44;
+  stroke: #fff;
+}
+
+.tv-map-pin-dot {
+  fill: #fff;
+}
+
+.tv-map-tree-a { fill: #b9d9b2; }
+.tv-map-tree-b { fill: #a3cba0; }
+.tv-map-tree-c { fill: #c9e4c0; }
+
+.tv-map-elev-label {
+  font-family: Poppins, 'Segoe UI', Arial, sans-serif;
+  font-weight: 700;
+  fill: #4a6741;
+  letter-spacing: 0.18em;
 }
 
 .tv-map-waypoint {

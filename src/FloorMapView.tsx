@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   FLOOR_EXTRAS,
   FLOOR_META,
+  FLOOR_TREES,
   ROOMS,
   ROOM_NAMES,
   VIEW_H,
@@ -216,11 +217,15 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const startPt: [number, number] = startInsideBlock
     ? [meta.start[0] + ex, meta.start[1] - ey]
     : meta.start
+  // Location pin for "You Are Here": teardrop head above the ground point.
+  const pinHeadR = Math.round(startDotR * 1.5)
+  const pinHeadCy = startPt[1] - pinHeadR * 1.7
+  const pinCenter: [number, number] = [startPt[0], pinHeadCy]
   const pillCandidates: [number, number][] = [
-    [startPt[0] - startPillW / 2, startPt[1] - pillH - 220 * u - 60],
+    [pinCenter[0] - startPillW / 2, pinCenter[1] - pinHeadR - pillH - 120 * u - 40],
     [startPt[0] - startPillW / 2, startPt[1] + startDotR + 180 * u + 40],
-    [startPt[0] - startPillW - 160 * u - 60, startPt[1] - pillH / 2],
-    [startPt[0] + 160 * u + 60, startPt[1] - pillH / 2],
+    [pinCenter[0] - startPillW - 160 * u - 60, pinCenter[1] - pillH / 2],
+    [pinCenter[0] + 160 * u + 60, pinCenter[1] - pillH / 2],
   ]
   let startPillX = 0
   let startPillY = 0
@@ -247,7 +252,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
 
   const corridorFont = Math.round(clamp((15 * cropW) / boxW, 60, 170))
   const corridorLabels: { text: string; x: number; y: number }[] = [
-    { text: 'SOUTH MAIN HALLWAY', x: 2900, y: meta.southY - 90 },
+    { text: 'SOUTH WING CORRIDOR', x: 2900, y: meta.southY - 90 },
     { text: 'NORTH WING CORRIDOR', x: 3500, y: meta.northY - 90 },
     { text: 'FAR EAST END', x: meta.eastX, y: meta.southY + 640 },
   ]
@@ -379,6 +384,11 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     )
   }
 
+  const elevEntry = Object.entries(ROOMS[dest.floor]).find(([id]) => /elevator/i.test(id))
+  const elevFont = Math.round(clamp((13 * cropW) / boxW, 58, 150))
+  const elevIconW = Math.round(clamp((16 * cropW) / boxW, 90, 190))
+  const elevIconH = Math.round(elevIconW * 1.28)
+
   return (
     <div className="tv-map-sizer" ref={sizerRef}>
       <div
@@ -388,12 +398,27 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
         aria-label={`Floor map — route to ${shortLabel} on the ${meta.label}`}
       >
         <svg viewBox={`${cropX} ${cropY} ${cropW} ${cropH}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-          <rect x={cropX} y={cropY} width={cropW} height={cropH} fill="#ffffff" />
-          {/* Faint dashed corridor skeleton underneath everything. */}
+          <rect x={cropX} y={cropY} width={cropW} height={cropH} fill="none" />
+          {/* White corridor roads on the soft green ground, with a faint
+              dashed centreline (reference park-map look). */}
           <line x1={meta.westX} y1={meta.southY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor" />
           <line x1={meta.westX} y1={meta.northY} x2={meta.eastX} y2={meta.northY} className="tv-map-corridor" />
           <line x1={meta.westX} y1={meta.northY} x2={meta.westX} y2={meta.southY} className="tv-map-corridor" />
           <line x1={meta.eastX} y1={meta.northY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor" />
+          <line x1={meta.westX} y1={meta.southY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor-center" />
+          <line x1={meta.westX} y1={meta.northY} x2={meta.eastX} y2={meta.northY} className="tv-map-corridor-center" />
+          <line x1={meta.westX} y1={meta.northY} x2={meta.westX} y2={meta.southY} className="tv-map-corridor-center" />
+          <line x1={meta.eastX} y1={meta.northY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor-center" />
+          {/* Decorative tree clusters in courtyards/margins. */}
+          {FLOOR_TREES[dest.floor]
+            .filter(([x, y]) => x >= cropX - 100 && x <= cropX + cropW + 100 && y >= cropY - 100 && y <= cropY + cropH + 100)
+            .map(([x, y, r], i) => (
+              <g key={i} opacity={0.85}>
+                <circle cx={x} cy={y} r={r} className="tv-map-tree-a" />
+                <circle cx={x + r * 0.55} cy={y + r * 0.25} r={r * 0.72} className="tv-map-tree-b" />
+                <circle cx={x - r * 0.5} cy={y + r * 0.3} r={r * 0.66} className="tv-map-tree-c" />
+              </g>
+            ))}
           {/* Route on the ground plane, drawn before the raised blocks so
               it realistically passes behind them at corners: soft underlay
               glow, solid core, and a bright segment travelling along it. */}
@@ -438,6 +463,31 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               dest.pathId && id.toUpperCase() === dest.pathId.toUpperCase() ? 'dest' : roomTint(id),
             ),
           )}
+          {/* Elevator pictogram + label next to the elevator block. */}
+          {elevEntry &&
+            (() => {
+              const bb = elevEntry[1].bbox
+              const ix = bb[2] + ex + elevIconW * 0.7
+              const iy = bb[1] - ey
+              if (ix + elevIconW + elevFont * 4.4 > cropX + cropW) return null
+              if (bb[0] < cropX - 40 || bb[2] > cropX + cropW + 40) return null
+              return (
+                <g>
+                  <rect x={ix} y={iy} width={elevIconW} height={elevIconH} rx={elevIconW * 0.16} fill="#ffffff" stroke="#7fa88f" strokeWidth={Math.max(8, elevIconW * 0.07)} />
+                  <polygon
+                    points={`${ix + elevIconW * 0.5},${iy + elevIconH * 0.16} ${ix + elevIconW * 0.78},${iy + elevIconH * 0.42} ${ix + elevIconW * 0.22},${iy + elevIconH * 0.42}`}
+                    fill="#4a6741"
+                  />
+                  <polygon
+                    points={`${ix + elevIconW * 0.5},${iy + elevIconH * 0.84} ${ix + elevIconW * 0.78},${iy + elevIconH * 0.58} ${ix + elevIconW * 0.22},${iy + elevIconH * 0.58}`}
+                    fill="#4a6741"
+                  />
+                  <text x={ix + elevIconW + elevFont * 0.45} y={iy + elevIconH * 0.62} className="tv-map-elev-label" style={{ fontSize: elevFont }}>
+                    ELEVATOR
+                  </text>
+                </g>
+              )
+            })()}
           {corridorLabels.map((l) => (
             <text
               key={l.text}
@@ -481,10 +531,16 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               {shortLabel}
             </text>
           )}
-          {/* You-Are-Here bullseye marker + pill */}
+          {/* You-Are-Here location pin + pill */}
           <circle cx={startPt[0]} cy={startPt[1]} r={Math.round(startDotR * 1.55)} className="tv-map-pulse-start" strokeWidth={Math.round(startDotR * 0.22)} />
-          <circle cx={startPt[0]} cy={startPt[1]} r={Math.round(startDotR * 1.3)} className="tv-map-start-ring" strokeWidth={Math.round(startDotR * 0.3)} />
-          <circle cx={startPt[0]} cy={startPt[1]} r={startDotR} className="tv-map-start-dot" />
+          <polygon
+            points={`${startPt[0] - pinHeadR * 0.72},${pinHeadCy + pinHeadR * 0.55} ${startPt[0] + pinHeadR * 0.72},${pinHeadCy + pinHeadR * 0.55} ${startPt[0]},${startPt[1]}`}
+            className="tv-map-pin"
+            strokeWidth={Math.round(pinHeadR * 0.16)}
+            strokeLinejoin="round"
+          />
+          <circle cx={startPt[0]} cy={pinHeadCy} r={pinHeadR} className="tv-map-pin" strokeWidth={Math.round(pinHeadR * 0.16)} />
+          <circle cx={startPt[0]} cy={pinHeadCy} r={Math.round(pinHeadR * 0.42)} className="tv-map-pin-dot" />
           <rect x={startPillX} y={startPillY} width={startPillW} height={pillH} rx={pillH / 2} className="tv-map-start-pill" />
           <text
             x={startPillX + startPillW / 2}
