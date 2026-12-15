@@ -45,7 +45,7 @@ AskNEU logo and New Era University wordmark with a "Campus Information
 Assistant" subtitle in dark green in the header, white sound/status pills,
 a welcome screen with a mic prompt pill and 3 dashed-linked step cards, a
 hairline footer rule with the brand, hint and live clock, and a large answer
-card (tricolor stripe, green header; red for fallbacks) for finished turns.
+card (green header; red for fallbacks) for finished turns.
 When a finished turn names a room/office that exists on the Main Building
 floor plans, the card also shows a floor-map navigation view: the real floor
 SVG (`public/floors/`, from the architects' GF/2F/3F/4F drawings) with the

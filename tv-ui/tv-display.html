@@ -326,25 +326,11 @@ h1 span { color: var(--green-deep); }
   box-shadow: 0 20px 55px rgba(6,78,49,.16);
 }
 
-/* Tricolor stripe across the top of every answer card. */
-.answer-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: clamp(7px, 0.8vw, 10px);
-  background: linear-gradient(90deg, var(--green) 0 33.34%, #ffffff 33.34% 66.67%, var(--red) 66.67% 100%);
-  box-shadow: inset 0 -1px 0 rgba(10,46,31,.16), inset 0 1px 0 rgba(10,46,31,.16);
-  z-index: 1;
-}
-
 .answer-head {
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 22px 30px;
-  padding-top: calc(22px + clamp(7px, 0.8vw, 10px));
   color: white;
   background: linear-gradient(
     100deg, var(--green-deep), var(--green-dark)
