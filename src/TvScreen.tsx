@@ -645,6 +645,7 @@ export default function TvScreen() {
                 <AnswerGlyph icon={answerIcon} referral={state === 'referral'} />
               </span>
               <h2>{answerType}</h2>
+              {mapDest && <span className="tv-map-floor">{FLOOR_META[mapDest.floor].label}</span>}
               {message && !override && (
                 <time className="tv-card-time" dateTime={message.createdAt}>
                   {formatTime(new Date(message.createdAt))}
@@ -672,13 +673,6 @@ export default function TvScreen() {
             </div>
             {mapDest && (
               <div className="tv-map-wrap">
-                <div className="tv-map-head">
-                  <span className="tv-map-pin" aria-hidden="true">
-                    <PinIcon />
-                  </span>
-                  <span>{mapDest.label}</span>
-                  <span className="tv-map-floor">{FLOOR_META[mapDest.floor].label}</span>
-                </div>
                 <FloorMap dest={mapDest} />
               </div>
             )}

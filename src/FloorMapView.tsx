@@ -101,10 +101,12 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     zy0 = clamp(zy0, fy, fy + fh - h)
     zx1 = zx0 + w
     zy1 = zy0 + h
-    // Enforce a minimum 2.2 aspect BEFORE the no-slice expansion below,
+    // Enforce a minimum 2.6 aspect BEFORE the no-slice expansion below,
     // otherwise widening would shift the frame and slice rooms again.
-    if (w / h < 2.2) {
-      const nw = Math.min(h * 2.2, fw)
+    // A wide frame fills a TV's width instead of letterboxing tall
+    // route crops into a narrow strip with empty sides.
+    if (w / h < 2.6) {
+      const nw = Math.min(h * 2.6, fw)
       zx0 = clamp(zx0 + w / 2 - nw / 2, fx, fx + fw - nw)
       w = nw
       zx1 = zx0 + w

@@ -317,7 +317,7 @@ h1 span { color: var(--green-deep); }
 .answer-card {
   position: relative;
   display: none;
-  width: min(100%, 1120px);
+  width: min(100%, 1400px);
   text-align: left;
   overflow: hidden;
   background: rgba(255,255,255,.97);
@@ -408,7 +408,9 @@ h1 span { color: var(--green-deep); }
 .fmap-wrap { padding: 12px clamp(24px, 3vw, 42px) clamp(24px, 3vw, 42px); }
 @media (max-height: 820px) {
   .answer-head { padding-top: 12px; padding-bottom: 12px; }
-  .fmap-head { font-size: 14px; margin-bottom: 6px; }
+  .answer-body { padding: 16px 24px; }
+  .answer-content h3 { font-size: 24px; }
+  .answer-content p { font-size: 17px; }
 }
 .fmap-head {
   display: flex; align-items: center; gap: 10px;
@@ -604,6 +606,7 @@ footer {
     <div class="answer-head">
       <span class="symbol" id="answerSymbol"></span>
       <h2 id="answerType">AskNEU Response</h2>
+      <span class="fmap-floor" id="answerMapFloor" style="display:none"></span>
     </div>
 
     <div class="answer-body">
@@ -628,7 +631,6 @@ footer {
 
     <!-- FLOOR-MAP NAVIGATION (shown when the answer names a room) -->
     <div class="fmap-wrap" id="answerMap" style="display:none">
-      <div class="fmap-head"><span id="answerMapLabel"></span><span class="fmap-floor" id="answerMapFloor"></span></div>
       <div class="fmap" id="fmapBox"></div>
     </div>
   </section>
@@ -800,7 +802,7 @@ function fitFont(text, w, h) {
 function renderMap(data) {
   const wrap = document.getElementById("answerMap");
   const dest = resolveMapDest(data);
-  if (!dest) { wrap.style.display = "none"; return; }
+  if (!dest) { wrap.style.display = "none"; document.getElementById("answerMapFloor").style.display = "none"; return; }
   const meta = FLOOR_META[dest.floor];
   let door, destRect = null, destExtraId = null;
   if (dest.box) {
@@ -817,7 +819,6 @@ function renderMap(data) {
   const routePts = doorRoute(meta, door);
   const pts = routePts.map((p) => p.map(Math.round).join(",")).join(" ");
   const label = dest.code ? `Room ${dest.code}` : dest.label;
-  document.getElementById("answerMapLabel").textContent = dest.label || label;
   document.getElementById("answerMapFloor").textContent = meta.label;
   // Zoom crop ("malapitan"): frame just the route + destination.
   const [fx, fy, fw, fh] = meta.crop;
@@ -833,9 +834,9 @@ function renderMap(data) {
   let cx = Math.max(fx, Math.min(fx + fw - zw, zx0));
   let cy = Math.max(fy, Math.min(fy + fh - zh, zy0));
   let zx1b = cx + zw, zy1b = cy + zh;
-  // Minimum 2.2 aspect BEFORE the no-slice expansion below.
-  if (zw / zh < 2.2) {
-    const nw = Math.min(zh * 2.2, fw);
+  // Minimum 2.6 aspect BEFORE the no-slice expansion below.
+  if (zw / zh < 2.6) {
+    const nw = Math.min(zh * 2.6, fw);
     cx = Math.max(fx, Math.min(fx + fw - nw, cx + zw / 2 - nw / 2));
     zw = nw;
     zx1b = cx + zw;
@@ -906,10 +907,11 @@ function renderMap(data) {
     `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="${pillH / 2}" class="fmap-start-pill"/>` +
     `<text x="${pillX + pillW / 2}" y="${pillY + pillH * 0.72}" text-anchor="middle" class="fmap-start-text" style="font-size:${startFont}px">${esc(meta.startLabel)}</text>` +
     `</svg>`;
+  document.getElementById("answerMapFloor").style.display = "inline-block";
   wrap.style.display = "block";
   wrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
-function hideMap() { document.getElementById("answerMap").style.display = "none"; }
+function hideMap() { document.getElementById("answerMap").style.display = "none"; document.getElementById("answerMapFloor").style.display = "none"; }
 
 // Display answer from the backend or ESP32
 function showAnswer(data = {}) {
