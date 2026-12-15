@@ -183,8 +183,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   // Extrusion vector (screen-based, ~18px deep) for the 3D block faces.
   const ex = Math.round(clamp((18 * cropW) / boxW, 26, 130))
   const ey = Math.round(ex * 1.3)
-  // Destination door rendered on the room's top face (extrusion shift).
-  const doorTop: [number, number] = destBBox ? [door[0] + ex, door[1] - ey] : door
+  const doorTop: [number, number] = door
   const destHalfText = Math.round(shortLabel.length * destFont * 0.37)
   const destLabelY = clamp(
     doorTop[1] > 1400 ? doorTop[1] - destFont * 0.85 : doorTop[1] + destFont * 1.3,
@@ -200,22 +199,10 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   // the spot that overlaps the fewest room blocks (e.g. the GRD lobby
   // pill must not bury M125, and must not cover the destination door).
   const pillRects: BBox[] = [
-    ...Object.values(ROOMS[dest.floor]).map(
-      (r): BBox => [r.bbox[0] + ex, r.bbox[1] - ey, r.bbox[2] + ex, r.bbox[3] - ey],
-    ),
-    ...FLOOR_EXTRAS[dest.floor].map(
-      (e): BBox => [e.bbox[0] + ex, e.bbox[1] - ey, e.bbox[2] + ex, e.bbox[3] - ey],
-    ),
+    ...Object.values(ROOMS[dest.floor]).map((r) => r.bbox),
+    ...FLOOR_EXTRAS[dest.floor].map((e) => e.bbox),
   ]
-  // Start dot sits on the elevator block's top face on upper floors
-  // (shifted with the extrusion), on the ground plane at the lobby.
-  const startInsideBlock = pillRects.some(
-    ([x0, y0, x1, y1]) =>
-      meta.start[0] + ex >= x0 && meta.start[0] + ex <= x1 && meta.start[1] - ey >= y0 && meta.start[1] - ey <= y1,
-  )
-  const startPt: [number, number] = startInsideBlock
-    ? [meta.start[0] + ex, meta.start[1] - ey]
-    : meta.start
+  const startPt: [number, number] = meta.start
   // Location pin for "You Are Here": teardrop head above the ground point.
   const pinHeadR = Math.round(startDotR * 1.5)
   const pinHeadCy = startPt[1] - pinHeadR * 1.7
@@ -251,8 +238,8 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
 
   const corridorFont = Math.round(clamp((15 * cropW) / boxW, 60, 170))
   const corridorLabels: { text: string; x: number; y: number }[] = [
-    { text: 'SOUTH WING CORRIDOR', x: 2900, y: meta.southY - 90 },
-    { text: 'NORTH WING CORRIDOR', x: 3500, y: meta.northY - 90 },
+    { text: 'SOUTH WING CORRIDOR', x: 2900, y: meta.southY },
+    { text: 'NORTH WING CORRIDOR', x: 3500, y: meta.northY },
     { text: 'FAR EAST END', x: meta.eastX, y: meta.southY + 640 },
   ]
 
@@ -272,10 +259,10 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     // room on every side: adjacent rooms (rows of touching blocks, the
     // M122-M124 stack, overlapping bboxes like M133/M134) must never
     // sit flush against each other or their labels.
-    const ix0 = x0 + w * 0.075
-    const iy0 = y0 + h * 0.1
-    const ix1 = x1 - w * 0.075
-    const iy1 = y1 - h * 0.1
+    const ix0 = x0 + w * 0.11
+    const iy0 = y0 + h * 0.14
+    const ix1 = x1 - w * 0.11
+    const iy1 = y1 - h * 0.14
     const iw = ix1 - ix0
     const ih = iy1 - iy0
     const cx = (ix0 + ix1) / 2
@@ -301,40 +288,26 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       !!displaySub && iw >= 420 && subFont >= 52 && subFont * ((size?.w ?? 1000) / cropW) >= 10
     const tinyFont = Math.round(clamp((11 * cropW) / boxW, 72, 210))
     const sw = tint === 'dest' ? 26 : 14
-    const labelCx = cx + ex
-    const labelCy = cy - ey
+    const labelCx = cx
+    const labelCy = cy
     return (
       <>
         {mode !== 'labels' && (
           <g key={`${key}-f`}>
         {/* Soft ground shadow so the slab reads as raised (reference look). */}
         <rect
-          x={ix0 + ex + ex * 0.35}
-          y={iy0 - ey + ey * 0.5}
+          x={ix0 + ex * 0.35}
+          y={iy0 + ey * 0.5}
           width={iw}
           height={ih}
           rx={Math.min(90, ih * 0.18)}
           fill="rgba(6,40,28,0.10)"
           stroke="none"
         />
-        {/* Pseudo-3D extrusion: east + south side faces, then the top face. */}
-        <polygon
-          points={`${ix1},${iy0} ${ix1 + ex},${iy0 - ey} ${ix1 + ex},${iy1 - ey} ${ix1},${iy1}`}
-          fill={colors.east}
-          stroke={colors.stroke}
-          strokeWidth={sw}
-          strokeLinejoin="round"
-        />
-        <polygon
-          points={`${ix0},${iy1} ${ix1},${iy1} ${ix1 + ex},${iy1 - ey} ${ix0 + ex},${iy1 - ey}`}
-          fill={colors.south}
-          stroke={colors.stroke}
-          strokeWidth={sw}
-          strokeLinejoin="round"
-        />
+        {/* Flat box (simple schematic style): one soft shadow + filled rect. */}
         <rect
-          x={ix0 + ex}
-          y={iy0 - ey}
+          x={ix0}
+          y={iy0}
           width={iw}
           height={ih}
           rx={Math.min(90, ih * 0.18)}
@@ -356,7 +329,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               cropX + (displayLabel.length * tinyFont * 0.62) / 2 + 40,
               cropX + cropW - (displayLabel.length * tinyFont * 0.62) / 2 - 40,
             )}
-            y={iy0 - ey - tinyFont * 0.55}
+            y={iy0 - tinyFont * 0.55}
             textAnchor="middle"
             className="tv-map-room-label tv-map-room-label--tiny"
             style={{ fontSize: tinyFont, strokeWidth: Math.round(tinyFont * 0.18) }}
@@ -387,7 +360,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
             </text>
           </>
         )}
-        <circle cx={cx + ex * 0.5} cy={iy1 - ey * 0.5} r={doorR} className="tv-map-door-dot" />
+        <circle cx={cx} cy={iy1 + 2} r={doorR} className="tv-map-door-dot" />
           </g>
         )}
       </>
@@ -435,7 +408,14 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           {/* White corridor roads on the soft green ground, with a faint
               dashed centreline (reference park-map look). */}
           <line x1={meta.westX} y1={meta.southY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor" />
-          <line x1={meta.westX} y1={meta.northY} x2={meta.eastX} y2={meta.northY} className="tv-map-corridor" />
+          {meta.jogX && meta.northYEast ? (
+            <polyline
+              points={`${meta.westX},${meta.northY} ${meta.jogX},${meta.northY} ${meta.jogX},${meta.northYEast} ${meta.eastX},${meta.northYEast}`}
+              className="tv-map-corridor"
+            />
+          ) : (
+            <line x1={meta.westX} y1={meta.northY} x2={meta.eastX} y2={meta.northY} className="tv-map-corridor" />
+          )}
           <line x1={meta.westX} y1={meta.northY} x2={meta.westX} y2={meta.southY} className="tv-map-corridor" />
           <line x1={meta.eastX} y1={meta.northY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor" />
 
@@ -461,8 +441,8 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           {elevEntry &&
             (() => {
               const bb = elevEntry[1].bbox
-              const ix = bb[0] + ex + ((bb[2] - bb[0]) - elevIconW) / 2
-              const iy = bb[3] - ey + elevIconW * 0.35
+              const ix = bb[0] + ((bb[2] - bb[0]) - elevIconW) / 2
+              const iy = bb[3] + elevIconW * 0.35
               if (ix < cropX || ix + elevIconW + elevFont * 4.4 > cropX + cropW) return null
               if (iy + elevIconH > cropY + cropH) return null
               if (bb[0] < cropX - 40 || bb[2] > cropX + cropW + 40) return null

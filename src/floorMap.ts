@@ -28,6 +28,9 @@ type FloorMeta = {
   startLabel: string
   southY: number
   northY: number
+  /** East segment of the north corridor (upper floors step down here). */
+  northYEast?: number
+  jogX?: number
   westX: number
   eastX: number
   /** Digit used in this file's room path IDs (3F/4F reuse the 2F IDs). */
@@ -43,8 +46,8 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
     file: 'grd',
     start: [5150, 4700],
     startLabel: 'You Are Here • Lobby',
-    southY: 3750,
-    northY: 2750,
+    southY: 3800,
+    northY: 2685,
     westX: 1300,
     eastX: 7800,
     idDigit: '1',
@@ -56,7 +59,9 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
     start: [4274, 3551],
     startLabel: 'You Are Here • Elevator',
     southY: 3800,
-    northY: 2330,
+    northY: 2355,
+    northYEast: 2455,
+    jogX: 5450,
     westX: 1280,
     eastX: 8950,
     idDigit: '2',
@@ -68,7 +73,9 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
     start: [4245, 3841],
     startLabel: 'You Are Here • Elevator',
     southY: 4080,
-    northY: 2640,
+    northY: 2646,
+    northYEast: 2780,
+    jogX: 5450,
     westX: 1280,
     eastX: 8950,
     idDigit: '2',
@@ -80,7 +87,9 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
     start: [4245, 3868],
     startLabel: 'You Are Here • Elevator',
     southY: 4105,
-    northY: 2670,
+    northY: 2674,
+    northYEast: 2800,
+    jogX: 5450,
     westX: 1280,
     eastX: 8950,
     idDigit: '2',
@@ -146,7 +155,7 @@ export type ExtraBlock = {
  */
 export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
   grd: [
-    { id: 'quadrangle', label: 'Quadrangle', bbox: [1850, 2820, 4380, 3880], tint: 'grey' },
+    { id: 'quadrangle', label: 'Quadrangle', bbox: [1850, 2820, 4380, 3720], tint: 'grey' },
   ],
   '2f': [
     { id: 'multipurpose', label: 'NEU Multi-purpose Hall', bbox: [350, 2450, 1400, 3900], tint: 'grey' },
@@ -373,7 +382,7 @@ export function computeRoute(
     SW: [meta.westX, meta.southY],
     SE: [meta.eastX, meta.southY],
     NW: [meta.westX, meta.northY],
-    NE: [meta.eastX, meta.northY],
+    NE: [meta.eastX, meta.northYEast ?? meta.northY],
   }
   const edges: Seg[] = [
     { a: 'S', b: 'S1', pa: nodes.S, pb: nodes.S1 },
@@ -381,8 +390,20 @@ export function computeRoute(
     { a: 'S1', b: 'SE', pa: nodes.S1, pb: nodes.SE },
     { a: 'SW', b: 'NW', pa: nodes.SW, pb: nodes.NW },
     { a: 'SE', b: 'NE', pa: nodes.SE, pb: nodes.NE },
-    { a: 'NW', b: 'NE', pa: nodes.NW, pb: nodes.NE },
   ]
+  if (meta.jogX && meta.northYEast) {
+    // Upper floors: the north corridor steps down east of the jog so the
+    // route stays in the corridor gap instead of crossing the east rooms.
+    nodes.NJ = [meta.jogX, meta.northY]
+    nodes.NJ2 = [meta.jogX, meta.northYEast]
+    edges.push(
+      { a: 'NW', b: 'NJ', pa: nodes.NW, pb: nodes.NJ },
+      { a: 'NJ', b: 'NJ2', pa: nodes.NJ, pb: nodes.NJ2 },
+      { a: 'NJ2', b: 'NE', pa: nodes.NJ2, pb: nodes.NE },
+    )
+  } else {
+    edges.push({ a: 'NW', b: 'NE', pa: nodes.NW, pb: nodes.NE })
+  }
 
   // Door point: for a room rect, the side midpoint closest to a corridor.
   let doorCandidates: Pt[]
@@ -409,12 +430,10 @@ export function computeRoute(
   }
   const door = best!.door
   nodes.P = best!.proj
-  nodes.D = door
   const allEdges: Seg[] = [
     ...edges,
     { a: 'P', b: best!.seg.a, pa: best!.proj, pb: best!.seg.pa },
     { a: 'P', b: best!.seg.b, pa: best!.proj, pb: best!.seg.pb },
-    { a: 'P', b: 'D', pa: best!.proj, pb: door },
   ]
 
   // Dijkstra from S to D over the tiny skeleton graph.
@@ -435,7 +454,7 @@ export function computeRoute(
     const [c, u] = frontier.shift()!
     if (seen.has(u)) continue
     seen.add(u)
-    if (u === 'D') break
+    if (u === 'P') break
     for (const { to, w } of adj.get(u) ?? []) {
       const nc = c + w
       if (nc < (cost.get(to) ?? Infinity)) {
@@ -446,13 +465,47 @@ export function computeRoute(
     }
   }
   const pathIds: string[] = []
-  for (let cur: string | undefined = 'D'; cur; cur = prev.get(cur)) {
+  for (let cur: string | undefined = 'P'; cur; cur = prev.get(cur)) {
     pathIds.unshift(cur)
     if (cur === 'S') break
   }
   const points: Pt[] = []
   for (const id of pathIds) {
     const pt = nodes[id]
+    const last = points[points.length - 1]
+    if (!last || dist(last, pt) > 1) points.push(pt)
+  }
+
+  // Door stub: Manhattan (axis-aligned) final approach so the route
+  // never cuts diagonally through a room corner. Score both L-shapes by
+  // sampled overlap with room rectangles and keep the cleaner one.
+  const proj = best!.proj
+  const stubA: Pt[] = [proj, [door[0], proj[1]], door]
+  const stubB: Pt[] = [proj, [proj[0], door[1]], door]
+  const destBox: BBox | undefined = 'bbox' in target ? target.bbox : undefined
+  const rects: BBox[] = [
+    ...Object.values(ROOMS[floor]).map((r) => r.bbox),
+    ...FLOOR_EXTRAS[floor].map((e) => e.bbox),
+  ].filter((b) => b !== destBox)
+  const stubScore = (pts: Pt[]) => {
+    let score = 0
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1]
+      const [bx, by] = pts[i]
+      const steps = Math.max(1, Math.floor(dist(pts[i - 1], pts[i]) / 45))
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps
+        const x = ax + (bx - ax) * t
+        const y = ay + (by - ay) * t
+        if (rects.some(([x0, y0, x1, y1]) => x >= x0 - 24 && x <= x1 + 24 && y >= y0 - 24 && y <= y1 + 24)) {
+          score++
+        }
+      }
+    }
+    return score
+  }
+  const stub = stubScore(stubB) < stubScore(stubA) ? stubB : stubA
+  for (const pt of stub.slice(1)) {
     const last = points[points.length - 1]
     if (!last || dist(last, pt) > 1) points.push(pt)
   }

@@ -738,10 +738,10 @@ function glyphFor(icon) {
 
 /* ---- Floor-map navigation (standalone mirror of the React /tv map) ---- */
 const FLOOR_META = {
-  grd: { label: "Ground Floor", file: "grd", start: [5150, 4700], startLabel: "You Are Here • Lobby", southY: 3750, northY: 2750, westX: 1300, eastX: 7800, idDigit: "1", crop: [200, 1850, 9550, 3950] },
-  "2f": { label: "2nd Floor", file: "2f", start: [4274, 3551], startLabel: "You Are Here • Elevator", southY: 3800, northY: 2330, westX: 1280, eastX: 8950, idDigit: "2", crop: [200, 1550, 9550, 3200] },
-  "3f": { label: "3rd Floor", file: "3f", start: [4245, 3841], startLabel: "You Are Here • Elevator", southY: 4080, northY: 2640, westX: 1280, eastX: 8950, idDigit: "2", crop: [200, 1850, 9550, 3200] },
-  "4f": { label: "4th Floor", file: "4f", start: [4245, 3868], startLabel: "You Are Here • Elevator", southY: 4105, northY: 2670, westX: 1280, eastX: 8950, idDigit: "2", crop: [200, 1880, 9550, 3200] }
+  grd: { label: "Ground Floor", file: "grd", start: [5150, 4700], startLabel: "You Are Here • Lobby", southY: 3800, northY: 2685, westX: 1300, eastX: 7800, idDigit: "1", crop: [200, 1850, 9550, 3950] },
+  "2f": { label: "2nd Floor", file: "2f", start: [4274, 3551], startLabel: "You Are Here • Elevator", southY: 3800, northY: 2355, northYEast: 2455, jogX: 5450, westX: 1280, eastX: 8950, idDigit: "2", crop: [200, 1550, 9550, 3200] },
+  "3f": { label: "3rd Floor", file: "3f", start: [4245, 3841], startLabel: "You Are Here • Elevator", southY: 4080, northY: 2646, northYEast: 2780, jogX: 5450, westX: 1280, eastX: 8950, idDigit: "2", crop: [200, 1850, 9550, 3200] },
+  "4f": { label: "4th Floor", file: "4f", start: [4245, 3868], startLabel: "You Are Here • Elevator", southY: 4105, northY: 2674, northYEast: 2800, jogX: 5450, westX: 1280, eastX: 8950, idDigit: "2", crop: [200, 1880, 9550, 3200] }
 };
 const FLOOR_BOXES = {"grd":{"M134":[806,3276,385,604],"M133":[420,3276,450,604],"M132":[518,2474,754,579],"M131":[1326,2612,766,441],"M128":[1518,3052,539,224],"M125":[4567,4871,421,582],"M124":[6391,3239,385,302],"M123":[6383,2995,381,241],"M122":[6376,2756,379,239],"M121":[6961,2759,414,968],"M120":[6593,2283,484,326],"M119":[6125,2283,480,326],"M118":[5658,2283,475,326],"M117":[3673,2144,711,324],"M116":[3201,2144,482,325],"M115":[2729,2145,487,324],"M114":[2260,2145,490,324],"M113":[1790,2146,494,324],"M112":[1637,3880,516,343],"CR F NE":[8464,2174,220,291],"CR M SE":[8620,4022,231,310],"M111":[2127,3879,513,344],"M110":[2618,3879,509,344],"M109":[3111,3879,504,344],"M108":[3603,3879,501,344],"M107":[4095,3879,496,343],"M106":[5676,3878,496,344],"M105":[6163,3878,500,344],"M104":[6655,3878,504,344],"M103":[7143,3878,508,344],"M102":[7629,3877,512,344],"M101":[8117,3877,516,344],"Elevator":[4369,3542,117,87],"DISD":[7061,2282,1436,326],"Comms":[8190,2757,1325,970],"Canteen":[4593,2467,1078,1261]},"2f":{"Elevator 2nd":[4211,3502,127,99],"M231":[5584,3896,537,389],"M230":[6106,3896,538,390],"M229":[6622,3896,544,390],"M228":[7139,3896,550,390],"M227":[7655,3896,553,390],"M226":[8169,3896,567,390],"M221":[7982,2064,540,361],"CR F NE":[8469,1963,223,314],"CR F NW":[1322,1807,218,312],"CR M SE":[8712,4057,238,345],"M220":[7496,2064,525,361],"M219":[7008,2064,519,361],"M218":[6522,2064,511,361],"M217":[6034,2064,508,361],"M216":[5538,2064,510,361],"M215":[4936,1904,415,359],"M214":[4449,1904,489,359],"M213":[3956,1904,492,359],"M212":[3467,1904,498,359],"M211":[2974,1904,508,359],"M210":[2480,1904,514,359],"M208":[1460,2927,313,257],"M208 ?":[1496,1904,524,359],"M209A&B":[1989,1904,519,359],"M207B":[1486,2446,331,481],"M207A":[1408,3184,342,516],"M206":[1289,3894,558,390],"M205":[1813,3894,550,390],"M204":[2335,3894,544,390],"M203":[2857,3895,538,389],"M202":[3379,3895,532,389],"M201":[3901,3895,534,390]},"3f":{"Elevator 2nd":[4182,3792,127,98],"M231":[5572,4184,537,389],"M230":[6093,4184,537,389],"M229":[6608,4184,544,389],"M228":[7124,4185,550,389],"M227":[7640,4185,553,389],"M226":[8153,4185,567,389],"M221":[7963,2356,541,361],"CR F NE":[8449,2255,224,313],"CR F NW":[1314,2100,216,311],"CR M SE":[8696,4345,239,341],"M220":[7478,2356,525,361],"M219":[6991,2356,519,361],"M218":[6506,2356,510,360],"M217":[6018,2356,508,360],"M216":[5523,2356,510,360],"M215":[4922,2196,415,359],"M214":[4436,2196,488,359],"M213":[3943,2196,491,359],"M212":[3455,2196,497,358],"M211":[2963,2196,507,358],"M210":[2470,2196,512,358],"M208":[1453,3217,312,257],"M208 ?":[1487,2196,523,358],"M209A&B":[1979,2196,518,358],"M207B":[1478,2737,330,480],"M207A":[1402,3474,340,515],"M206":[1283,4183,557,388],"M205":[1807,4183,548,389],"M204":[2328,4183,542,389],"M203":[2849,4183,537,389],"M202":[3370,4183,531,389],"M201":[3891,4184,533,388]},"4f":{"Elevator 2nd":[4182,3819,127,99],"M231":[5572,4212,537,389],"M230":[6093,4212,537,389],"M229":[6608,4212,544,389],"M228":[7124,4212,550,389],"M227":[7640,4212,553,389],"M226":[8153,4213,567,389],"M221":[7963,2383,541,361],"CR F NE":[8449,2283,224,313],"CR F NW":[1314,2127,216,311],"CR M SE":[8696,4373,239,341],"M220":[7478,2383,525,361],"M219":[6991,2383,519,361],"M218":[6506,2383,510,361],"M217":[6018,2383,508,361],"M216":[5523,2383,510,361],"M215":[4922,2224,415,358],"M214":[4436,2224,488,358],"M213":[3943,2224,491,358],"M212":[3455,2224,497,358],"M211":[2963,2224,507,358],"M210":[2470,2224,512,358],"M208":[1453,3245,312,257],"M208 ?":[1487,2224,523,358],"M209A&B":[1979,2224,518,358],"M207B":[1478,2765,330,480],"M207A":[1402,3502,340,514],"M206":[1283,4210,557,389],"M205":[1807,4210,548,389],"M204":[2328,4211,542,388],"M203":[2849,4211,537,389],"M202":[3370,4211,531,389],"M201":[3891,4211,533,389]}};
 const NAMED_PINS = [
@@ -775,9 +775,14 @@ function resolveMapDest(data) {
 }
 function doorRoute(meta, door) {
   const pts = [meta.start, [meta.start[0], meta.southY]];
+  const nYat = (x) => (meta.jogX && meta.northYEast && x > meta.jogX ? meta.northYEast : meta.northY);
   if (door[1] < meta.northY + 350) {
     const vx = door[0] < 5100 ? meta.westX : meta.eastX;
-    pts.push([vx, meta.southY], [vx, meta.northY], [door[0], meta.northY]);
+    pts.push([vx, meta.southY], [vx, nYat(vx)]);
+    if (meta.jogX && meta.northYEast && vx < meta.jogX && door[0] > meta.jogX) {
+      pts.push([meta.jogX, meta.northY], [meta.jogX, meta.northYEast]);
+    }
+    pts.push([door[0], nYat(door[0])]);
   } else {
     pts.push([door[0], meta.southY]);
   }
@@ -785,7 +790,7 @@ function doorRoute(meta, door) {
   return pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]);
 }
 const FLOOR_EXTRAS = {
-  grd: [{ id: "quadrangle", label: "Quadrangle", bbox: [1850, 2820, 4380, 3880], tint: "grey" }],
+  grd: [{ id: "quadrangle", label: "Quadrangle", bbox: [1850, 2820, 4380, 3720], tint: "grey" }],
   "2f": [
     { id: "multipurpose", label: "NEU Multi-purpose Hall", bbox: [350, 2450, 1400, 3900], tint: "grey" },
     { id: "clinic", label: "College Clinic", bbox: [4400, 2600, 5100, 3150], tint: "pink" },
@@ -901,9 +906,8 @@ function renderMap(data) {
   const startDotR = Math.round(Math.max(42, Math.min(130, (11 * cw) / scrW)));
   const ex = Math.round(Math.max(26, Math.min(130, (18 * cw) / scrW)));
   const ey = Math.round(ex * 1.3);
-  const doorTop = destRect ? [door[0] + ex, door[1] - ey] : door;
-  const startInsideBlock = allRects.some(([rx0, ry0, rx1, ry1]) => meta.start[0] >= rx0 && meta.start[0] <= rx1 && meta.start[1] >= ry0 && meta.start[1] <= ry1);
-  const startPt = startInsideBlock ? [meta.start[0] + ex, meta.start[1] - ey] : meta.start;
+  const doorTop = door;
+  const startPt = meta.start;
   const pinHeadR = Math.round(startDotR * 1.5);
   const pinHeadCy = startPt[1] - pinHeadR * 1.7;
   const pinCenter = [startPt[0], pinHeadCy];
@@ -915,7 +919,7 @@ function renderMap(data) {
     [pinCenter[0] - pillW - 160 * u - 60, pinCenter[1] - pillH / 2],
     [pinCenter[0] + 160 * u + 60, pinCenter[1] - pillH / 2]
   ];
-  const shiftedRects = allRects.map(([rx0, ry0, rx1, ry1]) => [rx0 + ex, ry0 - ey, rx1 + ex, ry1 - ey]);
+  const shiftedRects = allRects;
   let pillX = 0, pillY = 0, bestPillScore = Infinity;
   for (const [candX, candY] of pillCands) {
     const x = Math.max(cx + 60, Math.min(cx + cw - pillW - 60, candX));
@@ -937,18 +941,16 @@ function renderMap(data) {
   const destKey = dest.box ? dest.box[1] : null;
   const blockGeom = (bb) => {
     const w0 = bb[2] - bb[0], h0 = bb[3] - bb[1];
-    const ix0 = bb[0] + w0 * 0.075, iy0 = bb[1] + h0 * 0.1;
-    const ix1 = bb[2] - w0 * 0.075, iy1 = bb[3] - h0 * 0.1;
+    const ix0 = bb[0] + w0 * 0.11, iy0 = bb[1] + h0 * 0.14;
+    const ix1 = bb[2] - w0 * 0.11, iy1 = bb[3] - h0 * 0.14;
     return { ix0, iy0, ix1, iy1, w: ix1 - ix0, h: iy1 - iy0, ccx: (ix0 + ix1) / 2, ccy: (iy0 + iy1) / 2 };
   };
   const blockFaces = (bb, tintKey) => {
     const c = TINTS[tintKey];
     const { ix0, iy0, ix1, iy1, w, h } = blockGeom(bb);
     const sw = tintKey === "dest" ? 26 : 14;
-    return `<rect x="${ix0 + ex + ex * 0.35}" y="${iy0 - ey + ey * 0.5}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="rgba(6,40,28,0.10)" stroke="none"/>` +
-      `<polygon points="${ix1},${iy0} ${ix1 + ex},${iy0 - ey} ${ix1 + ex},${iy1 - ey} ${ix1},${iy1}" fill="${c.east}" stroke="${c.stroke}" stroke-width="${sw}" stroke-linejoin="round"/>` +
-      `<polygon points="${ix0},${iy1} ${ix1},${iy1} ${ix1 + ex},${iy1 - ey} ${ix0 + ex},${iy1 - ey}" fill="${c.south}" stroke="${c.stroke}" stroke-width="${sw}" stroke-linejoin="round"/>` +
-      `<rect x="${ix0 + ex}" y="${iy0 - ey}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="${c.top}" stroke="${c.stroke}" stroke-width="${sw}"/>`;
+    return `<rect x="${ix0 + ex * 0.35}" y="${iy0 + ey * 0.5}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="rgba(6,40,28,0.10)" stroke="none"/>` +
+      `<rect x="${ix0}" y="${iy0}" width="${w}" height="${h}" rx="${Math.min(90, h * 0.18)}" fill="${c.top}" stroke="${c.stroke}" stroke-width="${sw}"/>`;
   };
   const blockLabels = (bb, txt, sub, tintKey) => {
     const { ix0, iy0, ix1, iy1, w, h, ccx, ccy } = blockGeom(bb);
@@ -964,16 +966,19 @@ function renderMap(data) {
     const boxW = (document.getElementById("fmapBox")?.clientWidth || 1000);
     const showSub = !!dispSub && w >= 420 && subFont >= 52 && subFont * (boxW / cw) >= 10;
     const tinyFont = Math.round(Math.max(72, Math.min(210, (11 * cw) / boxW)));
-    const lcX = ccx + ex, lcY = ccy - ey;
+    const lcX = ccx, lcY = ccy;
     return (tiny
-        ? `<text x="${Math.max(cx + (dispLabel.length * tinyFont * 0.62) / 2 + 40, Math.min(cx + cw - (dispLabel.length * tinyFont * 0.62) / 2 - 40, lcX))}" y="${iy0 - ey - tinyFont * 0.55}" text-anchor="middle" class="fmap-room-label fmap-room-label--tiny" style="font-size:${tinyFont}px;stroke-width:${Math.round(tinyFont * 0.18)}px">${esc(dispLabel)}</text>`
+        ? `<text x="${Math.max(cx + (dispLabel.length * tinyFont * 0.62) / 2 + 40, Math.min(cx + cw - (dispLabel.length * tinyFont * 0.62) / 2 - 40, lcX))}" y="${iy0 - tinyFont * 0.55}" text-anchor="middle" class="fmap-room-label fmap-room-label--tiny" style="font-size:${tinyFont}px;stroke-width:${Math.round(tinyFont * 0.18)}px">${esc(dispLabel)}</text>`
         : `<text x="${lcX}" y="${showSub ? lcY - f * 0.18 : lcY + f * 0.36}" text-anchor="middle" class="fmap-room-label" style="font-size:${f}px">${esc(dispLabel)}</text>` +
           (showSub ? `<text x="${lcX}" y="${lcY + f * 0.62}" text-anchor="middle" class="fmap-room-sub" style="font-size:${Math.round(subFont)}px">${esc(dispSub)}</text>` : "")) +
-      `<circle cx="${ccx + ex * 0.5}" cy="${iy1 - ey * 0.5}" r="${dr}" class="fmap-door-dot"/>`;
+      `<circle cx="${ccx}" cy="${iy1 + 2}" r="${dr}" class="fmap-door-dot"/>`;
   };
+  const northLineSvg = meta.jogX && meta.northYEast
+    ? `<polyline points="${meta.westX},${meta.northY} ${meta.jogX},${meta.northY} ${meta.jogX},${meta.northYEast} ${meta.eastX},${meta.northYEast}" class="fmap-corridor"/>`
+    : `<line x1="${meta.westX}" y1="${meta.northY}" x2="${meta.eastX}" y2="${meta.northY}" class="fmap-corridor"/>`;
   let roomsSvg = `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="none"/>` +
     `<line x1="${meta.westX}" y1="${meta.southY}" x2="${meta.eastX}" y2="${meta.southY}" class="fmap-corridor"/>` +
-    `<line x1="${meta.westX}" y1="${meta.northY}" x2="${meta.eastX}" y2="${meta.northY}" class="fmap-corridor"/>` +
+    northLineSvg +
     `<line x1="${meta.westX}" y1="${meta.northY}" x2="${meta.westX}" y2="${meta.southY}" class="fmap-corridor"/>` +
     `<line x1="${meta.eastX}" y1="${meta.northY}" x2="${meta.eastX}" y2="${meta.southY}" class="fmap-corridor"/>` +
     `<polyline points="${pts}" class="fmap-route"/>` +
@@ -1004,8 +1009,8 @@ function renderMap(data) {
     const elevFontS = Math.round(Math.max(58, Math.min(150, (13 * cw) / scrW)));
     const elevIconW = Math.round(Math.max(90, Math.min(190, (16 * cw) / scrW)));
     const elevIconH = Math.round(elevIconW * 1.28);
-    const eix = ebb[0] + ex + ((ebb[2] - ebb[0]) - elevIconW) / 2;
-    const eiy = ebb[3] - ey + elevIconW * 0.35;
+    const eix = ebb[0] + ((ebb[2] - ebb[0]) - elevIconW) / 2;
+    const eiy = ebb[3] + elevIconW * 0.35;
     if (fullyInside(ebb) && eix >= cx && eix + elevIconW + elevFontS * 4.4 <= cx + cw && eiy + elevIconH <= cy + ch) {
       roomsSvg +=
         `<rect x="${eix}" y="${eiy}" width="${elevIconW}" height="${elevIconH}" rx="${elevIconW * 0.16}" fill="#ffffff" stroke="#7fa88f" stroke-width="${Math.max(8, elevIconW * 0.07)}"/>` +
@@ -1015,7 +1020,7 @@ function renderMap(data) {
     }
   }
   const corrFont = Math.round(Math.max(60, Math.min(170, (15 * cw) / scrW)));
-  const corrSvg = [["SOUTH WING CORRIDOR", 2900, meta.southY - 90], ["NORTH WING CORRIDOR", 3500, meta.northY - 90], ["FAR EAST END", meta.eastX, meta.southY + 640]]
+  const corrSvg = [["SOUTH WING CORRIDOR", 2900, meta.southY], ["NORTH WING CORRIDOR", 3500, meta.northY], ["FAR EAST END", meta.eastX, meta.southY + 640]]
     .map(([t, x, y]) => `<text x="${Math.max(cx + t.length * corrFont * 0.5, Math.min(cx + cw - t.length * corrFont * 0.5, x))}" y="${Math.max(cy + corrFont * 1.2, Math.min(cy + ch - corrFont * 0.4, y))}" text-anchor="middle" class="fmap-corridor-label" stroke-width="${Math.round(corrFont * 0.16)}" style="font-size:${corrFont}px;letter-spacing:0.32em">${esc(t)}</text>`).join("");
   box.innerHTML =
     `<svg viewBox="${cx} ${cy} ${cw} ${ch}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
