@@ -39,11 +39,14 @@ A technical failure shows BUSY on the kiosk instead of guessing.
 The ESP32 is the microphone and the TV is the display and the voice. Open
 `https://<domain>/tv` in the TV browser (or a stick) and leave it there.
 
-The TV screen (`src/TvScreen.tsx`, `src/tv.css`) uses the maroon/cream AskNEU
-wave design: AskNEU logo and New Era University wordmark in the header, a live
-status pill, the info categories (FAQs, Office Directory, Enrollment, Campus
-Information) in a pill bar pinned at the bottom, and a large answer card for
-finished turns. The TV never shows a listening state — that belongs to the
+The TV screen (`src/TvScreen.tsx`, `src/tv.css`) uses a simple green/white/red
+design on a plain near-white surface (no decorative waves or topic bar):
+AskNEU logo and New Era University wordmark with a "Campus Information
+Assistant" subtitle in dark green in the header, white sound/status pills,
+a welcome screen with a mic prompt pill and 3 dashed-linked step cards, a
+hairline footer rule with the brand, hint and live clock, and a large answer
+card (tricolor stripe, green header; red for fallbacks) for finished turns.
+The TV never shows a listening state — that belongs to the
 devkit, which is the microphone. From the moment capture starts the TV shows
 pulsing dots with "Processing answer..." (before any information is
 released), then the finished answer. It scales with the viewport, so the

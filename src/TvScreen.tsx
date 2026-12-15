@@ -78,22 +78,6 @@ const BuildingIcon = () => (
   </SvgIcon>
 )
 
-const GraduationCapIcon = () => (
-  <SvgIcon>
-    <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-    <path d="M6 12v5c3 3 9 3 12 0v-5" />
-  </SvgIcon>
-)
-
-const DocumentIcon = () => (
-  <SvgIcon>
-    <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
-    <line x1="9" y1="6" x2="15" y2="6" />
-    <line x1="9" y1="10" x2="15" y2="10" />
-    <line x1="9" y1="14" x2="15" y2="14" />
-  </SvgIcon>
-)
-
 const PinIcon = () => (
   <SvgIcon>
     <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z" />
@@ -133,6 +117,24 @@ const WarningIcon = () => (
   </SvgIcon>
 )
 
+const MicIcon = () => (
+  <SvgIcon>
+    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+    <line x1="12" x2="12" y1="19" y2="22" />
+  </SvgIcon>
+)
+
+const AudioLinesIcon = () => (
+  <SvgIcon>
+    <path d="M4 10v4" />
+    <path d="M8 7v10" />
+    <path d="M12 4v16" />
+    <path d="M16 7v10" />
+    <path d="M20 10v4" />
+  </SvgIcon>
+)
+
 function AnswerGlyph({ icon, referral }: { icon?: string; referral?: boolean }) {
   if (icon === '📍' || icon === 'pin') return <PinIcon />
   if (icon === '🏢' || icon === 'building' || referral) return <BuildingIcon />
@@ -142,13 +144,13 @@ function AnswerGlyph({ icon, referral }: { icon?: string; referral?: boolean }) 
 function LogoSvg() {
   return (
     <svg className="tv-logo-svg" viewBox="0 0 100 100" fill="none" role="img" aria-label="AskNEU Logo">
-      <rect x="26" y="10" width="64" height="40" rx="8" fill="#187a2e" stroke="#ffffff" strokeWidth="3" />
-      <path d="M74 50 L88 62 L88 46 Z" fill="#187a2e" />
+      <rect x="26" y="10" width="64" height="40" rx="8" fill="#0a8a44" stroke="#ffffff" strokeWidth="3" />
+      <path d="M74 50 L88 62 L88 46 Z" fill="#0a8a44" />
       <text x="58" y="37" textAnchor="middle" fill="#ffffff" fontFamily="sans-serif" fontSize="22" fontWeight="700">
         Ask
       </text>
-      <rect x="8" y="38" width="66" height="42" rx="8" fill="#7d190c" stroke="#ffffff" strokeWidth="3" />
-      <path d="M22 80 L8 92 L8 74 Z" fill="#7d190c" />
+      <rect x="8" y="38" width="66" height="42" rx="8" fill="#c8102e" stroke="#ffffff" strokeWidth="3" />
+      <path d="M22 80 L8 92 L8 74 Z" fill="#c8102e" />
       <text x="34" y="66" textAnchor="middle" fill="#ffffff" fontFamily="sans-serif" fontSize="21" fontWeight="700">
         NEU
       </text>
@@ -158,13 +160,6 @@ function LogoSvg() {
     </svg>
   )
 }
-
-const TOPICS: Array<{ icon: ReactNode; label: string }> = [
-  { icon: <HelpIcon />, label: 'FAQs' },
-  { icon: <DocumentIcon />, label: 'Office Directory' },
-  { icon: <GraduationCapIcon />, label: 'Enrollment' },
-  { icon: <PinIcon />, label: 'Campus Information' },
-]
 
 function readSoundPreference() {
   try {
@@ -438,7 +433,7 @@ export default function TvScreen() {
       : showNoMatch
         ? 'nomatch'
         : null
-  const amberPill =
+  const accentPill =
     online &&
     !override &&
     ((state === 'thinking' && !thinkingExpired) || showFallback || showNoMatch)
@@ -505,33 +500,12 @@ export default function TvScreen() {
     <div className="tv">
       <audio ref={audioRef} preload="auto" hidden />
 
-      <svg className="tv-wave-top" viewBox="0 0 600 220" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="tvTopGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#6b0f1a" />
-            <stop offset="100%" stopColor="#a8322d" />
-          </linearGradient>
-        </defs>
-        <path d="M0,0 L600,0 C480,140 240,180 0,210 Z" fill="url(#tvTopGrad)" />
-      </svg>
-
-      <svg className="tv-wave-bottom" viewBox="0 0 450 150" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="tvBotGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#c95b2b" />
-            <stop offset="100%" stopColor="#7a111d" />
-          </linearGradient>
-        </defs>
-        <path d="M0,150 C140,120 260,30 450,0 L450,150 Z" fill="url(#tvBotGrad)" />
-      </svg>
-
       <header className="tv-head">
         <div className="tv-brand">
           <LogoSvg />
           <div className="tv-university">
-            NEW ERA
-            <br />
-            UNIVERSITY
+            NEW ERA UNIVERSITY
+            <span className="tv-university-sub">Campus Information Assistant</span>
           </div>
         </div>
 
@@ -546,9 +520,9 @@ export default function TvScreen() {
             <span className="tv-sound-ico" aria-hidden="true">{soundOn ? <VolumeIcon /> : <VolumeOffIcon />}</span>
             {soundLabel}
           </button>
-          <div className={amberPill ? 'tv-pill processing' : 'tv-pill'} role="status">
+          <div className={accentPill ? 'tv-pill processing' : 'tv-pill'} role="status">
             <span
-              className={!online ? 'tv-dot offline' : amberPill ? 'tv-dot processing' : 'tv-dot'}
+              className={!online ? 'tv-dot offline' : accentPill ? 'tv-dot processing' : 'tv-dot'}
               aria-hidden="true"
             />
             <span>{statusText}</span>
@@ -562,15 +536,26 @@ export default function TvScreen() {
             only knows Processing answer... -> the finished information. */}
         {showWelcome && (
           <>
+            <p className="tv-eyebrow">New Era University · Campus Information Assistant</p>
             <h1 className="tv-title">
               Welcome to <span>AskNEU</span>
             </h1>
             <p className="tv-subtitle">Your Smart Campus Assistant</p>
+            <p className="tv-hero-hint">
+              <span className="tv-hero-hint-ico" aria-hidden="true"><MicIcon /></span>
+              Tap the mic on the kiosk, then ask your question out loud
+            </p>
+            <ol className="tv-hero-steps">
+              <li><b>1</b><span className="tv-hero-step-ico" aria-hidden="true"><MicIcon /></span> Tap the microphone</li>
+              <li><b>2</b><span className="tv-hero-step-ico" aria-hidden="true"><HelpIcon /></span> Ask your question</li>
+              <li><b>3</b><span className="tv-hero-step-ico" aria-hidden="true"><AudioLinesIcon /></span> Read &amp; listen to the answer here</li>
+            </ol>
           </>
         )}
 
         {showProcessing && (
           <>
+            <p className="tv-eyebrow">New Era University · Campus Information Assistant</p>
             <h1 className="tv-title">
               Welcome to <span>AskNEU</span>
             </h1>
@@ -668,16 +653,6 @@ export default function TvScreen() {
       </main>
 
       <footer className="tv-foot">
-        {(showWelcome || showProcessing) && (
-          <ul className="tv-topics">
-            {TOPICS.map((topic) => (
-              <li className="tv-topic" key={topic.label}>
-                <span className="tv-topic-ico" aria-hidden="true">{topic.icon}</span>
-                {topic.label}
-              </li>
-            ))}
-          </ul>
-        )}
         <div className="tv-foot-row">
           <span className="tv-foot-brand">NEW ERA UNIVERSITY</span>
           <span className="tv-foot-meta">

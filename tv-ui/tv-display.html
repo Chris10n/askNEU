@@ -16,6 +16,9 @@
       icon: "📍" })
     AskNEUDisplay.setListening()
     AskNEUDisplay.setProcessing("Where is the University Clinic located?")
+
+  Palette: green / white / red — green = ready / answer, white = surface,
+  red = attention (processing, sound blocked, fallbacks).
 -->
 <html lang="en">
 <head>
@@ -26,15 +29,17 @@
 
 <style>
 :root {
-  --maroon-dark: #6b0f1a;
-  --maroon: #8b1524;
-  --maroon-light: #b93b47;
-  --deep: #3d0910;
-  --red: #a8322d;
-  --cream: #fdf7f7;
-  --blush: #f7e8e4;
-  --muted: #5a4a4c;
-  --green: #22c55e;
+  --green-deep: #064e31;
+  --green-dark: #046c3a;
+  --green: #0a8a44;
+  --green-bright: #12b76a;
+  --green-tint: #e7f6ec;
+  --red-deep: #8f0a20;
+  --red: #c8102e;
+  --red-bright: #e02334;
+  --white: #ffffff;
+  --ink: #0a2e1f;
+  --muted: #416052;
 }
 
 * { box-sizing: border-box; }
@@ -43,9 +48,12 @@ body {
   margin: 0;
   min-height: 100vh;
   overflow: hidden;
-  color: var(--deep);
+  color: var(--ink);
   font-family: "Segoe UI", Arial, sans-serif;
-  background: radial-gradient(circle at 80% 20%, #ffffff 0%, var(--cream) 60%, #f7e9ea 100%);
+  /* Simple, calm surface: near-white with a faint warm tint bottom-left. */
+  background:
+    radial-gradient(circle at 2% 100%, rgba(200, 16, 46, 0.05) 0%, transparent 42%),
+    linear-gradient(180deg, #ffffff 0%, #f7faf8 65%, #fdf6f6 100%);
 }
 
 .screen {
@@ -57,26 +65,6 @@ body {
   display: flex;
   flex-direction: column;
   isolation: isolate;
-}
-
-.wave-top {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 48vw;
-  height: 22vh;
-  z-index: -1;
-  pointer-events: none;
-}
-
-.wave-bottom {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 36vw;
-  height: 14vh;
-  z-index: -1;
-  pointer-events: none;
 }
 
 header {
@@ -101,12 +89,23 @@ header {
 }
 
 .university {
-  color: #fff9f4;
+  color: var(--green-deep);
   font-family: Georgia, serif;
-  font-size: clamp(13px, 1.25vw, 20px);
-  line-height: 1.12;
-  letter-spacing: .08em;
-  text-shadow: 0 1px 3px var(--deep), 0 0 14px rgba(78,16,32,.6);
+  font-size: clamp(15px, 1.45vw, 24px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+
+.university-sub {
+  display: block;
+  margin-top: 5px;
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: clamp(8px, .72vw, 12px);
+  font-weight: 500;
+  letter-spacing: .24em;
+  color: var(--muted);
 }
 
 .status-pill {
@@ -114,32 +113,33 @@ header {
   align-items: center;
   gap: 10px;
   padding: 12px 20px;
-  border: 1px solid rgba(120,27,43,.22);
+  border: 1.5px solid rgba(4,108,58,.35);
   border-radius: 999px;
-  background: rgba(255,255,255,.72);
-  color: var(--maroon);
+  background: rgba(255,255,255,.88);
+  color: var(--green-deep);
   font-size: clamp(12px, 1vw, 16px);
   font-weight: 700;
   white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(6,78,49,.10);
 }
 
 .status-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--green);
-  box-shadow: 0 0 0 5px rgba(66,166,106,.12);
+  background: var(--green-bright);
+  box-shadow: 0 0 0 5px rgba(18,183,106,.16);
 }
 
 .status-pill.processing {
-  border-color: rgba(244,180,0,.4);
+  border-color: var(--red);
   background: #ffffff;
-  color: #8a5a00;
+  color: var(--red-deep);
 }
 
 .status-pill.processing .status-dot {
-  background: #f4b400;
-  box-shadow: 0 0 0 4px rgba(244,180,0,.22);
+  background: var(--red-bright);
+  box-shadow: 0 0 0 4px rgba(200,16,46,.20);
   animation: dotpulse 1.2s ease-in-out infinite;
 }
 
@@ -164,7 +164,8 @@ main {
 main::-webkit-scrollbar { display: none; }
 
 .eyebrow {
-  color: var(--muted);
+  margin: 0 0 clamp(10px, 1.2vw, 18px);
+  color: var(--green-dark);
   font-size: clamp(12px, 1vw, 17px);
   font-weight: 800;
   letter-spacing: .22em;
@@ -177,10 +178,10 @@ h1 {
   line-height: 1.08;
   letter-spacing: -.02em;
   font-weight: 800;
-  color: var(--deep);
+  color: var(--ink);
 }
 
-h1 span { color: var(--maroon); }
+h1 span { color: var(--green-deep); }
 
 .subtitle {
   margin: 14px 0 0;
@@ -188,6 +189,82 @@ h1 span { color: var(--maroon); }
   font-size: clamp(17px, 1.6vw, 25px);
   font-weight: 500;
 }
+
+/* Mic prompt + 3-step how-to cards (welcome only; toggled from JS). */
+.hero-hint {
+  margin: clamp(20px, 2.2vw, 32px) 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(10px, 1.2vw, 16px);
+  padding: clamp(11px, 1.1vw, 16px) clamp(20px, 2.2vw, 34px);
+  padding-left: clamp(12px, 1.2vw, 18px);
+  border: 1.5px solid rgba(18,183,106,.45);
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--green-dark), var(--green-deep));
+  color: #fff;
+  font-size: clamp(15px, 1.35vw, 22px);
+  font-weight: 600;
+  box-shadow: 0 12px 30px rgba(6,78,49,.24);
+}
+.hero-hint-ico {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: clamp(30px, 2.6vw, 40px);
+  height: clamp(30px, 2.6vw, 40px);
+  border-radius: 50%;
+  background: rgba(255,255,255,.14);
+  color: #7ee2ae;
+}
+.hero-hint-ico svg { width: 58%; height: 58%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hero-steps {
+  margin: clamp(20px, 2vw, 28px) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(18px, 2vw, 30px);
+}
+.hero-steps li {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(8px, .9vw, 12px);
+  padding: clamp(12px, 1.2vw, 17px) clamp(16px, 1.7vw, 26px);
+  border: 1.5px solid rgba(4,108,58,.16);
+  border-radius: clamp(12px, 1.2vw, 18px);
+  background: rgba(255,255,255,.96);
+  color: var(--ink);
+  font-size: clamp(14px, 1.2vw, 20px);
+  font-weight: 600;
+  box-shadow: 0 8px 22px rgba(6,78,49,.08);
+}
+/* Dashed connector between cards (hidden when the row wraps). */
+.hero-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 3px);
+  width: clamp(12px, 1.6vw, 24px);
+  border-top: 2px dashed rgba(65,96,82,.45);
+}
+.hero-steps b {
+  flex: 0 0 clamp(26px, 2vw, 32px);
+  height: clamp(26px, 2vw, 32px);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--green);
+  font-size: clamp(13px, 1.1vw, 17px);
+}
+.hero-steps li:nth-child(2) b { background: var(--green-deep); }
+.hero-steps li:nth-child(3) b { background: var(--red); }
+.hero-step-ico { display: inline-flex; flex: 0 0 auto; color: var(--green-dark); }
+.hero-steps li:nth-child(3) .hero-step-ico { color: var(--red); }
+.hero-step-ico svg { width: clamp(19px, 1.6vw, 25px); height: clamp(19px, 1.6vw, 25px); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
 
 /* No listening styles on the TV: that state lives on the devkit only. */
 
@@ -212,13 +289,13 @@ h1 span { color: var(--maroon); }
   width: clamp(18px, 1.8vw, 28px);
   height: clamp(18px, 1.8vw, 28px);
   border-radius: 50%;
-  background: var(--maroon);
   animation: pulseDot 1.4s infinite ease-in-out both;
 }
 
-.dot-loader .dot:nth-child(1) { animation-delay: -0.32s; opacity: 0.65; }
-.dot-loader .dot:nth-child(2) { animation-delay: -0.16s; opacity: 0.85; }
-.dot-loader .dot:nth-child(3) { animation-delay: 0s; opacity: 1; }
+/* Tricolor loader: green, white (ringed so it reads on white), red. */
+.dot-loader .dot:nth-child(1) { animation-delay: -0.32s; background: var(--green); }
+.dot-loader .dot:nth-child(2) { animation-delay: -0.16s; background: #fff; box-shadow: inset 0 0 0 3px var(--green); }
+.dot-loader .dot:nth-child(3) { animation-delay: 0s; background: var(--red); }
 
 @keyframes pulseDot {
   0%, 80%, 100% { transform: scale(0.7); opacity: 0.45; }
@@ -227,7 +304,7 @@ h1 span { color: var(--maroon); }
 
 .processing-title {
   margin: 0;
-  color: #3d0910;
+  color: var(--ink);
   font-size: clamp(25px, 2.4vw, 40px);
   font-weight: 700;
 }
@@ -238,14 +315,28 @@ h1 span { color: var(--maroon); }
   font-size: clamp(16px, 1.3vw, 22px);
 }
 .answer-card {
+  position: relative;
   display: none;
   width: min(100%, 1120px);
   text-align: left;
   overflow: hidden;
-  background: rgba(255,255,255,.91);
-  border: 1px solid rgba(120,27,43,.16);
+  background: rgba(255,255,255,.97);
+  border: 1.5px solid rgba(4,108,58,.22);
   border-radius: 28px;
-  box-shadow: 0 20px 55px rgba(80,20,35,.12);
+  box-shadow: 0 20px 55px rgba(6,78,49,.16);
+}
+
+/* Tricolor stripe across the top of every answer card. */
+.answer-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: clamp(7px, 0.8vw, 10px);
+  background: linear-gradient(90deg, var(--green) 0 33.34%, #ffffff 33.34% 66.67%, var(--red) 66.67% 100%);
+  box-shadow: inset 0 -1px 0 rgba(10,46,31,.16), inset 0 1px 0 rgba(10,46,31,.16);
+  z-index: 1;
 }
 
 .answer-head {
@@ -253,9 +344,10 @@ h1 span { color: var(--maroon); }
   align-items: center;
   gap: 14px;
   padding: 22px 30px;
+  padding-top: calc(22px + clamp(7px, 0.8vw, 10px));
   color: white;
   background: linear-gradient(
-    100deg, var(--deep), var(--maroon)
+    100deg, var(--green-deep), var(--green-dark)
   );
 }
 
@@ -276,8 +368,9 @@ h1 span { color: var(--maroon); }
   border-radius: 24px;
   display: grid;
   place-items: center;
-  background: var(--blush);
-  color: var(--maroon);
+  background: var(--green-tint);
+  color: var(--green-dark);
+  box-shadow: inset 0 0 0 2px rgba(4,108,58,.18);
   font-size: 72px;
 }
 
@@ -288,7 +381,7 @@ h1 span { color: var(--maroon); }
 
 .answer-content p {
   margin: 0;
-  color: #563c43;
+  color: #274536;
   font-size: clamp(18px, 1.55vw, 25px);
   line-height: 1.55;
 }
@@ -305,7 +398,7 @@ h1 span { color: var(--maroon); }
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  color: #563c43;
+  color: #274536;
   font-size: clamp(17px, 1.4vw, 23px);
   line-height: 1.4;
 }
@@ -317,48 +410,11 @@ h1 span { color: var(--maroon); }
   display: grid;
   place-items: center;
   color: white;
-  background: var(--maroon);
+  background: var(--green);
 }
 
-.topics {
-  width: min(100%, 1260px);
-  margin: 18px auto 0;
-  padding: 20px 28px;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  border: 1px solid rgba(120,27,43,.1);
-  border-radius: 999px;
-  background: rgba(255,255,255,.92);
-  box-shadow: 0 12px 35px rgba(80,20,35,.06);
-}
-
-.topic {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  color: #64303d;
-  font-size: clamp(14px, 1.2vw, 19px);
-  font-weight: 750;
-  padding: 10px;
-}
-
-.topic .ico {
-  display: inline-flex;
-  flex: 0 0 auto;
-  color: var(--maroon);
-}
-
-.topic .ico svg {
-  width: 27px;
-  height: 27px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
+/* Alternate step numbers green / red. */
+.steps li:nth-child(even) b { background: var(--red); }
 
 .answer-head .symbol svg,
 .answer-icon svg {
@@ -376,11 +432,13 @@ h1 span { color: var(--maroon); }
 
 footer {
   text-align: center;
-  color: #875c63;
+  color: var(--green-deep);
   font-size: clamp(11px, .9vw, 14px);
   letter-spacing: .2em;
   font-weight: 700;
   padding-top: 18px;
+  /* Hairline rule above the footer, as in the reference design. */
+  border-top: 1px solid rgba(4,108,58,.16);
 }
 
 @keyframes pulse {
@@ -411,6 +469,7 @@ footer {
   .brand { gap: 8px; }
   .logo-svg { width: 56px; }
   .university { font-size: 10px; }
+  .university-sub { letter-spacing: .14em; }
 
   .status-pill {
     padding: 8px 11px;
@@ -430,12 +489,8 @@ footer {
     font-size: 42px;
   }
 
-  .topics {
-    grid-template-columns: repeat(2, 1fr);
-    padding: 12px;
-  }
-
-  .topic { justify-content: flex-start; }
+  .hero-steps li { font-size: 13px; }
+  .hero-steps li::after { display: none; }
 }
 </style>
 </head>
@@ -443,39 +498,20 @@ footer {
 <body>
 <div class="screen">
 
-<svg class="wave-top" viewBox="0 0 600 220" preserveAspectRatio="none" aria-hidden="true">
-  <defs>
-    <linearGradient id="topGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#6b0f1a" />
-      <stop offset="100%" stop-color="#a8322d" />
-    </linearGradient>
-  </defs>
-  <path d="M0,0 L600,0 C480,140 240,180 0,210 Z" fill="url(#topGrad)" />
-</svg>
-
-<svg class="wave-bottom" viewBox="0 0 450 150" preserveAspectRatio="none" aria-hidden="true">
-  <defs>
-    <linearGradient id="botGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#c95b2b" />
-      <stop offset="100%" stop-color="#7a111d" />
-    </linearGradient>
-  </defs>
-  <path d="M0,150 C140,120 260,30 450,0 L450,150 Z" fill="url(#botGrad)" />
-</svg>
-
 <header>
   <div class="brand">
     <svg class="logo-svg" viewBox="0 0 100 100" fill="none" role="img" aria-label="AskNEU Logo">
-      <rect x="26" y="10" width="64" height="40" rx="8" fill="#187a2e" stroke="#ffffff" stroke-width="3" />
-      <path d="M74 50 L88 62 L88 46 Z" fill="#187a2e" />
+      <rect x="26" y="10" width="64" height="40" rx="8" fill="#0a8a44" stroke="#ffffff" stroke-width="3" />
+      <path d="M74 50 L88 62 L88 46 Z" fill="#0a8a44" />
       <text x="58" y="37" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="22" font-weight="700">Ask</text>
-      <rect x="8" y="38" width="66" height="42" rx="8" fill="#7d190c" stroke="#ffffff" stroke-width="3" />
-      <path d="M22 80 L8 92 L8 74 Z" fill="#7d190c" />
+      <rect x="8" y="38" width="66" height="42" rx="8" fill="#c8102e" stroke="#ffffff" stroke-width="3" />
+      <path d="M22 80 L8 92 L8 74 Z" fill="#c8102e" />
       <text x="34" y="66" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="21" font-weight="700">NEU</text>
       <text x="61" y="65" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="22" font-weight="700">?</text>
     </svg>
     <div class="university">
-      NEW ERA<br>UNIVERSITY
+      NEW ERA UNIVERSITY
+      <span class="university-sub">CAMPUS INFORMATION ASSISTANT</span>
     </div>
   </div>
 
@@ -486,9 +522,22 @@ footer {
 </header>
 
 <main>
+  <p class="eyebrow">New Era University · Campus Information Assistant</p>
   <h1>Welcome to <span>AskNEU</span></h1>
 
   <p class="subtitle">Your Smart Campus Assistant</p>
+
+  <div id="welcomeHint">
+    <p class="hero-hint">
+      <span class="hero-hint-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></span>
+      Tap the mic on the kiosk, then ask your question out loud
+    </p>
+    <ol class="hero-steps">
+      <li><b>1</b><span class="hero-step-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></span> Tap the microphone</li>
+      <li><b>2</b><span class="hero-step-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span> Ask your question</li>
+      <li><b>3</b><span class="hero-step-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4"/><path d="M8 7v10"/><path d="M12 4v16"/><path d="M16 7v10"/><path d="M20 10v4"/></svg></span> Read &amp; listen to the answer here</li>
+    </ol>
+  </div>
 
   <!-- STANDBY: welcome only. "Listening..." lives on the devkit (the mic);
        the TV only knows standby -> processing -> answer. -->
@@ -532,26 +581,6 @@ footer {
     </div>
   </section>
 
-  <!-- INFORMATION CATEGORIES -->
-  <section class="topics">
-
-    <div class="topic">
-      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span> FAQs
-    </div>
-
-    <div class="topic">
-      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><line x1="9" y1="6" x2="15" y2="6"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="9" y1="14" x2="15" y2="14"/></svg></span> Office Directory
-    </div>
-
-    <div class="topic">
-      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></span> Enrollment
-    </div>
-
-    <div class="topic">
-      <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span> Campus Information
-    </div>
-
-  </section>
 </main>
 
 <footer>
@@ -570,6 +599,9 @@ const answerView =
 const processingView =
   document.getElementById("processingView");
 
+const welcomeHint =
+  document.getElementById("welcomeHint");
+
 const statusPill =
   document.getElementById("statusPill");
 
@@ -581,6 +613,7 @@ function setProcessing(question) {
 
   answerView.style.display = "none";
   listeningView.style.display = "none";
+  welcomeHint.style.display = "none";
   processingView.style.display = "flex";
 
   statusPill.classList.add("processing");
@@ -595,6 +628,9 @@ function setListening() {
   answerView.style.display = "none";
   processingView.style.display = "none";
   listeningView.style.display = "flex";
+  welcomeHint.style.display = "flex";
+  welcomeHint.style.flexDirection = "column";
+  welcomeHint.style.alignItems = "center";
   statusPill.classList.remove("processing");
 
   document.getElementById("statusText")
@@ -620,6 +656,7 @@ function showAnswer(data = {}) {
 
   listeningView.style.display = "none";
   processingView.style.display = "none";
+  welcomeHint.style.display = "none";
   answerView.style.display = "block";
   statusPill.classList.remove("processing");
 
