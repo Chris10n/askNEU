@@ -327,6 +327,8 @@ h1 span { color: var(--green-deep); }
 }
 
 .answer-head {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -403,7 +405,11 @@ h1 span { color: var(--green-deep); }
 .steps li:nth-child(even) b { background: var(--red); }
 
 /* Floor-map navigation (shown when the answer is about a room). */
-.fmap-wrap { padding: 0 clamp(24px, 3vw, 42px) clamp(24px, 3vw, 42px); }
+.fmap-wrap { padding: 12px clamp(24px, 3vw, 42px) clamp(24px, 3vw, 42px); }
+@media (max-height: 820px) {
+  .answer-head { padding-top: 12px; padding-bottom: 12px; }
+  .fmap-head { font-size: 14px; margin-bottom: 6px; }
+}
 .fmap-head {
   display: flex; align-items: center; gap: 10px;
   margin-bottom: 14px; color: var(--green-deep);
@@ -827,6 +833,13 @@ function renderMap(data) {
   let cx = Math.max(fx, Math.min(fx + fw - zw, zx0));
   let cy = Math.max(fy, Math.min(fy + fh - zh, zy0));
   let zx1b = cx + zw, zy1b = cy + zh;
+  // Minimum 2.2 aspect BEFORE the no-slice expansion below.
+  if (zw / zh < 2.2) {
+    const nw = Math.min(zh * 2.2, fw);
+    cx = Math.max(fx, Math.min(fx + fw - nw, cx + zw / 2 - nw / 2));
+    zw = nw;
+    zx1b = cx + zw;
+  }
   // Polish: grow the frame to fully include any room it partially cuts.
   const allRects = [
     ...Object.values(FLOOR_BOXES[dest.floor] || {}).map((b) => [b[0], b[1], b[0] + b[2], b[1] + b[3]]),
@@ -852,7 +865,8 @@ function renderMap(data) {
   const pillH = Math.round(startFont * 1.45);
   const pillW = Math.round(meta.startLabel.length * startFont * 0.62 + startFont * 1.1);
   const pillX = Math.max(cx + 60, Math.min(cx + cw - pillW - 60, meta.start[0] - pillW / 2));
-  const pillY = Math.max(cy + 60, Math.min(cy + ch - pillH - 60, meta.start[1] - pillH - 220 * u - 60));
+  const pillBelow = door[1] < meta.start[1] - 400;
+  const pillY = Math.max(cy + 60, Math.min(cy + ch - pillH - 60, pillBelow ? meta.start[1] + startDotR + 180 * u + 40 : meta.start[1] - pillH - 220 * u - 60));
   const labelHalf = label.length * destFont * 0.37;
   const labelX = Math.max(cx + labelHalf, Math.min(cx + cw - labelHalf, door[0]));
   const labelY = Math.max(cy + destFont * 1.25, Math.min(cy + ch - destFont * 0.45, door[1] > 1400 ? door[1] - destFont * 0.85 : door[1] + destFont * 1.3));

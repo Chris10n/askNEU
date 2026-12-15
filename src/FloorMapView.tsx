@@ -101,6 +101,14 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     zy0 = clamp(zy0, fy, fy + fh - h)
     zx1 = zx0 + w
     zy1 = zy0 + h
+    // Enforce a minimum 2.2 aspect BEFORE the no-slice expansion below,
+    // otherwise widening would shift the frame and slice rooms again.
+    if (w / h < 2.2) {
+      const nw = Math.min(h * 2.2, fw)
+      zx0 = clamp(zx0 + w / 2 - nw / 2, fx, fx + fw - nw)
+      w = nw
+      zx1 = zx0 + w
+    }
     // Polish: never slice through a room block at the crop edge — grow
     // the frame to fully include any rect it partially cuts (bounded
     // passes to avoid cascading across the whole floor, then re-clamp).
@@ -145,8 +153,14 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const pillH = Math.round(startFont * 1.45)
   const startPillW = Math.round(startText.length * startFont * 0.62 + startFont * 1.1)
   const startPillX = clamp(meta.start[0] - startPillW / 2, cropX + 60, cropX + cropW - startPillW - 60)
+  // Pill sits above the start dot normally, but below it when the
+  // destination is well above the start — otherwise it covers the
+  // destination label/door (e.g. Lobby → M106 right above).
+  const pillBelow = door[1] < meta.start[1] - 400
   const startPillY = clamp(
-    meta.start[1] - pillH - 220 * u - 60,
+    pillBelow
+      ? meta.start[1] + startDotR + 180 * u + 40
+      : meta.start[1] - pillH - 220 * u - 60,
     cropY + 60,
     cropY + cropH - pillH - 60,
   )
