@@ -686,9 +686,37 @@
   flex-direction: column;
   height: 100%;
   max-height: 100%;
-  /* Wider than the base card so the map fills a large TV instead of
-     sitting in a narrow centered column with empty sides. */
-  width: min(100%, 1580px);
+  /* Full-screen map mode: the card takes the whole stage so the plan
+     is as large as the TV allows; the answer becomes a compact caption
+     strip at the bottom (see .tv-card-content grid below). */
+  width: 100%;
+}
+
+.tv-card--with-map .tv-card-content {
+  display: grid;
+  grid-template-columns: minmax(230px, 36%) 1fr;
+  column-gap: 20px;
+  align-items: start;
+}
+
+.tv-card--with-map .tv-card-content h3 {
+  grid-column: 1;
+}
+
+.tv-card--with-map .tv-card-content .tv-card-text,
+.tv-card--with-map .tv-card-content .tv-steps {
+  grid-column: 2;
+}
+
+@media (max-width: 900px) {
+  .tv-card--with-map .tv-card-content {
+    grid-template-columns: 1fr;
+  }
+
+  .tv-card--with-map .tv-card-content .tv-card-text,
+  .tv-card--with-map .tv-card-content .tv-steps {
+    grid-column: 1;
+  }
 }
 
 .tv-card--with-map .tv-card-head {

@@ -47,7 +47,9 @@ a welcome screen with a mic prompt pill and 3 dashed-linked step cards, a
 hairline footer rule with the brand, hint and live clock, and a large answer
 card (green header; red for fallbacks) for finished turns.
 When a finished turn names a room/office that exists on the Main Building
-floor plans, the card also shows a floor-map navigation view: the real floor
+floor plans, the card becomes a full-screen floor-map navigation view (the
+plan fills the whole screen; the answer is a compact caption strip at the
+bottom) using the real floor
 SVG (`public/floors/`, from the architects' GF/2F/3F/4F drawings) with the
 destination room highlighted and an animated dashed route from “You Are
 Here” (the Lobby on the ground floor, the Elevator on upper floors) along the
