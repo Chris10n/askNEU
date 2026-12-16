@@ -12,10 +12,15 @@ config({ path: '.env.local', override: true })
 // - fills the answers that were left blank in the console
 //   (Admission, Accounting, DISD, College Registrar) and links the
 //   matching office (creating the office row if it is missing);
-// - corrects the OSD Office room (430 -> 410, matching the staff list)
-//   in both the FAQ answer and the office record;
+// - sets the OSD Office room to Room M430 (per the staff list) in both
+//   the FAQ answer and the office record;
 // - rewrites CED/COM/SGS answers that still say "Main Building" to
 //   "Integrated School Building B";
+// - syncs the answers changed in the latest staff list to their exact
+//   canonical text (short Dean's Office forms, University Hall 4th
+//   Floor, contact details dropped where the list drops them);
+// - removes ALL office hours from FAQ answers ("open Monday to
+//   Friday, ..." clauses), everywhere they appear;
 // - deletes junk rows whose question is completely blank;
 // - unpublishes any remaining published FAQ whose answer is blank
 //   (the picker must never serve an empty answer to the TV).
@@ -89,7 +94,7 @@ const CORRECTIONS: Correction[] = [
   {
     question: "Where is the College of Education (CED) Dean's Office located?",
     answer:
-      'The College of Education (CED) Deans Office is located at Room B421 on the 4th Floor of the Integrated School Building B (open Monday to Friday, 8:00 AM - 5:00 PM).',
+      "The CED Dean's Office is located at Room B421 on the 4th Floor of the Integrated School Building B.",
     officeName: 'College of Education (CED)',
     officeRoom: 'Room B421',
     officeBuilding: 'Integrated School Building B',
@@ -98,7 +103,7 @@ const CORRECTIONS: Correction[] = [
   {
     question: "Where is the College of Music (COM) Dean's Office located?",
     answer:
-      'The College of Music (COM) Deans Office is located at Room B437 on the 4th Floor of the Integrated School Building B (open Monday to Friday, 8:00 AM - 5:00 PM).',
+      "The COM Dean's Office is located at Room B437 on the 4th Floor of the Integrated School Building B.",
     officeName: 'College of Music (COM)',
     officeRoom: 'Room B437',
     officeBuilding: 'Integrated School Building B',
@@ -107,7 +112,7 @@ const CORRECTIONS: Correction[] = [
   {
     question: 'Where is the School of Graduate Studies (SGS) Office located?',
     answer:
-      'The School of Graduate Studies (SGS) Office is located at Room B449 (and Room B410 for Graduate Studies inquiries) on the 4th Floor of the Integrated School Building B (graduatestudies@neu.edu.ph; open Monday to Friday, 8:00 AM - 5:00 PM).',
+      'The School of Graduate Studies Office is located at Room B449 (and Room B410 for Graduate Studies inquiries) on the 4th Floor of the Integrated School Building B. (graduatestudies@neu.edu.ph).',
     officeName: 'School of Graduate Studies (SGS)',
     officeRoom: 'Room B449 (and Room B410 for Graduate Studies inquiries)',
     officeBuilding: 'Integrated School Building B',
@@ -123,6 +128,41 @@ function normalizeQuestion(q: string) {
     .trim()
 }
 
+/** Remove every office-hours clause from an answer (staff instruction:
+ *  answers carry no hours; office hours live in the office record). */
+function stripHours(answer: string): string {
+  let s = answer
+  s = s.replace(/;\s*open Monday to Friday[^)]*/gi, '')
+  s = s.replace(/\s*\(open Monday to Friday[^)]*\)/gi, '')
+  s = s.replace(/,\s*open Monday to Friday from \d{1,2}:\d{2}\s*(?:AM|PM)\s+to\s+\d{1,2}:\d{2}\s*(?:AM|PM)/gi, '')
+  s = s.replace(/\s*open Monday to Friday from \d{1,2}:\d{2}\s*(?:AM|PM)\s+to\s+\d{1,2}:\d{2}\s*(?:AM|PM)/gi, '')
+  s = s.replace(/\s*\(\)/g, '')
+  s = s.replace(/\s+([.,;:])/g, '$1')
+  s = s.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')')
+  return s.trim()
+}
+
+// Canonical answer texts from the latest staff list for the FAQs whose
+// wording changed (hours removed, short Dean's Office forms, contacts
+// dropped where the list drops them, University Hall now 4th Floor).
+// Applied unconditionally so the deployed rows match the list exactly.
+const CANONICAL: { question: string; answer: string }[] = [
+  { question: "Where is the College of Engineering and Architecture (CEA) Dean's Office located?", answer: "The CEA Dean's Office is located at Room M123 on the 1st Floor of the Main Building." },
+  { question: "Where is the College of Communication (COC) Dean's Office located?", answer: "The COC Dean's Office is located at Room M128 on the 1st Floor of the Main Building." },
+  { question: 'Where is the Guidance and Counseling Center (GCC) located?', answer: 'The Guidance and Counseling Center is located at Room M214 on the 2nd Floor of the Main Building.' },
+  { question: 'Where is the NSTP Office located?', answer: 'The National Service Training Program (NSTP) Office is located at Room 201 on the 2nd Floor of the Main Building.' },
+  { question: "Where is the College of Arts and Sciences (CAS) Dean's Office located?", answer: "The CAS Dean's Office is located at Room M325 on the 3rd Floor of the Main Building." },
+  { question: 'Where is the Office of Student Affairs and Services (OSAS) located?', answer: 'The Office of Student Affairs and Services is located at Room 434 on the 4th Floor of the Main Building.' },
+  { question: 'Where is the Central Student Council (CSC) Office located?', answer: 'The Central Student Council Office is located at Room M434 on the 4th Floor of the Main Building.' },
+  { question: "Where is the College of Informatics and Computing Studies (CICS) Dean's Office located?", answer: "The CICS Dean's Office is located at Room M415 on the 4th Floor of the Main Building." },
+  { question: "Where is the College of Criminology (CCR) Dean's Office located?", answer: "The CCR Dean's Office is located at Room M418 on the 4th Floor of the Main Building." },
+  { question: "Where is the College of Education (CED) Dean's Office located?", answer: "The CED Dean's Office is located at Room B421 on the 4th Floor of the Integrated School Building B." },
+  { question: "Where is the College of Music (COM) Dean's Office located?", answer: "The COM Dean's Office is located at Room B437 on the 4th Floor of the Integrated School Building B." },
+  { question: 'Where is the School of Graduate Studies (SGS) Office located?', answer: 'The School of Graduate Studies Office is located at Room B449 (and Room B410 for Graduate Studies inquiries) on the 4th Floor of the Integrated School Building B. (graduatestudies@neu.edu.ph).' },
+  { question: 'What services are offered at the Guidance and Counseling Center (GCC), and how can I schedule a session?', answer: 'Located at Room M214 on the 2nd Floor of the Main Building, the Guidance and Counseling Center provides academic counseling, career guidance, personal counseling, and student testing services. You can walk in or reach them at guidance@neu.edu.ph / +63 977 614 3676.' },
+  { question: 'Where is the University Hall located?', answer: 'The University Hall is located within the New Era University Main Campus complex, accessible from the Main Building grounds. For event venues inside the Main Building itself, the Stage and Multi-Purpose Areas are located on the 4th Floor.' },
+]
+
 if (dryRun) {
   console.log('Dry run: would apply these corrections to existing rows (no inserts):\n')
   for (const c of CORRECTIONS) {
@@ -130,6 +170,8 @@ if (dryRun) {
     console.log(`       answer: ${c.answer.slice(0, 110)}${c.answer.length > 110 ? '…' : ''}`)
   }
   console.log('  + room-number fixes: GCC 210 -> M214, Auditing M201-M203 -> M230-M231, Badminton ref Room 410 -> M430')
+  console.log(`  + canonical staff-list sync for ${CANONICAL.length} changed answers (incl. University Hall 4th Floor)`)
+  console.log('  + strip ALL office hours from every FAQ answer')
   console.log('  + delete rows whose question is blank')
   console.log('  + unpublish any remaining published FAQ with a blank answer')
   console.log('  + regenerate audio for changed published FAQs (unpublish + warn on failure)')
@@ -215,6 +257,7 @@ for (const c of CORRECTIONS) {
     )
   }
   await db.update(faqEntries).set(patch).where(eq(faqEntries.id, row.id))
+  if (patch.answer) row.answer = patch.answer
   updated++
   console.log(`Updated #${row.id} ${row.question}`)
 
@@ -279,6 +322,64 @@ for (const fix of ROOM_FIXES) {
   if (wasPublished) {
     try {
       await ensureAudio(row.id, next, true)
+      console.log(`  audio regenerated, still published #${row.id}`)
+    } catch (error) {
+      await db.update(faqEntries).set({ status: false }).where(eq(faqEntries.id, row.id))
+      unpublished++
+      console.warn(
+        `  audio regeneration failed for #${row.id} (${error instanceof Error ? error.message : error}); unpublished — press Publish in the staff console.`,
+      )
+    }
+  }
+}
+
+// Canonical staff-list sync: set the exact latest-list wording for the
+// answers that changed (same audio safety as the passes above).
+for (const c of CANONICAL) {
+  const row = byQuestion.get(normalizeQuestion(c.question))
+  if (!row) {
+    console.log(`Canonical sync not found (skipped): ${c.question}`)
+    continue
+  }
+  if (row.answer === c.answer) {
+    alreadyOk++
+    console.log(`Skipped (already canonical) #${row.id} ${row.question}`)
+    continue
+  }
+  const wasPublished = row.status
+  await db.update(faqEntries).set({ answer: c.answer }).where(eq(faqEntries.id, row.id))
+  row.answer = c.answer
+  updated++
+  console.log(`Canonical-synced #${row.id} ${row.question}`)
+  if (wasPublished) {
+    try {
+      await ensureAudio(row.id, c.answer, true)
+      console.log(`  audio regenerated, still published #${row.id}`)
+    } catch (error) {
+      await db.update(faqEntries).set({ status: false }).where(eq(faqEntries.id, row.id))
+      unpublished++
+      console.warn(
+        `  audio regeneration failed for #${row.id} (${error instanceof Error ? error.message : error}); unpublished — press Publish in the staff console.`,
+      )
+    }
+  }
+}
+
+// Remove ALL office hours from every remaining FAQ answer (legacy rows
+// whose wording differs from the canonical list, e.g. Dean's Office
+// answers carrying an "(open Monday to Friday, ...)" clause).
+for (const row of byQuestion.values()) {
+  if (!row.question.trim()) continue // blank rows are deleted below
+  const stripped = stripHours(row.answer)
+  if (stripped === row.answer) continue
+  const wasPublished = row.status
+  await db.update(faqEntries).set({ answer: stripped }).where(eq(faqEntries.id, row.id))
+  row.answer = stripped
+  updated++
+  console.log(`Stripped hours from #${row.id} ${row.question}`)
+  if (wasPublished) {
+    try {
+      await ensureAudio(row.id, stripped, true)
       console.log(`  audio regenerated, still published #${row.id}`)
     } catch (error) {
       await db.update(faqEntries).set({ status: false }).where(eq(faqEntries.id, row.id))

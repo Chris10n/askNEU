@@ -39,19 +39,19 @@ const OFFICES: SeedOffice[] = [
   { name: 'Cashier', room: '202 (M201–M202), 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'NEU Bookstore', room: '112', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Admissions Office', room: 'M106, 1st Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'College of Engineering and Architecture (CEA)', room: 'Room M123', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
-  { name: 'College of Communication (COC)', room: 'Room M128', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
-  { name: 'Guidance and Counseling Center (GCC)', room: 'Room M214', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'College of Engineering and Architecture (CEA)', room: 'Room M123', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'College of Communication (COC)', room: 'Room M128', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Guidance and Counseling Center (GCC)', room: 'Room M214', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'NSTP Office', room: 'Room 201', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'College of Arts and Sciences (CAS)', room: 'Room M325', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'College of Arts and Sciences (CAS)', room: 'Room M325', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Academic Inquiries', room: 'Room M303', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Office of Student Affairs and Services (OSAS)', room: 'Room 434', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Central Student Council (CSC)', room: 'Room M434', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'College of Informatics and Computing Studies (CICS)', room: 'Room M415', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
-  { name: 'College of Criminology (CCR)', room: 'Room M418', building: 'Main Building', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
-  { name: 'College of Education (CED)', room: 'Room B421', building: 'Integrated School Building B', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
-  { name: 'College of Music (COM)', room: 'Room B437', building: 'Integrated School Building B', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
-  { name: 'School of Graduate Studies (SGS)', room: 'Room B449 (and Room B410 for Graduate Studies inquiries)', building: 'Integrated School Building B', hours: 'Monday to Friday, 8:00 AM - 5:00 PM' },
+  { name: 'College of Informatics and Computing Studies (CICS)', room: 'Room M415', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'College of Criminology (CCR)', room: 'Room M418', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'College of Education (CED)', room: 'Room B421', building: 'Integrated School Building B', hours: HOURS_NOT_SPECIFIED },
+  { name: 'College of Music (COM)', room: 'Room B437', building: 'Integrated School Building B', hours: HOURS_NOT_SPECIFIED },
+  { name: 'School of Graduate Studies (SGS)', room: 'Room B449 (and Room B410 for Graduate Studies inquiries)', building: 'Integrated School Building B', hours: HOURS_NOT_SPECIFIED },
   { name: 'Accounting Office', room: 'M228, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Digital Infrastructure & Service Department (DISD)', room: 'Room 120, 1st Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'College Registrar', room: '2nd Floor Lobby', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
@@ -59,7 +59,7 @@ const OFFICES: SeedOffice[] = [
   { name: 'Science & Academic Laboratories', room: '2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Computer Laboratories', room: '2nd and 4th Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Internal Audit / Auditing Office', room: 'M230–M231, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'University Hall / Auditorium', room: '2nd Floor (Stage and Multi-Purpose Areas)', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'University Hall / Auditorium', room: '4th Floor (Stage and Multi-Purpose Areas)', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Campus Sports Facilities', room: 'NEU Gymnasium / Sports Complex', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
 ]
 
@@ -207,35 +207,35 @@ const FAQS: SeedFaq[] = [
   {
     question: "Where is the College of Engineering and Architecture (CEA) Dean's Office located?",
     answer:
-      'The College of Engineering and Architecture (CEA) Deans Office is located at Room M123 on the 1st Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+      "The CEA Dean's Office is located at Room M123 on the 1st Floor of the Main Building.",
     category: STUDENTS,
     office: 'College of Engineering and Architecture (CEA)',
   },
   {
     question: "Where is the College of Communication (COC) Dean's Office located?",
     answer:
-      'The College of Communication (COC) Deans Office is located at Room M128 on the 1st Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+      "The COC Dean's Office is located at Room M128 on the 1st Floor of the Main Building.",
     category: STUDENTS,
     office: 'College of Communication (COC)',
   },
   {
     question: 'Where is the Guidance and Counseling Center (GCC) located?',
     answer:
-      'The Guidance and Counseling Center (GCC) is located at Room M214 on the 2nd Floor of the Main Building, open Monday to Friday from 8:00 AM to 5:00 PM (guidance@neu.edu.ph / +63 977 614 3676).',
+      'The Guidance and Counseling Center is located at Room M214 on the 2nd Floor of the Main Building.',
     category: STUDENTS,
     office: 'Guidance and Counseling Center (GCC)',
   },
   {
     question: 'Where is the NSTP Office located?',
     answer:
-      'The National Service Training Program (NSTP) Office is located at Room 201 on the 2nd Floor of the Main Building (nstp@neu.edu.ph / +63 956 471 8032).',
+      'The National Service Training Program (NSTP) Office is located at Room 201 on the 2nd Floor of the Main Building.',
     category: STUDENTS,
     office: 'NSTP Office',
   },
   {
     question: "Where is the College of Arts and Sciences (CAS) Dean's Office located?",
     answer:
-      'The College of Arts and Sciences (CAS) Deans Office is located at Room M325 on the 3rd Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+      "The CAS Dean's Office is located at Room M325 on the 3rd Floor of the Main Building.",
     category: STUDENTS,
     office: 'College of Arts and Sciences (CAS)',
   },
@@ -249,49 +249,49 @@ const FAQS: SeedFaq[] = [
   {
     question: 'Where is the Office of Student Affairs and Services (OSAS) located?',
     answer:
-      'The Office of Student Affairs and Services (OSAS) is located at Room 434 on the 4th Floor of the Main Building (osas@neu.edu.ph / +63 976 020 3303).',
+      'The Office of Student Affairs and Services is located at Room 434 on the 4th Floor of the Main Building.',
     category: STUDENTS,
     office: 'Office of Student Affairs and Services (OSAS)',
   },
   {
     question: 'Where is the Central Student Council (CSC) Office located?',
     answer:
-      'The Central Student Council (CSC) Office is located at Room M434 on the 4th Floor of the Main Building (csc@neu.edu.ph / +63 976-509-4491).',
+      'The Central Student Council Office is located at Room M434 on the 4th Floor of the Main Building.',
     category: STUDENTS,
     office: 'Central Student Council (CSC)',
   },
   {
     question: "Where is the College of Informatics and Computing Studies (CICS) Dean's Office located?",
     answer:
-      'The College of Informatics and Computing Studies (CICS) Deans Office is located at Room M415 on the 4th Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+      "The CICS Dean's Office is located at Room M415 on the 4th Floor of the Main Building.",
     category: STUDENTS,
     office: 'College of Informatics and Computing Studies (CICS)',
   },
   {
     question: "Where is the College of Criminology (CCR) Dean's Office located?",
     answer:
-      'The College of Criminology (CCR) Deans Office is located at Room M418 on the 4th Floor of the Main Building (open Monday to Friday, 8:00 AM - 5:00 PM).',
+      "The CCR Dean's Office is located at Room M418 on the 4th Floor of the Main Building.",
     category: STUDENTS,
     office: 'College of Criminology (CCR)',
   },
   {
     question: "Where is the College of Education (CED) Dean's Office located?",
     answer:
-      'The College of Education (CED) Deans Office is located at Room B421 on the 4th Floor of the Integrated School Building B (open Monday to Friday, 8:00 AM - 5:00 PM).',
+      "The CED Dean's Office is located at Room B421 on the 4th Floor of the Integrated School Building B.",
     category: STUDENTS,
     office: 'College of Education (CED)',
   },
   {
     question: "Where is the College of Music (COM) Dean's Office located?",
     answer:
-      'The College of Music (COM) Deans Office is located at Room B437 on the 4th Floor of the Integrated School Building B (open Monday to Friday, 8:00 AM - 5:00 PM).',
+      "The COM Dean's Office is located at Room B437 on the 4th Floor of the Integrated School Building B.",
     category: STUDENTS,
     office: 'College of Music (COM)',
   },
   {
     question: 'Where is the School of Graduate Studies (SGS) Office located?',
     answer:
-      'The School of Graduate Studies (SGS) Office is located at Room B449 (and Room B410 for Graduate Studies inquiries) on the 4th Floor of the Integrated School Building B (graduatestudies@neu.edu.ph; open Monday to Friday, 8:00 AM - 5:00 PM).',
+      'The School of Graduate Studies Office is located at Room B449 (and Room B410 for Graduate Studies inquiries) on the 4th Floor of the Integrated School Building B. (graduatestudies@neu.edu.ph).',
     category: STUDENTS,
     office: 'School of Graduate Studies (SGS)',
   },
@@ -313,7 +313,7 @@ const FAQS: SeedFaq[] = [
     question:
       'What services are offered at the Guidance and Counseling Center (GCC), and how can I schedule a session?',
     answer:
-      'Located at Room M214 on the 2nd Floor of the Main Building (open Monday to Friday, 8:00 AM – 5:00 PM), the Guidance and Counseling Center provides academic counseling, career guidance, personal counseling, and student testing services. You can walk in or reach them at guidance@neu.edu.ph / +63 977 614 3676.',
+      'Located at Room M214 on the 2nd Floor of the Main Building, the Guidance and Counseling Center provides academic counseling, career guidance, personal counseling, and student testing services. You can walk in or reach them at guidance@neu.edu.ph / +63 977 614 3676.',
     category: STUDENTS,
     office: 'Guidance and Counseling Center (GCC)',
   },
@@ -327,7 +327,7 @@ const FAQS: SeedFaq[] = [
   {
     question: 'Where is the University Hall located?',
     answer:
-      'The University Hall is located within the New Era University Main Campus complex, accessible from the Main Building grounds. For event venues inside the Main Building itself, the Stage and Multi-Purpose Areas are located on the 2nd Floor.',
+      'The University Hall is located within the New Era University Main Campus complex, accessible from the Main Building grounds. For event venues inside the Main Building itself, the Stage and Multi-Purpose Areas are located on the 4th Floor.',
     category: BOTH,
     office: 'University Hall / Auditorium',
   },
@@ -386,6 +386,11 @@ for (const faq of FAQS) {
     throw new Error(`Seed FAQ question is empty or over 255 chars: ${faq.question}`)
   }
   if (!faq.answer.trim()) throw new Error(`Seed FAQ has an empty answer: ${faq.question}`)
+  // Staff instruction: answers must not carry office hours (the office
+  // record's hours column is the place for those, edited in the console).
+  if (/\b\d{1,2}:\d{2}\s*(AM|PM)\b/i.test(faq.answer) || /open Monday/i.test(faq.answer)) {
+    throw new Error(`Seed FAQ answer must not contain office hours: ${faq.question}`)
+  }
   if (faq.category.length > 100) throw new Error(`Seed FAQ category is over 100 chars: ${faq.category}`)
   if (faq.office && !OFFICES.some((office) => office.name === faq.office)) {
     throw new Error(`Seed FAQ references an unknown office: ${faq.office}`)

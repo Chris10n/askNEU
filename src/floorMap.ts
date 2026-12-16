@@ -282,9 +282,10 @@ const NAMED: NamedDest[] = [
   { keys: ['science & academic laboratories', 'laboratory rooms', 'physics lab', '232a'], floor: '2f', label: 'Science & Academic Laboratories', code: '232A', pin: [6841, 3107] },
   { keys: ['gymnasium', 'badminton', 'basketball', 'sports facilities'], floor: '4f', label: 'NEU Gymnasium', pin: [950, 3350] },
   // The FAQ puts the University Hall in the campus complex and points to
-  // the Stage/Multi-Purpose Areas on the 2nd Floor inside the Main
-  // Building, so the map routes there instead of an invented 4F block.
-  { keys: ['university hall'], floor: '2f', label: 'University Hall', pin: [950, 3200] },
+  // the Stage/Multi-Purpose Areas on the 4th Floor inside the Main
+  // Building (latest staff list), so the map routes to the 4F west hall
+  // block (the 'gymnasium' extra covering that footprint).
+  { keys: ['university hall'], floor: '4f', label: 'University Hall', pin: [950, 3350] },
   { keys: ['osd', 'student discipline'], floor: '4f', label: 'OSD Office', pathId: 'M230', code: '430' },
   { keys: ['osas', 'student affairs'], floor: '4f', label: 'OSAS Office', code: '434', pin: [4620, 3420] },
   { keys: ['central student council', 'csc'], floor: '4f', label: 'Central Student Council', code: 'M434', pin: [4620, 3420] },

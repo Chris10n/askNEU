@@ -300,9 +300,9 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const labelCx = cx
     const labelCy = cy
     return (
-      <>
+      <g key={key}>
         {mode !== 'labels' && (
-          <g key={`${key}-f`}>
+          <g>
         {/* Soft ground shadow so the slab reads as raised (reference look). */}
         <rect
           x={ix0 + ex * 0.35}
@@ -330,7 +330,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           </g>
         )}
         {mode !== 'faces' && (
-          <g key={`${key}-l`}>
+          <g>
         {tiny ? (
           <text
             x={clamp(
@@ -372,7 +372,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
         <circle cx={cx} cy={iy1 + 2} r={doorR} className="tv-map-door-dot" />
           </g>
         )}
-      </>
+      </g>
     )
   }
 
@@ -398,6 +398,13 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       : ROOM_NAMES[dest.floor][id]
   const destRoomEntry = visibleRooms.find(([id]) => isDestRoom(id))
   const destExtraVisible = extraHit && visibleExtras.includes(extraHit) ? extraHit : undefined
+  // When the destination is a named-space block without a room code
+  // (e.g. University Hall in the 4F west hall block), label the
+  // highlighted block with the destination name, not the block's
+  // generic label. Coded destinations (Clinic M235, OSAS/CSC 434) keep
+  // the block label so the number stays visible.
+  const destExtraLabel =
+    destExtraVisible && !dest.roomCode && dest.label.length <= 22 ? dest.label : destExtraVisible?.label
 
   const elevEntry = Object.entries(ROOMS[dest.floor]).find(([id]) => /elevator/i.test(id))
   const elevFont = Math.round(clamp((13 * cropW) / boxW, 58, 150))
@@ -443,7 +450,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
             .filter(([id]) => !isDestRoom(id))
             .map(([id, room]) => renderBlock(id, id, room.bbox, id, subFor(id), roomTint(id), 'faces'))}
           {destExtraVisible &&
-            renderBlock(`x-${destExtraVisible.id}`, destExtraVisible.id, destExtraVisible.bbox, destExtraVisible.label, undefined, 'dest', 'faces')}
+            renderBlock(`x-${destExtraVisible.id}`, destExtraVisible.id, destExtraVisible.bbox, destExtraLabel ?? destExtraVisible.label, undefined, 'dest', 'faces')}
           {destRoomEntry &&
             renderBlock(destRoomEntry[0], destRoomEntry[0], destRoomEntry[1].bbox, destRoomEntry[0], subFor(destRoomEntry[0]), 'dest', 'faces')}
           {/* Elevator pictogram + label next to the elevator block. */}
@@ -491,7 +498,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           ))}
           {/* Labels pass: every label/door dot on top of all faces. */}
           {visibleExtras.map((e) =>
-            renderBlock(`lx-${e.id}`, e.id, e.bbox, e.label, undefined, extraHit?.id === e.id ? 'dest' : e.tint, 'labels'),
+            renderBlock(`lx-${e.id}`, e.id, e.bbox, extraHit?.id === e.id ? (destExtraLabel ?? e.label) : e.label, undefined, extraHit?.id === e.id ? 'dest' : e.tint, 'labels'),
           )}
           {visibleRooms.map(([id, room]) =>
             // The source plan has one room keyed "M208 ?" (uncertain

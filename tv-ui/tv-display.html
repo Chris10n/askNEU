@@ -754,7 +754,7 @@ const NAMED_PINS = [
   { keys: ["computer laboratories", "computer labs"], floor: "4f", label: "Computer Laboratories", box: ["4f", "M213"] },
   { keys: ["science & academic laboratories", "laboratory rooms", "physics lab", "232a"], floor: "2f", label: "Science & Academic Laboratories", pin: [6841, 3107] },
   { keys: ["gymnasium", "badminton", "basketball", "sports facilities"], floor: "4f", label: "NEU Gymnasium", pin: [950, 3350] },
-  { keys: ["university hall"], floor: "2f", label: "University Hall", pin: [950, 3200] },
+  { keys: ["university hall"], floor: "4f", label: "University Hall", pin: [950, 3350] },
   { keys: ["multi-purpose", "multipurpose"], floor: "2f", label: "NEU Multi-purpose Hall", pin: [1050, 3200] },
   { keys: ["arts and sciences", "cas dean"], floor: "3f", label: "CAS Dean’s Office", code: "M325", box: ["3f", "M226"] }
 ];
@@ -1017,7 +1017,8 @@ function renderMap(data) {
     if (!fullyInside(e.bbox)) continue;
     const isDestE = destExtraId === e.id;
     (isDestE ? destFaceParts : faceParts).push(blockFaces(e.bbox, isDestE ? "dest" : e.tint));
-    labelParts.push(blockLabels(e.bbox, e.id.startsWith("CR") ? e.id : e.label, null, isDestE ? "dest" : e.tint));
+    const extraLabel = isDestE && !dest.code && dest.label && dest.label.length <= 22 ? dest.label : e.label;
+    labelParts.push(blockLabels(e.bbox, e.id.startsWith("CR") ? e.id : extraLabel, null, isDestE ? "dest" : e.tint));
   }
   for (const [id, b] of Object.entries(FLOOR_BOXES[dest.floor] || {})) {
     const bb = [b[0], b[1], b[0] + b[2], b[1] + b[3]];
