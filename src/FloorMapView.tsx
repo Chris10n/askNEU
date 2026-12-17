@@ -12,6 +12,7 @@ import {
   type BBox,
   type ExtraBlock,
   type MapDestination,
+  type Pt,
   type RoomTint,
 } from './floorMap'
 
@@ -255,14 +256,26 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     [pillRightX, pillAboveY],
     [pillLeftX, pillBelowY],
     [pillRightX, pillBelowY],
+    // Corridor-aligned spots: the badge sits ON the south/north corridor
+    // band (open white space) east or west of the pin — usually the only
+    // placement that covers neither a room nor a corridor caption.
+    [pillRightX, meta.southY - pillH / 2],
+    [pillLeftX, meta.southY - pillH / 2],
+    [pillRightX, (meta.northYEast ?? meta.northY) - pillH / 2],
+    [pillLeftX, meta.northY - pillH / 2],
   ]
   // Corridor caption rects (approximate) so the pill does not bury the
   // SOUTH/NORTH WING CORRIDOR labels either.
-  const corridorRects: BBox[] = corridorLabels.map((l) => {
-    const w = l.text.length * corridorFont * 0.95
-    const h = corridorFont * 1.3
-    return [l.x - w / 2, l.y - h / 2, l.x + w / 2, l.y + h / 2]
-  })
+  const corridorRects: BBox[] = corridorLabels
+    .filter((l) => l.x >= cropX && l.x <= cropX + cropW && l.y >= cropY && l.y <= cropY + cropH)
+    .map((l) => {
+      // Match the rendered (clamped) label position exactly.
+      const cxr = clamp(l.x, cropX + l.text.length * corridorFont * 0.5, cropX + cropW - l.text.length * corridorFont * 0.5)
+      const cyr = clamp(l.y, cropY + corridorFont * 1.2, cropY + cropH - corridorFont * 0.4)
+      const w = l.text.length * corridorFont * 0.95
+      const h = corridorFont * 1.3
+      return [cxr - w / 2, cyr - h / 2, cxr + w / 2, cyr + h / 2]
+    })
   let startPillX = 0
   let startPillY = 0
   let bestPillScore = Infinity
@@ -278,7 +291,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     for (const [rx0, ry0, rx1, ry1] of corridorRects) {
       const ox = Math.min(x + startPillW, rx1) - Math.max(x, rx0)
       const oy = Math.min(y + pillH, ry1) - Math.max(y, ry0)
-      if (ox > 0 && oy > 0) score += ox * oy * 3
+      if (ox > 0 && oy > 0) score += ox * oy * 6
     }
     // Tie-breaker: prefer the placement nearest the pin.
     score += Math.hypot(x + startPillW / 2 - pinCenter[0], y + pillH / 2 - pinCenter[1]) * 0.01
@@ -455,6 +468,76 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const destExtraLabel =
     destExtraVisible && !dest.roomCode && dest.label.length <= 22 ? dest.label : destExtraVisible?.label
 
+  // Corridor geometry (shared by shadow / surface / centreline passes).
+  const corridorPaths: string[] = [
+    `${meta.westX},${meta.southY} ${meta.eastX},${meta.southY}`,
+    meta.jogX && meta.northYEast
+      ? `${meta.westX},${meta.northY} ${meta.jogX},${meta.northY} ${meta.jogX},${meta.northYEast} ${meta.eastX},${meta.northYEast}`
+      : `${meta.westX},${meta.northY} ${meta.eastX},${meta.northY}`,
+    `${meta.westX},${meta.northY} ${meta.westX},${meta.southY}`,
+    `${meta.eastX},${meta.northY} ${meta.eastX},${meta.southY}`,
+  ]
+  const shiftPts = (pts: string, dx: number, dy: number) =>
+    pts
+      .split(' ')
+      .map((p) => {
+        const [x, y] = p.split(',').map(Number)
+        return `${x + dx},${y + dy}`
+      })
+      .join(' ')
+  const routeShadowPolyline = shiftPts(polyline, 12, 18)
+
+  // Directional chevrons along the walking route (every ~900 plan units,
+  // clear of the start pin and destination marker).
+  const chevronSize = Math.round(markerR * 0.95)
+  const routeChevrons: { x: number; y: number; cos: number; sin: number }[] = []
+  {
+    let total = 0
+    for (let i = 1; i < points.length; i++) {
+      total += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
+    }
+    let walked = 0
+    let nextMark = 560
+    for (let i = 1; i < points.length; i++) {
+      const [ax, ay] = points[i - 1]
+      const [bx, by] = points[i]
+      const segLen = Math.hypot(bx - ax, by - ay)
+      while (segLen > 0 && nextMark < walked + segLen && nextMark < total - 380) {
+        const t = (nextMark - walked) / segLen
+        routeChevrons.push({
+          x: ax + (bx - ax) * t,
+          y: ay + (by - ay) * t,
+          cos: (bx - ax) / segLen,
+          sin: (by - ay) / segLen,
+        })
+        nextMark += 900
+      }
+      walked += segLen
+    }
+  }
+  const chevronPoints = (c: { x: number; y: number; cos: number; sin: number }) =>
+    [
+      [chevronSize, 0],
+      [-chevronSize * 0.55, -chevronSize * 0.62],
+      [-chevronSize * 0.12, 0],
+      [-chevronSize * 0.55, chevronSize * 0.62],
+    ]
+      .map(([lx, ly]) => `${Math.round(c.x + lx * c.cos - ly * c.sin)},${Math.round(c.y + lx * c.sin + ly * c.cos)}`)
+      .join(' ')
+
+  // Pointer line from the pin head to the nearest edge of the pill.
+  const pillCx = startPillX + startPillW / 2
+  const pillCy = startPillY + pillH / 2
+  const linkAngle = Math.atan2(pillCy - pinCenter[1], pillCx - pinCenter[0])
+  const linkFrom: Pt = [
+    pinCenter[0] + Math.cos(linkAngle) * pinHeadR * 1.02,
+    pinCenter[1] + Math.sin(linkAngle) * pinHeadR * 1.02,
+  ]
+  const linkTo: Pt = [
+    clamp(pinCenter[0], startPillX, startPillX + startPillW),
+    clamp(pinCenter[1], startPillY, startPillY + pillH),
+  ]
+
   const elevEntry = Object.entries(ROOMS[dest.floor]).find(([id]) => /elevator/i.test(id))
   const elevFont = Math.round(clamp((13 * cropW) / boxW, 58, 150))
   const elevIconW = Math.round(clamp((16 * cropW) / boxW, 90, 190))
@@ -470,26 +553,34 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       >
         <svg viewBox={`${cropX} ${cropY} ${cropW} ${cropH}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <rect x={cropX} y={cropY} width={cropW} height={cropH} fill="none" />
-          {/* White corridor roads on the soft green ground, with a faint
-              dashed centreline (reference park-map look). */}
-          <line x1={meta.westX} y1={meta.southY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor" />
-          {meta.jogX && meta.northYEast ? (
-            <polyline
-              points={`${meta.westX},${meta.northY} ${meta.jogX},${meta.northY} ${meta.jogX},${meta.northYEast} ${meta.eastX},${meta.northYEast}`}
-              className="tv-map-corridor"
-            />
-          ) : (
-            <line x1={meta.westX} y1={meta.northY} x2={meta.eastX} y2={meta.northY} className="tv-map-corridor" />
-          )}
-          <line x1={meta.westX} y1={meta.northY} x2={meta.westX} y2={meta.southY} className="tv-map-corridor" />
-          <line x1={meta.eastX} y1={meta.northY} x2={meta.eastX} y2={meta.southY} className="tv-map-corridor" />
+          {/* Corridors in three architectural passes: soft shadow band,
+              white walking surface, dashed centreline. */}
+          {corridorPaths.map((pts, i) => (
+            <polyline key={`cs-${i}`} points={shiftPts(pts, 10, 14)} className="tv-map-corridor-shadow" />
+          ))}
+          {corridorPaths.map((pts, i) => (
+            <polyline key={`c-${i}`} points={pts} className="tv-map-corridor" />
+          ))}
+          {corridorPaths.map((pts, i) => (
+            <polyline key={`cc-${i}`} points={pts} className="tv-map-corridor-center" />
+          ))}
 
-          {/* Route on the ground plane, drawn before the raised blocks so
-              it realistically passes behind them at corners: soft underlay
-              glow, solid core, and a bright segment travelling along it. */}
+          {/* Walking route on the ground plane, drawn before the raised
+              blocks so it realistically passes behind them at corners:
+              drop shadow, soft glow, solid core, travelling bright
+              segment, and directional chevrons along the way. */}
+          <polyline points={routeShadowPolyline} className="tv-map-route-shadow" />
           <polyline points={polyline} className="tv-map-route" />
           <polyline points={polyline} className="tv-map-route-core" />
           <polyline points={polyline} className="tv-map-route-flow" pathLength={100} />
+          {routeChevrons.map((c, i) => (
+            <polygon
+              key={`chev-${i}`}
+              points={chevronPoints(c)}
+              className="tv-map-chevron"
+              strokeWidth={Math.round(chevronSize * 0.18)}
+            />
+          ))}
           {/* Faces pass: extras, then rooms, destination LAST so nothing
               can draw over it. Labels are a separate pass on top. */}
           {visibleExtras
@@ -528,7 +619,11 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
                 </g>
               )
             })()}
-          {corridorLabels.map((l) => (
+          {/* Labels whose anchor falls outside the zoomed frame are
+              skipped rather than clamped into visibly wrong spots. */}
+          {corridorLabels
+            .filter((l) => l.x >= cropX && l.x <= cropX + cropW && l.y >= cropY && l.y <= cropY + cropH)
+            .map((l) => (
             <text
               key={l.text}
               x={clamp(
@@ -600,6 +695,17 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           />
           <circle cx={startPt[0]} cy={pinHeadCy} r={pinHeadR} className="tv-map-pin" strokeWidth={Math.round(pinHeadR * 0.16)} />
           <circle cx={startPt[0]} cy={pinHeadCy} r={Math.round(pinHeadR * 0.42)} className="tv-map-pin-dot" />
+          {/* Pointer line from the pin head to the pill edge, so the
+              callout reads as attached to the elevator/lobby point even
+              when it sits in open space a little way off. */}
+          <line
+            x1={linkFrom[0]}
+            y1={linkFrom[1]}
+            x2={linkTo[0]}
+            y2={linkTo[1]}
+            className="tv-map-pill-link"
+            strokeWidth={Math.round(startFont * 0.14)}
+          />
           <rect x={startPillX} y={startPillY} width={startPillW} height={pillH} rx={pillH / 2} className="tv-map-start-pill" />
           <text
             x={startPillX + startPillW / 2}

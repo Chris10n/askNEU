@@ -676,6 +676,11 @@
   /* Light schematic theme (team sample): soft park-green panel, pastel
      room blocks, orange route — readable at a glance. */
   background: linear-gradient(180deg, #eef6e9 0%, #f7fbf2 55%, #edf5e7 100%);
+  /* Subtle architectural floor texture: fine dot grid over the tint. */
+  background-image:
+    radial-gradient(rgba(4, 108, 58, 0.055) 1.5px, transparent 1.6px),
+    linear-gradient(180deg, #eef6e9 0%, #f7fbf2 55%, #edf5e7 100%);
+  background-size: 26px 26px, 100% 100%;
 }
 
 /* Side-by-side map layout: header spans the top, then the question /
@@ -888,9 +893,53 @@
 }
 
 .tv-map-corridor {
+  fill: none;
   stroke: #ffffff;
   stroke-width: 150;
   opacity: 0.95;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Corridor shadow band under the white surface (architectural depth). */
+.tv-map-corridor-shadow {
+  fill: none;
+  stroke: rgba(4, 108, 58, 0.13);
+  stroke-width: 178;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Dashed centreline down each corridor. */
+.tv-map-corridor-center {
+  fill: none;
+  stroke: rgba(4, 108, 58, 0.2);
+  stroke-width: 9;
+  stroke-dasharray: 38 30;
+  stroke-linecap: round;
+}
+
+/* Walking-route drop shadow (offset copy under the glow/core). */
+.tv-map-route-shadow {
+  fill: none;
+  stroke: rgba(6, 40, 28, 0.2);
+  stroke-width: 46;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Directional arrowheads along the walking route. */
+.tv-map-chevron {
+  fill: #fff;
+  stroke: #e85d04;
+  stroke-linejoin: round;
+}
+
+/* Pointer line from the location pin head to its callout pill. */
+.tv-map-pill-link {
+  stroke: var(--green-deep);
+  stroke-linecap: round;
+  opacity: 0.85;
 }
 
 .tv-map-pin {
