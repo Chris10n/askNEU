@@ -817,11 +817,11 @@ const FLOOR_EXTRAS = {
     { id: "quadrangle", label: "Quadrangle", bbox: [2150, 2820, 4380, 3720], tint: "grey" },
     { id: "CR M NW", label: "CR", bbox: [1606, 2044, 1826, 2333], tint: "bluegrey" },
     { id: "CR F W", label: "CR", bbox: [1420, 4024, 1652, 4334], tint: "bluegrey" },
-    { id: "canteen-north", label: "Canteen", bbox: [4377, 2139, 5656, 2468], tint: "bluegrey" },
-    { id: "M131S", label: "M131", bbox: [1259, 3278, 2039, 3730], tint: "pink" },
-    { id: "M124W", label: "M124", bbox: [5749, 2785, 6313, 3694], tint: "pink" },
-    { id: "M124S", label: "M124", bbox: [6400, 3541, 6783, 3726], tint: "pink" },
-    { id: "M125E", label: "M125", bbox: [5272, 4871, 5691, 5453], tint: "pink" }
+    { id: "canteen-north", label: "Canteen N", bbox: [4377, 2139, 5656, 2468], tint: "bluegrey" },
+    { id: "M131S", label: "M131 S", bbox: [1259, 3278, 2039, 3730], tint: "pink" },
+    { id: "M124W", label: "M124 W", bbox: [5749, 2785, 6313, 3694], tint: "pink" },
+    { id: "M124S", label: "M124 S", bbox: [6400, 3541, 6783, 3726], tint: "pink" },
+    { id: "M125E", label: "M125 E", bbox: [5272, 4871, 5691, 5453], tint: "pink" }
   ],
   "2f": [
     { id: "multipurpose", label: "NEU Multi-purpose Hall", bbox: [350, 2450, 1400, 3900], tint: "grey" },
@@ -830,27 +830,27 @@ const FLOOR_EXTRAS = {
     { id: "registrar", label: "Registrar’s Office", bbox: [5122, 2559, 5570, 3371], tint: "pink" },
     { id: "nursing", label: "College of Nursing Faculty", bbox: [8201, 2561, 9629, 3652], tint: "mint" },
     { id: "science-labs", label: "Science & Academic Laboratories", bbox: [6296, 2549, 7386, 3665], tint: "mint" },
-    { id: "M221SW", label: "M221", bbox: [1079, 3998, 1310, 4343], tint: "grey" }
+    { id: "M221SW", label: "M221 SW", bbox: [1079, 3998, 1310, 4343], tint: "grey" }
   ],
   "3f": [
     { id: "multimedia", label: "Multimedia Office", bbox: [6281, 2854, 7315, 3398], tint: "mint" },
-    { id: "east-inner-3f", label: "M230", bbox: [6307, 3398, 7371, 3966], tint: "grey" },
+    { id: "east-inner-3f", label: "M230 E", bbox: [6307, 3398, 7371, 3966], tint: "grey" },
     { id: "president", label: "University President’s Office", bbox: [5108, 2863, 5557, 3674], tint: "grey" },
     { id: "hr", label: "Human Resources Department", bbox: [4431, 2701, 4866, 3361], tint: "grey" },
-    { id: "center-south-3f", label: "M230", bbox: [4428, 3361, 4867, 3674], tint: "grey" },
+    { id: "center-south-3f", label: "M230 C", bbox: [4428, 3361, 4867, 3674], tint: "grey" },
     { id: "east-far-3f", label: "M226", bbox: [8183, 2701, 9634, 4116], tint: "grey" },
-    { id: "west-hall-3f", label: "M207B", bbox: [367, 2567, 1520, 4115], tint: "grey" },
+    { id: "west-hall-3f", label: "M207B W", bbox: [367, 2567, 1520, 4115], tint: "grey" },
     { id: "pe-dept-3f", label: "PE Department", bbox: [763, 2567, 1302, 2722], tint: "pink" },
-    { id: "M221SW3", label: "M221", bbox: [1071, 4300, 1304, 4640], tint: "grey" }
+    { id: "M221SW3", label: "M221 SW", bbox: [1071, 4300, 1304, 4640], tint: "grey" }
   ],
   "4f": [
     { id: "gymnasium", label: "NEU Gymnasium", bbox: [364, 2593, 1518, 4143], tint: "grey" },
     { id: "osas", label: "OSAS/CSC 434", bbox: [4431, 2728, 4866, 3388], tint: "pink" },
     { id: "vpaa", label: "VP Academic Affairs", bbox: [4426, 3388, 4868, 3921], tint: "grey" },
-    { id: "center-east-4f", label: "M230", bbox: [5109, 2890, 5563, 3921], tint: "grey" },
-    { id: "east-inner-4f", label: "M230", bbox: [6282, 2880, 7373, 3994], tint: "grey" },
-    { id: "east-far-4f", label: "M226", bbox: [8186, 2728, 9639, 4160], tint: "grey" },
-    { id: "M221SW4", label: "M221", bbox: [1069, 4328, 1301, 4671], tint: "grey" }
+    { id: "center-east-4f", label: "M230 C", bbox: [5109, 2890, 5563, 3921], tint: "grey" },
+    { id: "east-inner-4f", label: "M230 E", bbox: [6282, 2880, 7373, 3994], tint: "grey" },
+    { id: "east-far-4f", label: "M226 E", bbox: [8186, 2728, 9639, 4160], tint: "grey" },
+    { id: "M221SW4", label: "M221 SW", bbox: [1069, 4328, 1301, 4671], tint: "grey" }
   ]
 };
 const DISPLAY_CODES = {
@@ -1106,7 +1106,7 @@ function renderMap(data) {
     const sub = (ROOM_NAMES[dest.floor] || {})[id];
     const isDestR = destKey === id;
     (isDestR ? destFaceParts : faceParts).push(blockFaces(bb, isDestR ? "dest" : roomTint(id)));
-    labelParts.push(blockLabels(bb, (DISPLAY_CODES[dest.floor] || {})[id] || id.replace(/\s*\?$/, ""), sub && sub.toLowerCase() !== id.toLowerCase() ? sub : null, isDestR ? "dest" : roomTint(id)));
+    labelParts.push(blockLabels(bb, (DISPLAY_CODES[dest.floor] || {})[id] || (id === "M208 ?" ? "M208 N" : id.replace(/\s*\?$/, "")), sub && sub.toLowerCase() !== id.toLowerCase() ? sub : null, isDestR ? "dest" : roomTint(id)));
   }
   roomsSvg += faceParts.join("") + destFaceParts.join("");
   // Elevator pictogram + label beside the elevator block.
@@ -1138,7 +1138,14 @@ function renderMap(data) {
     `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${markerR}" class="fmap-pulse"/>` +
     `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${markerR}" class="fmap-marker" stroke-width="${Math.round(markerR * 0.34)}"/>` +
     `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${Math.round(markerR * 0.4)}" class="fmap-marker-dot"/>` +
-    (destRect && destRect[3] + destFont * 1.05 < cy + ch - 8
+    (destRect && destRect[3] + destFont * 1.05 < cy + ch - 8 && (() => {
+        const capFont = destFont * 0.62, capW = 11 * capFont * 0.8;
+        const capX = Math.max(cx + destFont * 2.4, Math.min(cx + cw - destFont * 2.4, (destRect[0] + destRect[2]) / 2));
+        const capY = destRect[3] + destFont * 1.05;
+        const rect = [capX - capW / 2, capY - capFont * 1.3, capX + capW / 2, capY];
+        const blocks = [...Object.values(FLOOR_BOXES[dest.floor] || {}).map((b) => [b[0], b[1], b[0] + b[2], b[1] + b[3]]), ...(FLOOR_EXTRAS[dest.floor] || []).map((e) => e.bbox)];
+        return !blocks.some(([rx0, ry0, rx1, ry1]) => Math.min(rect[2], rx1) - Math.max(rect[0], rx0) > 0 && Math.min(rect[3], ry1) - Math.max(rect[1], ry0) > 0);
+      })()
       ? `<text x="${Math.max(cx + destFont * 2.4, Math.min(cx + cw - destFont * 2.4, (destRect[0] + destRect[2]) / 2))}" y="${destRect[3] + destFont * 1.05}" text-anchor="middle" class="fmap-dest-caption" stroke-width="${Math.round(destFont * 0.18)}" style="font-size:${Math.round(destFont * 0.62)}px;letter-spacing:0.18em">DESTINATION</text>`
       : "") +
     (destRect ? "" : `<text x="${labelX}" y="${labelY}" text-anchor="middle" class="fmap-label-dest" style="font-size:${destFont}px">${esc(label)}</text>`) +

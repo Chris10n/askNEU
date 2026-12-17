@@ -191,12 +191,13 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
     { id: 'CR M NW', label: 'CR', bbox: [1606, 2044, 1826, 2333], tint: 'bluegrey' },
     { id: 'CR F W', label: 'CR', bbox: [1420, 4024, 1652, 4334], tint: 'bluegrey' },
     // Canteen's north annex strip (Canteen4/Canteen5 fragments).
-    { id: 'canteen-north', label: 'Canteen', bbox: [4377, 2139, 5656, 2468], tint: 'bluegrey' },
+    { id: 'canteen-north', label: 'Canteen N', bbox: [4377, 2139, 5656, 2468], tint: 'bluegrey' },
     // Second fragments of split rooms (M131 south, M124 west+south, M125 east).
-    { id: 'M131S', label: 'M131', bbox: [1259, 3278, 2039, 3730], tint: 'pink' },
-    { id: 'M124W', label: 'M124', bbox: [5749, 2785, 6313, 3694], tint: 'pink' },
-    { id: 'M124S', label: 'M124', bbox: [6400, 3541, 6783, 3726], tint: 'pink' },
-    { id: 'M125E', label: 'M125', bbox: [5272, 4871, 5691, 5453], tint: 'pink' },
+    // Labels carry a position suffix so no room code repeats on a floor.
+    { id: 'M131S', label: 'M131 S', bbox: [1259, 3278, 2039, 3730], tint: 'pink' },
+    { id: 'M124W', label: 'M124 W', bbox: [5749, 2785, 6313, 3694], tint: 'pink' },
+    { id: 'M124S', label: 'M124 S', bbox: [6400, 3541, 6783, 3726], tint: 'pink' },
+    { id: 'M125E', label: 'M125 E', bbox: [5272, 4871, 5691, 5453], tint: 'pink' },
   ],
   '2f': [
     { id: 'multipurpose', label: 'NEU Multi-purpose Hall', bbox: [350, 2450, 1400, 3900], tint: 'grey' },
@@ -210,28 +211,28 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
     // staff FAQ places the science/academic laboratory rooms "along the
     // inner court wings" on the 2nd Floor, so this estimates that area.
     { id: 'science-labs', label: 'Science & Academic Laboratories', bbox: [6296, 2549, 7386, 3665], tint: 'mint' },
-    { id: 'M221SW', label: 'M221', bbox: [1079, 3998, 1310, 4343], tint: 'grey' },
+    { id: 'M221SW', label: 'M221 SW', bbox: [1079, 3998, 1310, 4343], tint: 'grey' },
   ],
   '3f': [
     { id: 'multimedia', label: 'Multimedia Office', bbox: [6281, 2854, 7315, 3398], tint: 'mint' },
-    { id: 'east-inner-3f', label: 'M230', bbox: [6307, 3398, 7371, 3966], tint: 'grey' },
+    { id: 'east-inner-3f', label: 'M230 E', bbox: [6307, 3398, 7371, 3966], tint: 'grey' },
     { id: 'president', label: 'University President’s Office', bbox: [5108, 2863, 5557, 3674], tint: 'grey' },
     { id: 'hr', label: 'Human Resources Department', bbox: [4431, 2701, 4866, 3361], tint: 'grey' },
-    { id: 'center-south-3f', label: 'M230', bbox: [4428, 3361, 4867, 3674], tint: 'grey' },
+    { id: 'center-south-3f', label: 'M230 C', bbox: [4428, 3361, 4867, 3674], tint: 'grey' },
     { id: 'east-far-3f', label: 'M226', bbox: [8183, 2701, 9634, 4116], tint: 'grey' },
-    { id: 'west-hall-3f', label: 'M207B', bbox: [367, 2567, 1520, 4115], tint: 'grey' },
+    { id: 'west-hall-3f', label: 'M207B W', bbox: [367, 2567, 1520, 4115], tint: 'grey' },
     { id: 'pe-dept-3f', label: 'PE Department', bbox: [763, 2567, 1302, 2722], tint: 'pink' },
-    { id: 'M221SW3', label: 'M221', bbox: [1071, 4300, 1304, 4640], tint: 'grey' },
+    { id: 'M221SW3', label: 'M221 SW', bbox: [1071, 4300, 1304, 4640], tint: 'grey' },
   ],
   '4f': [
     { id: 'gymnasium', label: 'NEU Gymnasium', bbox: [364, 2593, 1518, 4143], tint: 'grey' },
     // VP Student Affairs and Services block (plan label) — OSAS/CSC home.
     { id: 'osas', label: 'OSAS/CSC 434', bbox: [4431, 2728, 4866, 3388], tint: 'pink' },
     { id: 'vpaa', label: 'VP Academic Affairs', bbox: [4426, 3388, 4868, 3921], tint: 'grey' },
-    { id: 'center-east-4f', label: 'M230', bbox: [5109, 2890, 5563, 3921], tint: 'grey' },
-    { id: 'east-inner-4f', label: 'M230', bbox: [6282, 2880, 7373, 3994], tint: 'grey' },
-    { id: 'east-far-4f', label: 'M226', bbox: [8186, 2728, 9639, 4160], tint: 'grey' },
-    { id: 'M221SW4', label: 'M221', bbox: [1069, 4328, 1301, 4671], tint: 'grey' },
+    { id: 'center-east-4f', label: 'M230 C', bbox: [5109, 2890, 5563, 3921], tint: 'grey' },
+    { id: 'east-inner-4f', label: 'M230 E', bbox: [6282, 2880, 7373, 3994], tint: 'grey' },
+    { id: 'east-far-4f', label: 'M226 E', bbox: [8186, 2728, 9639, 4160], tint: 'grey' },
+    { id: 'M221SW4', label: 'M221 SW', bbox: [1069, 4328, 1301, 4671], tint: 'grey' },
   ],
 }
 

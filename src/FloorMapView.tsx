@@ -514,11 +514,27 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   // chevrons — the plain orange line simply ends at the destination
   // marker, like the reference design.
 
-  // DESTINATION caption under the highlighted block (when it fits).
+  // DESTINATION caption under the highlighted block (when it fits and
+  // would not sit on top of another room block).
   const destCaptionY = destBBox ? destBBox[3] + destFont * 1.05 : 0
   const destCaptionX = destBBox
     ? clamp((destBBox[0] + destBBox[2]) / 2, cropX + destFont * 2.4, cropX + cropW - destFont * 2.4)
     : 0
+  const destCaptionFit = (() => {
+    if (!destBBox) return false
+    const capFont = destFont * 0.62
+    const capW = 11 * capFont * 0.8
+    const rect: BBox = [destCaptionX - capW / 2, destCaptionY - capFont * 1.3, destCaptionX + capW / 2, destCaptionY]
+    const allBlocks: BBox[] = [
+      ...Object.values(ROOMS[dest.floor]).map((r) => r.bbox),
+      ...FLOOR_EXTRAS[dest.floor].map((e) => e.bbox),
+    ]
+    return !allBlocks.some(([rx0, ry0, rx1, ry1]) => {
+      const ox = Math.min(rect[2], rx1) - Math.max(rect[0], rx0)
+      const oy = Math.min(rect[3], ry1) - Math.max(rect[1], ry0)
+      return ox > 0 && oy > 0
+    })
+  })()
 
   // Pointer line from the pin head to the nearest edge of the pill.
   const pillCx = startPillX + startPillW / 2
@@ -653,7 +669,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               `l-${id}`,
               id,
               room.bbox,
-              DISPLAY_CODES[dest.floor]?.[id] ?? id.replace(/\s*\?$/, ''),
+              DISPLAY_CODES[dest.floor]?.[id] ?? (id === 'M208 ?' ? 'M208 N' : id.replace(/\s*\?$/, '')),
               subFor(id),
               isDestRoom(id) ? 'dest' : roomTint(id),
               'labels',
@@ -680,7 +696,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
             strokeWidth={Math.round(markerR * 0.34)}
           />
           <circle cx={doorTop[0]} cy={doorTop[1]} r={Math.round(markerR * 0.4)} className="tv-map-marker-dot" />
-          {destBBox && destCaptionY < cropY + cropH - 8 && (
+          {destBBox && destCaptionFit && destCaptionY < cropY + cropH - 8 && (
             <text
               x={destCaptionX}
               y={destCaptionY}
