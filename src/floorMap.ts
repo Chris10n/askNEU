@@ -45,7 +45,7 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
     label: 'Ground Floor',
     file: 'grd',
     start: [5150, 4700],
-    startLabel: 'You Are Here • Lobby',
+    startLabel: 'You Are Here • Main Lobby',
     southY: 3800,
     northY: 2685,
     westX: 1300,
@@ -57,7 +57,7 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
     label: '2nd Floor',
     file: '2f',
     start: [4274, 3551],
-    startLabel: 'You Are Here • Elevator',
+    startLabel: 'You Are Here • Main Lobby',
     southY: 3800,
     northY: 2355,
     northYEast: 2455,
@@ -71,7 +71,7 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
     label: '3rd Floor',
     file: '3f',
     start: [4245, 3841],
-    startLabel: 'You Are Here • Elevator',
+    startLabel: 'You Are Here • Main Lobby',
     southY: 4080,
     northY: 2646,
     northYEast: 2780,
@@ -85,7 +85,7 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
     label: '4th Floor',
     file: '4f',
     start: [4245, 3868],
-    startLabel: 'You Are Here • Elevator',
+    startLabel: 'You Are Here • Main Lobby',
     southY: 4105,
     northY: 2674,
     northYEast: 2800,
@@ -123,29 +123,18 @@ export const DISPLAY_CODES: Partial<Record<FloorKey, Record<string, string>>> = 
 }
 
 /**
- * Standard display box: EVERY room block is drawn at the same 480x340
- * plan-unit size, centred on its real plan position, so all boxes line
- * up pantay in neat rows (staff instruction: same sizing for all
- * boxes). Exceptions keep their real shape: comfort rooms and the
- * elevator (genuinely tiny), and the Quadrangle (open space, not a
- * room). Routing targets use this box too, so the destination door
- * marker always sits on the drawn block's edge.
+ * Display box for a room block: the REAL plan size and position.
+ * Important named spaces are genuinely large rooms on the plan
+ * (Multimedia Office, gymnasium/hall, canteen, nursing/science-lab
+ * complexes) and render big and prominent; ordinary numbered rooms
+ * (M230, M226, M201, ...) keep their compact true sizes. Sizes are
+ * deliberately NOT uniform — the original floor plan proportions are
+ * preserved. (Kept as a named hook so routing targets and rendering
+ * always agree on the same box.)
  */
-const KEEP_ACTUAL_SIZE = new Set([
-  'CR F NE',
-  'CR M SE',
-  'CR F NW',
-  'CR M NW',
-  'CR F W',
-  'Elevator',
-  'Elevator 2nd',
-  'quadrangle',
-])
 export function standardRoomBBox(id: string, bbox: BBox): BBox {
-  if (KEEP_ACTUAL_SIZE.has(id)) return bbox
-  const cx = (bbox[0] + bbox[2]) / 2
-  const cy = (bbox[1] + bbox[3]) / 2
-  return [cx - 240, cy - 170, cx + 240, cy + 170]
+  void id
+  return bbox
 }
 
 /** Short occupant names shown under the room code in the schematic map. */
