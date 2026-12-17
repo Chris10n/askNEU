@@ -40,7 +40,8 @@ function fitFont(text: string, w: number, h: number) {
   const lines = text.split('\n')
   const longest = lines.reduce((m, l) => Math.max(m, l.length), 1)
   let font = clamp(Math.min(w * 0.36, (h / lines.length) * 0.42), 28, 260)
-  const maxByLen = (w * 0.94) / (longest * 0.68)
+  // 0.84 (not 0.94): words keep visible padding from the box border.
+  const maxByLen = (w * 0.84) / (longest * 0.68)
   if (font > maxByLen) font = maxByLen
   return Math.max(20, Math.round(font))
 }
@@ -386,7 +387,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       : subtitle
     // Subtitles only when they can actually be read at this size.
     const subFont = displaySub
-      ? Math.min(font * 0.55, (iw * 0.92) / (displaySub.length * 0.62))
+      ? Math.min(font * 0.55, (iw * 0.84) / (displaySub.length * 0.68))
       : 0
     const showSub =
       !!displaySub && iw >= 420 && subFont >= 52 && subFont * ((size?.w ?? 1000) / cropW) >= 10

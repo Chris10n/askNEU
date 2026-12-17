@@ -882,7 +882,7 @@ function fitFont(text, w, h) {
   const lines = text.split("\n");
   const longest = lines.reduce((m, l) => Math.max(m, l.length), 1);
   let f = Math.max(28, Math.min(260, Math.min(w * 0.36, (h / lines.length) * 0.42)));
-  const m = (w * 0.94) / (longest * 0.68);
+  const m = (w * 0.84) / (longest * 0.68);
   if (f > m) f = m;
   return Math.max(20, Math.round(f));
 }
@@ -892,12 +892,12 @@ function renderMap(data) {
   if (!dest) { wrap.style.display = "none"; document.getElementById("answerMapFloor").style.display = "none"; answerView.classList.remove("with-map"); return; }
   const meta = FLOOR_META[dest.floor];
   // Real plan sizes preserved, except tall narrow named offices
-  // (HR/President/Clinic/Registrar/OSAS/VPAA) widened to 720 units so
-  // their long names label horizontally at a readable size without
-  // neighbouring widened blocks touching.
+  // (HR/President/Clinic/Registrar/OSAS/VPAA) widened to 740 units so
+  // their long names label horizontally at a readable size, with
+  // padding from the border and a clear gap to neighbours.
   const WIDE_NAMED_BLOCKS = new Set(["clinic", "registrar", "osas", "vpaa", "president", "hr"]);
   const stdRoomBBox = (id, bb) => {
-    if (WIDE_NAMED_BLOCKS.has(id)) { const cx = (bb[0] + bb[2]) / 2; return [cx - 360, bb[1], cx + 360, bb[3]]; }
+    if (WIDE_NAMED_BLOCKS.has(id)) { const cx = (bb[0] + bb[2]) / 2; return [cx - 370, bb[1], cx + 370, bb[3]]; }
     return bb;
   };
   let door, destRect = null, destExtraId = null;
@@ -1073,7 +1073,7 @@ function renderMap(data) {
     const dispSub = isCR
       ? `${txt.includes(" F ") ? "Female" : "Male"}${txt.includes("NE") ? " • NE" : txt.includes("NW") ? " • NW" : txt.includes("SE") ? " • SE" : txt.includes(" W") ? " • W" : ""}`
       : sub;
-    const subFont = dispSub ? Math.min(f * 0.55, (w * 0.92) / (dispSub.length * 0.62)) : 0;
+    const subFont = dispSub ? Math.min(f * 0.55, (w * 0.84) / (dispSub.length * 0.68)) : 0;
     const boxW = (document.getElementById("fmapBox")?.clientWidth || 1000);
     const showSub = !!dispSub && w >= 420 && subFont >= 52 && subFont * (boxW / cw) >= 10;
     const tinyFont = Math.round(Math.max(72, Math.min(210, (11 * cw) / boxW)));
