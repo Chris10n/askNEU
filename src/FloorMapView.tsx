@@ -30,11 +30,18 @@ const TINTS: Record<RoomTint | 'dest', { top: string; south: string; east: strin
   bluegrey: { top: '#dce7ef', south: '#b9ccdb', east: '#a8bcd0', stroke: '#9fb4c8' },
 }
 
+// Fit a label inside its box: the longest line (labels may carry \n
+// breaks) must never exceed the box width — uppercase glyphs plus the
+// .06em letter-spacing average ~0.68em, with a safety margin. No
+// minimum-size override: a label that cannot fit shrinks instead of
+// spilling over neighbouring blocks.
 function fitFont(text: string, w: number, h: number) {
-  let font = clamp(Math.min(w * 0.36, h * 0.42), 64, 260)
-  const maxByLen = (w * 0.96) / (text.length * 0.62)
-  if (font > maxByLen) font = Math.max(52, maxByLen)
-  return Math.round(font)
+  const lines = text.split('\n')
+  const longest = lines.reduce((m, l) => Math.max(m, l.length), 1)
+  let font = clamp(Math.min(w * 0.36, (h / lines.length) * 0.42), 28, 260)
+  const maxByLen = (w * 0.94) / (longest * 0.68)
+  if (font > maxByLen) font = maxByLen
+  return Math.max(20, Math.round(font))
 }
 
 /**
@@ -364,7 +371,8 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const doorR = Math.round(clamp(iw * 0.055, 18, 34))
     // Tiny rooms (elevator, CRs): the code cannot fit inside, so put the
     // label above the block with a white halo instead of a scribble.
-    const tiny = iw < 300
+    // Threshold kept low so borderline rooms (e.g. M215) label inside.
+    const tiny = iw < 240
     // Comfort rooms get a short, clear label on every floor:
     // "CR" big, with Female/Male + wing as the subtitle.
     const isCR = /^CR\b/i.test(id)
@@ -421,7 +429,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               cropX + (displayLabel.length * tinyFont * 0.62) / 2 + 40,
               cropX + cropW - (displayLabel.length * tinyFont * 0.62) / 2 - 40,
             )}
-            y={iy0 - tinyFont * 0.55}
+            y={iy0 - cropY > tinyFont * 1.15 ? iy0 - tinyFont * 0.55 : iy1 + tinyFont * 1.05}
             textAnchor="middle"
             className="tv-map-room-label tv-map-room-label--tiny"
             style={{ fontSize: tinyFont, strokeWidth: Math.round(tinyFont * 0.18) }}
@@ -441,15 +449,21 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
                 {displaySub}
               </text>
             )}
-            <text
-              x={labelCx}
-              y={showSub ? labelCy - font * 0.18 : labelCy + font * 0.36}
-              textAnchor="middle"
-              className="tv-map-room-label"
-              style={{ fontSize: font }}
-            >
-              {displayLabel}
-            </text>
+            {displayLabel.split('\n').map((line, i, arr) => (
+              <text
+                key={i}
+                x={labelCx}
+                y={
+                  (showSub ? labelCy - font * 0.18 : labelCy + font * 0.36) +
+                  (i - (arr.length - 1) / 2) * font * 1.18
+                }
+                textAnchor="middle"
+                className="tv-map-room-label"
+                style={{ fontSize: font }}
+              >
+                {line}
+              </text>
+            ))}
           </>
         )}
         <circle cx={cx} cy={iy1 + 2} r={doorR} className="tv-map-door-dot" />
@@ -459,19 +473,20 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     )
   }
 
+  // Strictly-fully-inside only: no sliced partial blocks at frame edges.
   const visibleExtras = FLOOR_EXTRAS[dest.floor].filter(
     (e) =>
-      e.bbox[0] >= cropX - 40 &&
-      e.bbox[2] <= cropX + cropW + 40 &&
-      e.bbox[1] >= cropY - 40 &&
-      e.bbox[3] <= cropY + cropH + 40,
+      e.bbox[0] >= cropX &&
+      e.bbox[2] <= cropX + cropW &&
+      e.bbox[1] >= cropY &&
+      e.bbox[3] <= cropY + cropH,
   )
   const visibleRooms = Object.entries(ROOMS[dest.floor]).filter(
     ([, room]) =>
-      room.bbox[0] >= cropX - 40 &&
-      room.bbox[2] <= cropX + cropW + 40 &&
-      room.bbox[1] >= cropY - 40 &&
-      room.bbox[3] <= cropY + cropH + 40,
+      room.bbox[0] >= cropX &&
+      room.bbox[2] <= cropX + cropW &&
+      room.bbox[1] >= cropY &&
+      room.bbox[3] <= cropY + cropH,
   )
   const isDestRoom = (id: string) =>
     !!dest.pathId && id.toUpperCase() === dest.pathId.toUpperCase()
@@ -529,11 +544,18 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       ...Object.values(ROOMS[dest.floor]).map((r) => r.bbox),
       ...FLOOR_EXTRAS[dest.floor].map((e) => e.bbox),
     ]
-    return !allBlocks.some(([rx0, ry0, rx1, ry1]) => {
+    const corridors: BBox[] = [
+      [meta.westX, meta.southY - 110, meta.eastX, meta.southY + 110],
+      [meta.westX, meta.northY - 110, meta.eastX, (meta.northYEast ?? meta.northY) + 110],
+      [meta.westX - 110, meta.northY, meta.westX + 110, meta.southY],
+      [meta.eastX - 110, meta.northY, meta.eastX + 110, meta.southY],
+    ]
+    const blocked = [...allBlocks, ...corridors].some(([rx0, ry0, rx1, ry1]) => {
       const ox = Math.min(rect[2], rx1) - Math.max(rect[0], rx0)
       const oy = Math.min(rect[3], ry1) - Math.max(rect[1], ry0)
       return ox > 0 && oy > 0
     })
+    return !blocked
   })()
 
   // Pointer line from the pin head to the nearest edge of the pill.

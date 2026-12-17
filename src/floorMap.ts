@@ -200,24 +200,24 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
     { id: 'M125E', label: 'M125 E', bbox: [5272, 4871, 5691, 5453], tint: 'pink' },
   ],
   '2f': [
-    { id: 'multipurpose', label: 'NEU Multi-purpose Hall', bbox: [350, 2450, 1400, 3900], tint: 'grey' },
-    { id: 'clinic', label: 'Clinic M235', bbox: [4443, 2397, 4878, 3058], tint: 'pink' },
+    { id: 'multipurpose', label: 'NEU Multi-purpose\nHall', bbox: [350, 2450, 1400, 3900], tint: 'grey' },
+    { id: 'clinic', label: 'Clinic\nM235', bbox: [4443, 2397, 4878, 3058], tint: 'pink' },
     // Admission/ASFAO block directly below the Clinic (plan label).
-    { id: 'admission-2f', label: 'Admission/ASFAO', bbox: [4440, 3058, 4879, 3371], tint: 'pink' },
+    { id: 'admission-2f', label: 'Admission/\nASFAO', bbox: [4440, 3058, 4879, 3371], tint: 'pink' },
     // Registrar's Office: top + bottom fragments form one tall block.
-    { id: 'registrar', label: 'Registrar’s Office', bbox: [5122, 2559, 5570, 3371], tint: 'pink' },
-    { id: 'nursing', label: 'College of Nursing Faculty', bbox: [8201, 2561, 9629, 3652], tint: 'mint' },
+    { id: 'registrar', label: 'Registrar’s\nOffice', bbox: [5122, 2559, 5570, 3371], tint: 'pink' },
+    { id: 'nursing', label: 'College of Nursing\nFaculty', bbox: [8201, 2561, 9629, 3652], tint: 'mint' },
     // Unlabeled inner-court wing blocks on the plan (east court): the
     // staff FAQ places the science/academic laboratory rooms "along the
     // inner court wings" on the 2nd Floor, so this estimates that area.
-    { id: 'science-labs', label: 'Science & Academic Laboratories', bbox: [6296, 2549, 7386, 3665], tint: 'mint' },
+    { id: 'science-labs', label: 'Science &\nAcademic Laboratories', bbox: [6296, 2549, 7386, 3665], tint: 'mint' },
     { id: 'M221SW', label: 'M221 SW', bbox: [1079, 3998, 1310, 4343], tint: 'grey' },
   ],
   '3f': [
     { id: 'multimedia', label: 'Multimedia Office', bbox: [6281, 2854, 7315, 3398], tint: 'mint' },
     { id: 'east-inner-3f', label: 'M230 E', bbox: [6307, 3398, 7371, 3966], tint: 'grey' },
-    { id: 'president', label: 'University President’s Office', bbox: [5108, 2863, 5557, 3674], tint: 'grey' },
-    { id: 'hr', label: 'Human Resources Department', bbox: [4431, 2701, 4866, 3361], tint: 'grey' },
+    { id: 'president', label: 'University\nPresident’s Office', bbox: [5108, 2863, 5557, 3674], tint: 'grey' },
+    { id: 'hr', label: 'Human Resources\nDepartment', bbox: [4431, 2701, 4866, 3361], tint: 'grey' },
     { id: 'center-south-3f', label: 'M230 C', bbox: [4428, 3361, 4867, 3674], tint: 'grey' },
     { id: 'east-far-3f', label: 'M226', bbox: [8183, 2701, 9634, 4116], tint: 'grey' },
     { id: 'west-hall-3f', label: 'M207B W', bbox: [367, 2567, 1520, 4115], tint: 'grey' },
@@ -227,8 +227,8 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
   '4f': [
     { id: 'gymnasium', label: 'NEU Gymnasium', bbox: [364, 2593, 1518, 4143], tint: 'grey' },
     // VP Student Affairs and Services block (plan label) — OSAS/CSC home.
-    { id: 'osas', label: 'OSAS/CSC 434', bbox: [4431, 2728, 4866, 3388], tint: 'pink' },
-    { id: 'vpaa', label: 'VP Academic Affairs', bbox: [4426, 3388, 4868, 3921], tint: 'grey' },
+    { id: 'osas', label: 'OSAS/CSC\n434', bbox: [4431, 2728, 4866, 3388], tint: 'pink' },
+    { id: 'vpaa', label: 'VP Academic\nAffairs', bbox: [4426, 3388, 4868, 3921], tint: 'grey' },
     { id: 'center-east-4f', label: 'M230 C', bbox: [5109, 2890, 5563, 3921], tint: 'grey' },
     { id: 'east-inner-4f', label: 'M230 E', bbox: [6282, 2880, 7373, 3994], tint: 'grey' },
     { id: 'east-far-4f', label: 'M226 E', bbox: [8186, 2728, 9639, 4160], tint: 'grey' },
