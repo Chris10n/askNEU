@@ -218,6 +218,12 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const startText = meta.startLabel
   const pillH = Math.round(startFont * 1.45)
   const startPillW = Math.round(startText.length * startFont * 0.62 + startFont * 1.1)
+  const corridorFont = Math.round(clamp((15 * cropW) / boxW, 60, 170))
+  const corridorLabels: { text: string; x: number; y: number }[] = [
+    { text: 'SOUTH WING CORRIDOR', x: 2900, y: meta.southY },
+    { text: 'NORTH WING CORRIDOR', x: 3500, y: meta.northY },
+    { text: 'FAR EAST END', x: meta.eastX, y: meta.southY + 640 },
+  ]
   // Pill placement: try above/below/left/right of the start dot and pick
   // the spot that overlaps the fewest room blocks (e.g. the GRD lobby
   // pill must not bury M125, and must not cover the destination door).
@@ -230,12 +236,33 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const pinHeadR = Math.round(startDotR * 1.5)
   const pinHeadCy = startPt[1] - pinHeadR * 1.7
   const pinCenter: [number, number] = [startPt[0], pinHeadCy]
+  // Eight placements (cardinal + diagonal over the empty inner court /
+  // corridors). The four cardinal spots alone often bury a neighbouring
+  // room (e.g. the west stack beside the 4F elevator) — the diagonals
+  // give the scorer a genuinely empty option.
+  const pillAboveY = pinCenter[1] - pinHeadR - pillH - 120 * u - 40
+  const pillBelowY = startPt[1] + startDotR + 180 * u + 40
+  const pillMidY = pinCenter[1] - pillH / 2
+  const pillLeftX = pinCenter[0] - startPillW - 160 * u - 60
+  const pillRightX = pinCenter[0] + 160 * u + 60
+  const pillCenterX = pinCenter[0] - startPillW / 2
   const pillCandidates: [number, number][] = [
-    [pinCenter[0] - startPillW / 2, pinCenter[1] - pinHeadR - pillH - 120 * u - 40],
-    [startPt[0] - startPillW / 2, startPt[1] + startDotR + 180 * u + 40],
-    [pinCenter[0] - startPillW - 160 * u - 60, pinCenter[1] - pillH / 2],
-    [pinCenter[0] + 160 * u + 60, pinCenter[1] - pillH / 2],
+    [pillCenterX, pillAboveY],
+    [pillCenterX, pillBelowY],
+    [pillLeftX, pillMidY],
+    [pillRightX, pillMidY],
+    [pillLeftX, pillAboveY],
+    [pillRightX, pillAboveY],
+    [pillLeftX, pillBelowY],
+    [pillRightX, pillBelowY],
   ]
+  // Corridor caption rects (approximate) so the pill does not bury the
+  // SOUTH/NORTH WING CORRIDOR labels either.
+  const corridorRects: BBox[] = corridorLabels.map((l) => {
+    const w = l.text.length * corridorFont * 0.95
+    const h = corridorFont * 1.3
+    return [l.x - w / 2, l.y - h / 2, l.x + w / 2, l.y + h / 2]
+  })
   let startPillX = 0
   let startPillY = 0
   let bestPillScore = Infinity
@@ -248,6 +275,13 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       const oy = Math.min(y + pillH, ry1) - Math.max(y, ry0)
       if (ox > 0 && oy > 0) score += ox * oy
     }
+    for (const [rx0, ry0, rx1, ry1] of corridorRects) {
+      const ox = Math.min(x + startPillW, rx1) - Math.max(x, rx0)
+      const oy = Math.min(y + pillH, ry1) - Math.max(y, ry0)
+      if (ox > 0 && oy > 0) score += ox * oy * 3
+    }
+    // Tie-breaker: prefer the placement nearest the pin.
+    score += Math.hypot(x + startPillW / 2 - pinCenter[0], y + pillH / 2 - pinCenter[1]) * 0.01
     // Never let the start pill bury the destination itself (e.g. OSAS
     // sits right next to the 4F elevator start) — penalize heavily.
     if (destBBox) {
@@ -266,13 +300,6 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const boxStyle: CSSProperties = {
     ...(size ? { width: size.w, height: size.h } : { aspectRatio: `${cropW} / ${cropH}`, width: '100%' }),
   }
-
-  const corridorFont = Math.round(clamp((15 * cropW) / boxW, 60, 170))
-  const corridorLabels: { text: string; x: number; y: number }[] = [
-    { text: 'SOUTH WING CORRIDOR', x: 2900, y: meta.southY },
-    { text: 'NORTH WING CORRIDOR', x: 3500, y: meta.northY },
-    { text: 'FAR EAST END', x: meta.eastX, y: meta.southY + 640 },
-  ]
 
   const renderBlock = (
     key: string,
