@@ -866,7 +866,7 @@
 .tv-map-route {
   fill: none;
   stroke: rgba(255, 138, 30, 0.32);
-  stroke-width: 66;
+  stroke-width: 42;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -874,7 +874,7 @@
 .tv-map-route-core {
   fill: none;
   stroke: #f97316;
-  stroke-width: 38;
+  stroke-width: 24;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -882,17 +882,10 @@
 .tv-map-route-flow {
   fill: none;
   stroke: #fff;
-  stroke-width: 13;
+  stroke-width: 8;
   stroke-linecap: round;
   stroke-dasharray: 4 96;
   animation: tv-route-flow 2.6s linear infinite;
-}
-
-/* Small arrowheads at each route turn, pointing along the next corridor. */
-.tv-map-turn-arrow {
-  fill: #f97316;
-  stroke: #fff;
-  stroke-linejoin: round;
 }
 
 @keyframes tv-route-flow {
@@ -930,7 +923,7 @@
 .tv-map-route-shadow {
   fill: none;
   stroke: rgba(6, 40, 28, 0.2);
-  stroke-width: 46;
+  stroke-width: 28;
   stroke-linecap: round;
   stroke-linejoin: round;
 }

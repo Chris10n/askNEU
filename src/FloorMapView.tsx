@@ -553,7 +553,15 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
         return `${x + dx},${y + dy}`
       })
       .join(' ')
-  const routeShadowPolyline = shiftPts(polyline, 12, 18)
+  // Route stroke widths are screen-based (units per displayed px) so the
+  // walking line looks the same thin, consistent weight at any zoom —
+  // plain orange line with a soft shadow, like the reference design.
+  const routeScale = cropW / boxW
+  const routeCoreW = clamp(5 * routeScale, 16, 90)
+  const routeGlowW = clamp(9 * routeScale, 26, 140)
+  const routeShadowW = clamp(6 * routeScale, 18, 100)
+  const routeFlowW = clamp(2 * routeScale, 6, 30)
+  const routeShadowPolyline = shiftPts(polyline, Math.round(1.5 * routeScale), Math.round(2 * routeScale))
 
   // Direction is shown by ONE moving cue only: a bright segment that
   // continuously travels along the route from start to destination
@@ -590,37 +598,8 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     return !blocked
   })()
 
-  // One small arrowhead just past every turn of the route, oriented
-  // along the outgoing corridor — direction is visible at each junction
-  // (in addition to the single travelling flow segment).
-  const turnArrowSize = Math.round(markerR * 0.8)
-  const turnArrows: string[] = []
-  for (let i = 1; i < points.length - 1; i++) {
-    const [ax, ay] = points[i - 1]
-    const [bx, by] = points[i]
-    const [cx2, cy2] = points[i + 1]
-    const inLen = Math.hypot(bx - ax, by - ay)
-    const outLen = Math.hypot(cx2 - bx, cy2 - by)
-    if (!inLen || !outLen) continue
-    const cross =
-      ((bx - ax) / inLen) * ((cy2 - by) / outLen) - ((by - ay) / inLen) * ((cx2 - bx) / outLen)
-    if (Math.abs(cross) < 0.01) continue
-    const cos = (cx2 - bx) / outLen
-    const sin = (cy2 - by) / outLen
-    const px = bx + cos * markerR * 1.7
-    const py = by + sin * markerR * 1.7
-    const s = turnArrowSize
-    turnArrows.push(
-      [
-        [s, 0],
-        [-s * 0.55, -s * 0.62],
-        [-s * 0.12, 0],
-        [-s * 0.55, s * 0.62],
-      ]
-        .map(([lx, ly]) => `${Math.round(px + lx * cos - ly * sin)},${Math.round(py + lx * sin + ly * cos)}`)
-        .join(' '),
-    )
-  }
+  // Turns are marked only by the small waypoint ring dots (rendered
+  // with the markers below) — no arrowheads, matching the reference.
 
   // Pointer line from the pin head to the nearest edge of the pill.
   const pillCx = startPillX + startPillW / 2
@@ -679,13 +658,10 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               continuously travelling from start to destination — the
               moving cue that shows which way to walk. The plain line
               ends at the destination marker (no static arrowhead). */}
-          <polyline points={routeShadowPolyline} className="tv-map-route-shadow" />
-          <polyline points={polyline} className="tv-map-route" />
-          <polyline points={polyline} className="tv-map-route-core" />
-          <polyline points={polyline} className="tv-map-route-flow" pathLength={100} />
-          {turnArrows.map((pts, i) => (
-            <polygon key={`turn-${i}`} points={pts} className="tv-map-turn-arrow" strokeWidth={Math.round(turnArrowSize * 0.18)} />
-          ))}
+          <polyline points={routeShadowPolyline} className="tv-map-route-shadow" style={{ strokeWidth: routeShadowW }} />
+          <polyline points={polyline} className="tv-map-route" style={{ strokeWidth: routeGlowW }} />
+          <polyline points={polyline} className="tv-map-route-core" style={{ strokeWidth: routeCoreW }} />
+          <polyline points={polyline} className="tv-map-route-flow" pathLength={100} style={{ strokeWidth: routeFlowW }} />
           {/* Faces pass: extras, then rooms, destination LAST so nothing
               can draw over it. Labels are a separate pass on top. */}
           {visibleExtras

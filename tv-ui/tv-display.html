@@ -455,15 +455,15 @@ h1 span { color: var(--green-deep); }
 .fmap-room-label--tiny { stroke: #fff; paint-order: stroke; }
 .fmap-door-dot { fill: #fff; stroke: #b9c8be; stroke-width: 14; }
 .fmap-route {
-  fill: none; stroke: rgba(255,138,30,.32); stroke-width: 66;
+  fill: none; stroke: rgba(255,138,30,.32); stroke-width: 42;
   stroke-linecap: round; stroke-linejoin: round;
 }
 .fmap-route-core {
-  fill: none; stroke: #f97316; stroke-width: 38;
+  fill: none; stroke: #f97316; stroke-width: 24;
   stroke-linecap: round; stroke-linejoin: round;
 }
 .fmap-route-flow {
-  fill: none; stroke: #fff; stroke-width: 13;
+  fill: none; stroke: #fff; stroke-width: 8;
   stroke-linecap: round; stroke-dasharray: 4 96;
   animation: fmap-flow 2.6s linear infinite;
 }
@@ -471,7 +471,7 @@ h1 span { color: var(--green-deep); }
 .fmap-corridor { fill: none; stroke: #ffffff; stroke-width: 150; opacity: .95; stroke-linecap: round; stroke-linejoin: round; }
 .fmap-corridor-shadow { fill: none; stroke: rgba(4,108,58,.13); stroke-width: 178; stroke-linecap: round; stroke-linejoin: round; }
 .fmap-corridor-center { fill: none; stroke: rgba(4,108,58,.2); stroke-width: 9; stroke-dasharray: 38 30; stroke-linecap: round; }
-.fmap-route-shadow { fill: none; stroke: rgba(6,40,28,.2); stroke-width: 46; stroke-linecap: round; stroke-linejoin: round; }
+.fmap-route-shadow { fill: none; stroke: rgba(6,40,28,.2); stroke-width: 28; stroke-linecap: round; stroke-linejoin: round; }
 .fmap-chevron { fill: #fff; stroke: #e85d04; stroke-linejoin: round; }
 .fmap-turn-arrow { fill: #f97316; stroke: #fff; stroke-linejoin: round; }
 .fmap-pill-link { stroke: var(--green-deep); stroke-linecap: round; opacity: .85; }
@@ -1095,32 +1095,16 @@ function renderMap(data) {
     `${meta.eastX},${meta.northY} ${meta.eastX},${meta.southY}`
   ];
   const shiftPts = (pp, dx, dy) => pp.split(" ").map((p) => { const [x, y] = p.split(",").map(Number); return `${x + dx},${y + dy}`; }).join(" ");
-  // Direction cues: the single travelling flow segment, plus one small
-  // arrowhead just past every turn of the route.
-  let turnSvg = "";
-  {
-    const s = Math.round(markerR * 0.8);
-    for (let i = 1; i < routePts.length - 1; i++) {
-      const [ax, ay] = routePts[i - 1], [bx, by] = routePts[i], [cx2, cy2] = routePts[i + 1];
-      const inLen = Math.hypot(bx - ax, by - ay), outLen = Math.hypot(cx2 - bx, cy2 - by);
-      if (!inLen || !outLen) continue;
-      const cross = ((bx - ax) / inLen) * ((cy2 - by) / outLen) - ((by - ay) / inLen) * ((cx2 - bx) / outLen);
-      if (Math.abs(cross) < 0.01) continue;
-      const cos = (cx2 - bx) / outLen, sin = (cy2 - by) / outLen;
-      const px = bx + cos * markerR * 1.7, py = by + sin * markerR * 1.7;
-      const pts2 = [[s, 0], [-s * 0.55, -s * 0.62], [-s * 0.12, 0], [-s * 0.55, s * 0.62]]
-        .map(([lx, ly]) => `${Math.round(px + lx * cos - ly * sin)},${Math.round(py + lx * sin + ly * cos)}`).join(" ");
-      turnSvg += `<polygon points="${pts2}" class="fmap-turn-arrow" stroke-width="${Math.round(s * 0.18)}"/>`;
-    }
-  }
+  // Direction cue is the single travelling flow segment (fmap-route-flow
+  // below); turns are marked only by the small waypoint ring dots.
   let roomsSvg = `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="none"/>` +
     corridorPaths.map((pp) => `<polyline points="${shiftPts(pp, 10, 14)}" class="fmap-corridor-shadow"/>`).join("") +
     corridorPaths.map((pp) => `<polyline points="${pp}" class="fmap-corridor"/>`).join("") +
     corridorPaths.map((pp) => `<polyline points="${pp}" class="fmap-corridor-center"/>`).join("") +
-    `<polyline points="${shiftPts(pts, 12, 18)}" class="fmap-route-shadow"/>` +
+    `<polyline points="${shiftPts(pts, 8, 10)}" class="fmap-route-shadow"/>` +
     `<polyline points="${pts}" class="fmap-route"/>` +
     `<polyline points="${pts}" class="fmap-route-core"/>` +
-    `<polyline points="${pts}" class="fmap-route-flow" pathLength="100"/>` + turnSvg;
+    `<polyline points="${pts}" class="fmap-route-flow" pathLength="100"/>`;
   const fullyInside = (bb) => bb[0] >= cx && bb[2] <= cx + cw && bb[1] >= cy && bb[3] <= cy + ch;
   const faceParts = [], destFaceParts = [], labelParts = [];
   for (const e of FLOOR_EXTRAS[dest.floor] || []) {
