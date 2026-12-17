@@ -217,17 +217,12 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const destLabelX = clamp(doorTop[0], cropX + destHalfText, cropX + cropW - destHalfText)
 
   const startText = meta.startLabel
-  const pillH = Math.round(startFont * 1.45)
-  const startPillW = Math.round(startText.length * startFont * 0.62 + startFont * 1.1)
   const corridorFont = Math.round(clamp((15 * cropW) / boxW, 60, 170))
   const corridorLabels: { text: string; x: number; y: number }[] = [
     { text: 'SOUTH WING CORRIDOR', x: 2900, y: meta.southY },
     { text: 'NORTH WING CORRIDOR', x: 3500, y: meta.northY },
     { text: 'FAR EAST END', x: meta.eastX, y: meta.southY + 640 },
   ]
-  // Pill placement: try above/below/left/right of the start dot and pick
-  // the spot that overlaps the fewest room blocks (e.g. the GRD lobby
-  // pill must not bury M125, and must not cover the destination door).
   const pillRects: BBox[] = [
     ...Object.values(ROOMS[dest.floor]).map((r) => r.bbox),
     ...FLOOR_EXTRAS[dest.floor].map((e) => e.bbox),
@@ -237,33 +232,6 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const pinHeadR = Math.round(startDotR * 1.5)
   const pinHeadCy = startPt[1] - pinHeadR * 1.7
   const pinCenter: [number, number] = [startPt[0], pinHeadCy]
-  // Eight placements (cardinal + diagonal over the empty inner court /
-  // corridors). The four cardinal spots alone often bury a neighbouring
-  // room (e.g. the west stack beside the 4F elevator) — the diagonals
-  // give the scorer a genuinely empty option.
-  const pillAboveY = pinCenter[1] - pinHeadR - pillH - 120 * u - 40
-  const pillBelowY = startPt[1] + startDotR + 180 * u + 40
-  const pillMidY = pinCenter[1] - pillH / 2
-  const pillLeftX = pinCenter[0] - startPillW - 160 * u - 60
-  const pillRightX = pinCenter[0] + 160 * u + 60
-  const pillCenterX = pinCenter[0] - startPillW / 2
-  const pillCandidates: [number, number][] = [
-    [pillCenterX, pillAboveY],
-    [pillCenterX, pillBelowY],
-    [pillLeftX, pillMidY],
-    [pillRightX, pillMidY],
-    [pillLeftX, pillAboveY],
-    [pillRightX, pillAboveY],
-    [pillLeftX, pillBelowY],
-    [pillRightX, pillBelowY],
-    // Corridor-aligned spots: the badge sits ON the south/north corridor
-    // band (open white space) east or west of the pin — usually the only
-    // placement that covers neither a room nor a corridor caption.
-    [pillRightX, meta.southY - pillH / 2],
-    [pillLeftX, meta.southY - pillH / 2],
-    [pillRightX, (meta.northYEast ?? meta.northY) - pillH / 2],
-    [pillLeftX, meta.northY - pillH / 2],
-  ]
   // Corridor caption rects (approximate) so the pill does not bury the
   // SOUTH/NORTH WING CORRIDOR labels either.
   const corridorRects: BBox[] = corridorLabels
@@ -276,37 +244,88 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       const h = corridorFont * 1.3
       return [cxr - w / 2, cyr - h / 2, cxr + w / 2, cyr + h / 2]
     })
+  // Adaptive pill placement: try the badge at full size first, then
+  // progressively smaller, over cardinal + diagonal + corridor-aligned
+  // + far-offset spots, and keep the first size/spot with ZERO overlap
+  // against rooms, corridor captions and the destination (lexicographic:
+  // room/destination overlap, then corridor overlap, then larger size,
+  // then nearest the pin). The wide full-size pill often cannot fit any
+  // empty spot near the 4F/2F elevator — a modest shrink usually can.
   let startPillX = 0
   let startPillY = 0
-  let bestPillScore = Infinity
-  for (const [candX, candY] of pillCandidates) {
-    const x = clamp(candX, cropX + 60, cropX + cropW - startPillW - 60)
-    const y = clamp(candY, cropY + 60, cropY + cropH - pillH - 60)
-    let score = 0
-    for (const [rx0, ry0, rx1, ry1] of pillRects) {
-      const ox = Math.min(x + startPillW, rx1) - Math.max(x, rx0)
-      const oy = Math.min(y + pillH, ry1) - Math.max(y, ry0)
-      if (ox > 0 && oy > 0) score += ox * oy
-    }
-    for (const [rx0, ry0, rx1, ry1] of corridorRects) {
-      const ox = Math.min(x + startPillW, rx1) - Math.max(x, rx0)
-      const oy = Math.min(y + pillH, ry1) - Math.max(y, ry0)
-      if (ox > 0 && oy > 0) score += ox * oy * 6
-    }
-    // Tie-breaker: prefer the placement nearest the pin.
-    score += Math.hypot(x + startPillW / 2 - pinCenter[0], y + pillH / 2 - pinCenter[1]) * 0.01
-    // Never let the start pill bury the destination itself (e.g. OSAS
-    // sits right next to the 4F elevator start) — penalize heavily.
-    if (destBBox) {
-      const [rx0, ry0, rx1, ry1] = destBBox
-      const ox = Math.min(x + startPillW, rx1) - Math.max(x, rx0)
-      const oy = Math.min(y + pillH, ry1) - Math.max(y, ry0)
-      if (ox > 0 && oy > 0) score += ox * oy * 10
-    }
-    if (score < bestPillScore) {
-      bestPillScore = score
-      startPillX = x
-      startPillY = y
+  let startPillW = 0
+  let pillH = 0
+  let pillFont = startFont
+  let bestPillKey: [number, number, number, number] | null = null
+  for (const scale of [1, 0.85, 0.7, 0.58]) {
+    const fontS = Math.round(startFont * scale)
+    const wS = Math.round(startText.length * fontS * 0.58 + fontS * 1.1)
+    const hS = Math.round(fontS * 1.45)
+    const aboveY = pinCenter[1] - pinHeadR - hS - 120 * u - 40
+    const belowY = startPt[1] + startDotR + 180 * u + 40
+    const midY = pinCenter[1] - hS / 2
+    const leftX = pinCenter[0] - wS - 160 * u - 60
+    const rightX = pinCenter[0] + 160 * u + 60
+    const centerX = pinCenter[0] - wS / 2
+    const farLeftX = pinCenter[0] - wS * 1.9 - 320 * u - 120
+    const farRightX = pinCenter[0] + 320 * u + 120
+    const candidates: [number, number][] = [
+      [centerX, aboveY],
+      [centerX, belowY],
+      [leftX, midY],
+      [rightX, midY],
+      [leftX, aboveY],
+      [rightX, aboveY],
+      [leftX, belowY],
+      [rightX, belowY],
+      [rightX, meta.southY - hS / 2],
+      [leftX, meta.southY - hS / 2],
+      [rightX, (meta.northYEast ?? meta.northY) - hS / 2],
+      [leftX, meta.northY - hS / 2],
+      [farRightX, meta.southY - hS / 2],
+      [farLeftX, meta.southY - hS / 2],
+      [farRightX, midY],
+      [farLeftX, midY],
+    ]
+    for (const [candX, candY] of candidates) {
+      const x = clamp(candX, cropX + 60, cropX + cropW - wS - 60)
+      const y = clamp(candY, cropY + 60, cropY + cropH - hS - 60)
+      let roomOv = 0
+      let corridorOv = 0
+      let destOv = 0
+      for (const [rx0, ry0, rx1, ry1] of pillRects) {
+        const ox = Math.min(x + wS, rx1) - Math.max(x, rx0)
+        const oy = Math.min(y + hS, ry1) - Math.max(y, ry0)
+        if (ox > 0 && oy > 0) roomOv += ox * oy
+      }
+      for (const [rx0, ry0, rx1, ry1] of corridorRects) {
+        const ox = Math.min(x + wS, rx1) - Math.max(x, rx0)
+        const oy = Math.min(y + hS, ry1) - Math.max(y, ry0)
+        if (ox > 0 && oy > 0) corridorOv += ox * oy
+      }
+      if (destBBox) {
+        const [rx0, ry0, rx1, ry1] = destBBox
+        const ox = Math.min(x + wS, rx1) - Math.max(x, rx0)
+        const oy = Math.min(y + hS, ry1) - Math.max(y, ry0)
+        if (ox > 0 && oy > 0) destOv = ox * oy
+      }
+      const dist = Math.hypot(x + wS / 2 - pinCenter[0], y + hS / 2 - pinCenter[1])
+      const key: [number, number, number, number] = [roomOv + destOv * 10, corridorOv, -scale, dist]
+      const better =
+        !bestPillKey ||
+        key[0] < bestPillKey[0] ||
+        (key[0] === bestPillKey[0] &&
+          (key[1] < bestPillKey[1] ||
+            (key[1] === bestPillKey[1] &&
+              (key[2] < bestPillKey[2] || (key[2] === bestPillKey[2] && key[3] < bestPillKey[3])))))
+      if (better) {
+        bestPillKey = key
+        startPillX = x
+        startPillY = y
+        startPillW = wS
+        pillH = hS
+        pillFont = fontS
+      }
     }
   }
 
@@ -572,7 +591,6 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           <polyline points={routeShadowPolyline} className="tv-map-route-shadow" />
           <polyline points={polyline} className="tv-map-route" />
           <polyline points={polyline} className="tv-map-route-core" />
-          <polyline points={polyline} className="tv-map-route-flow" pathLength={100} />
           {routeChevrons.map((c, i) => (
             <polygon
               key={`chev-${i}`}
@@ -712,7 +730,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
             y={startPillY + pillH * 0.72}
             textAnchor="middle"
             className="tv-map-start-text"
-            style={{ fontSize: startFont }}
+            style={{ fontSize: pillFont }}
           >
             {startText}
           </text>
