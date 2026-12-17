@@ -40,6 +40,10 @@ type FloorMeta = {
   crop: BBox
 }
 
+// Every floor's route starts at the Main Lobby entrance (the school's
+// main building entrance, GRD lobby point projected onto each floor
+// plate) — never at the elevator. On upper floors the route enters the
+// floor plate from the lobby side and follows the corridor skeleton.
 export const FLOOR_META: Record<FloorKey, FloorMeta> = {
   grd: {
     label: 'Ground Floor',
@@ -56,7 +60,7 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
   '2f': {
     label: '2nd Floor',
     file: '2f',
-    start: [4274, 3551],
+    start: [5150, 4700],
     startLabel: 'You Are Here • Main Lobby',
     southY: 3800,
     northY: 2355,
@@ -70,7 +74,7 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
   '3f': {
     label: '3rd Floor',
     file: '3f',
-    start: [4245, 3841],
+    start: [5150, 4700],
     startLabel: 'You Are Here • Main Lobby',
     southY: 4080,
     northY: 2646,
@@ -84,7 +88,7 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
   '4f': {
     label: '4th Floor',
     file: '4f',
-    start: [4245, 3868],
+    start: [5150, 4700],
     startLabel: 'You Are Here • Main Lobby',
     southY: 4105,
     northY: 2674,
