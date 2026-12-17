@@ -632,7 +632,7 @@ export default function TvScreen() {
                     ? 'Please tap the devkit and speak clearly, then try again.'
                     : fallbackKind === 'nomatch'
                       ? "Sorry, I couldn't find an answer. Please try asking the Information Desk on the 2nd Floor."
-                      : 'Please try again in a moment, or visit the Information Desk / Student Affairs Office for assistance.'}
+                      : 'Please try again in a moment.'}
                 </p>
                 <p className="tv-fallback-reset">Returning to the welcome screen in a few seconds…</p>
               </div>
