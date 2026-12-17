@@ -136,8 +136,17 @@ export const DISPLAY_CODES: Partial<Record<FloorKey, Record<string, string>>> = 
  * preserved. (Kept as a named hook so routing targets and rendering
  * always agree on the same box.)
  */
+const WIDE_NAMED_BLOCKS = new Set(['clinic', 'registrar', 'osas', 'vpaa', 'president', 'hr'])
 export function standardRoomBBox(id: string, bbox: BBox): BBox {
-  void id
+  // Tall narrow named offices (HR, President, Clinic, Registrar, OSAS,
+  // VPAA) are widened to a readable 820-unit width centred on their
+  // real position — their long names label horizontally inside the box
+  // instead of being squeezed/rotated into illegibility. Everything
+  // else keeps its true plan size.
+  if (WIDE_NAMED_BLOCKS.has(id)) {
+    const cx = (bbox[0] + bbox[2]) / 2
+    return [cx - 410, bbox[1], cx + 410, bbox[3]]
+  }
   return bbox
 }
 

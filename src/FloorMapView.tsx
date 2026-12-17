@@ -511,15 +511,21 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     )
   }
 
-  // Strictly-fully-inside only: no sliced partial blocks at frame edges.
-  const visibleExtras = FLOOR_EXTRAS[dest.floor].filter((e) => {
-    const sb = standardRoomBBox(e.id, e.bbox)
-    return sb[0] >= cropX && sb[2] <= cropX + cropW && sb[1] >= cropY && sb[3] <= cropY + cropH
-  })
-  const visibleRooms = Object.entries(ROOMS[dest.floor]).filter(([id, room]) => {
-    const sb = standardRoomBBox(id, room.bbox)
-    return sb[0] >= cropX && sb[2] <= cropX + cropW && sb[1] >= cropY && sb[3] <= cropY + cropH
-  })
+  // Show a block only when at least 70% of it lies inside the frame:
+  // no sliced slivers at the edges, but widened blocks near the edge
+  // (e.g. HR beside the zoom crop) are not dropped entirely.
+  const mostlyInside = (sb: BBox) => {
+    const ox = Math.min(sb[2], cropX + cropW) - Math.max(sb[0], cropX)
+    const oy = Math.min(sb[3], cropY + cropH) - Math.max(sb[1], cropY)
+    if (ox <= 0 || oy <= 0) return false
+    return (ox * oy) / ((sb[2] - sb[0]) * (sb[3] - sb[1])) >= 0.7
+  }
+  const visibleExtras = FLOOR_EXTRAS[dest.floor].filter((e) =>
+    mostlyInside(standardRoomBBox(e.id, e.bbox)),
+  )
+  const visibleRooms = Object.entries(ROOMS[dest.floor]).filter(([id, room]) =>
+    mostlyInside(standardRoomBBox(id, room.bbox)),
+  )
   const isDestRoom = (id: string) =>
     !!dest.pathId && id.toUpperCase() === dest.pathId.toUpperCase()
   const subFor = (id: string) =>

@@ -891,9 +891,14 @@ function renderMap(data) {
   const dest = resolveMapDest(data);
   if (!dest) { wrap.style.display = "none"; document.getElementById("answerMapFloor").style.display = "none"; answerView.classList.remove("with-map"); return; }
   const meta = FLOOR_META[dest.floor];
-  // Real plan sizes preserved: named/large spaces render big,
-  // ordinary numbered rooms compact at their true plan dimensions.
-  const stdRoomBBox = (id, bb) => bb;
+  // Real plan sizes preserved, except tall narrow named offices
+  // (HR/President/Clinic/Registrar/OSAS/VPAA) widened to 820 units so
+  // their long names label horizontally at a readable size.
+  const WIDE_NAMED_BLOCKS = new Set(["clinic", "registrar", "osas", "vpaa", "president", "hr"]);
+  const stdRoomBBox = (id, bb) => {
+    if (WIDE_NAMED_BLOCKS.has(id)) { const cx = (bb[0] + bb[2]) / 2; return [cx - 410, bb[1], cx + 410, bb[3]]; }
+    return bb;
+  };
   let door, destRect = null, destExtraId = null;
   if (dest.box) {
     const b = FLOOR_BOXES[dest.box[0]][dest.box[1]];
@@ -1105,7 +1110,11 @@ function renderMap(data) {
     `<polyline points="${pts}" class="fmap-route"/>` +
     `<polyline points="${pts}" class="fmap-route-core"/>` +
     `<polyline points="${pts}" class="fmap-route-flow" pathLength="100"/>`;
-  const fullyInside = (bb) => bb[0] >= cx && bb[2] <= cx + cw && bb[1] >= cy && bb[3] <= cy + ch;
+  const fullyInside = (bb) => {
+    const ox = Math.min(bb[2], cx + cw) - Math.max(bb[0], cx);
+    const oy = Math.min(bb[3], cy + ch) - Math.max(bb[1], cy);
+    return ox > 0 && oy > 0 && (ox * oy) / Math.max(1, (bb[2] - bb[0]) * (bb[3] - bb[1])) >= 0.7;
+  };
   const faceParts = [], destFaceParts = [], labelParts = [];
   for (const e of FLOOR_EXTRAS[dest.floor] || []) {
     const ebb = stdRoomBBox(e.id, e.bbox);
