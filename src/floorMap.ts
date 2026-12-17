@@ -246,7 +246,7 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
     { id: 'vpaa', label: 'VP Academic\nAffairs', bbox: [4426, 3388, 4868, 3921], tint: 'grey' },
     { id: 'center-east-4f', label: 'M230 C', bbox: [5109, 2890, 5563, 3921], tint: 'grey' },
     { id: 'east-inner-4f', label: 'M230 E', bbox: [6282, 2880, 7373, 3994], tint: 'grey' },
-    { id: 'east-far-4f', label: 'M226 E', bbox: [8186, 2728, 9639, 4160], tint: 'grey' },
+    { id: 'east-far-4f', label: 'University Hall', bbox: [8186, 2728, 9639, 4160], tint: 'grey' },
     { id: 'M221SW4', label: 'M221 SW', bbox: [1069, 4328, 1301, 4671], tint: 'grey' },
   ],
 }
@@ -333,11 +333,10 @@ const NAMED: NamedDest[] = [
   { keys: ['computer laboratories', 'computer labs'], floor: '4f', label: 'Computer Laboratories', pathId: 'M213', code: 'M415' },
   { keys: ['science & academic laboratories', 'laboratory rooms', 'physics lab', '232a'], floor: '2f', label: 'Science & Academic Laboratories', code: '232A', pin: [6841, 3107] },
   { keys: ['gymnasium', 'badminton', 'basketball', 'sports facilities'], floor: '4f', label: 'NEU Gymnasium', pin: [950, 3350] },
-  // The FAQ puts the University Hall in the campus complex and points to
-  // the Stage/Multi-Purpose Areas on the 4th Floor inside the Main
-  // Building (latest staff list), so the map routes to the 4F west hall
-  // block (the 'gymnasium' extra covering that footprint).
-  { keys: ['university hall'], floor: '4f', label: 'University Hall', pin: [950, 3350] },
+  // The 4F plan itself labels the big east-far block "University Hall"
+  // (verified against MB 4TH FLR.svg) — route there, not to the west
+  // gymnasium block (that one is the plan's NEU Gymnasium).
+  { keys: ['university hall'], floor: '4f', label: 'University Hall', pin: [8912, 3444] },
   { keys: ['osd', 'student discipline'], floor: '4f', label: 'OSD Office', pathId: 'M230', code: '430' },
   { keys: ['osas', 'student affairs'], floor: '4f', label: 'OSAS Office', code: '434', pin: [4648, 3058] },
   { keys: ['central student council', 'csc'], floor: '4f', label: 'Central Student Council', code: 'M434', pin: [4648, 3058] },
