@@ -232,7 +232,7 @@ function Management({kind}: {kind: 'faqs' | 'offices'}) {
         </ul> : <div className="table-scroll"><table className="office-table">
           <thead><tr>{['Office','Room / building','Hours','Contact','Updated','Actions'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
           <tbody>{filtered.map(row => !isFaq(row) && <tr key={row.id}>
-            <th scope="row">{row.name}</th><td>{row.room}<small>{row.building}</small></td><td>{row.hours}</td>
+            <th scope="row">{row.name}</th><td>{row.room}<small>{row.building}</small></td><td>{row.hours && !/not specified/i.test(row.hours) ? row.hours : '—'}</td>
             <td>{row.contact || '—'}</td><td className="date">{new Date(row.updatedAt).toLocaleString()}</td>
             <td>{recordActions(row)}</td>
           </tr>)}</tbody>
@@ -265,7 +265,7 @@ function Management({kind}: {kind: 'faqs' | 'offices'}) {
               <label>Room *<input name="room" required maxLength={100} defaultValue={item && !isFaq(item) ? item.room : ''} /></label>
               <label>Building *<input name="building" required maxLength={100} defaultValue={item && !isFaq(item) ? item.building : ''} /></label>
             </div>
-            <label>Hours *<input name="hours" required maxLength={255} placeholder="Mon–Fri, 8:00 AM–5:00 PM" defaultValue={item && !isFaq(item) ? item.hours : ''} /></label>
+            <label>Hours *<input name="hours" required maxLength={255} placeholder="Mon–Fri, 8:00 AM–5:00 PM" defaultValue={item && !isFaq(item) && !/not specified/i.test(item.hours || '') ? item.hours : ''} /></label>
             <label>Contact (optional)<input name="contact" maxLength={255} defaultValue={item && !isFaq(item) ? item.contact ?? '' : ''} /></label>
           </>}
         </fieldset>

@@ -56,7 +56,13 @@ export function referralText(office?: ReferralOffice | null) {
 
   const place = office.building ? `${office.room}, ${office.building}` : office.room
 
-  return `I couldn't find that in my published information. Please visit the ${office.name} at ${place} (${office.hours}).`
+  // Placeholder hours ("Not specified", blank, or a dash) are never
+  // spoken or shown — the clause is simply omitted.
+  const hours = office.hours?.trim() ?? ''
+  const hoursPart =
+    hours && hours !== '—' && !/not specified/i.test(hours) ? ` (${hours})` : ''
+
+  return `I couldn't find that in my published information. Please visit the ${office.name} at ${place}${hoursPart}.`
 }
 
 // A published answer must never be served with an older clip. Publishing always

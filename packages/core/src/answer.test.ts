@@ -63,6 +63,18 @@ test('names the room and building in a referral', () => {
   )
 })
 
+test('omits placeholder hours from a referral', () => {
+  assert.equal(
+    referralText({
+      name: 'Multimedia Office',
+      room: '335, 3rd Floor',
+      building: 'Main Building',
+      hours: 'Not specified',
+    }),
+    "I couldn't find that in my published information. Please visit the Multimedia Office at 335, 3rd Floor, Main Building.",
+  )
+})
+
 test('falls back to a generic referral without an office', () => {
   assert.equal(
     referralText(null),

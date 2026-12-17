@@ -1213,7 +1213,7 @@ function showAnswer(data = {}) {
       data.title || "Here is the information you requested.";
 
   document.getElementById("answerText")
-    .textContent = data.text || "";
+    .textContent = (data.text || "").replace(/\s*\(\s*not specified\s*\)/gi, "");
 
   const glyph = glyphFor(data.icon);
   document.getElementById("answerSymbol").innerHTML = glyph;

@@ -493,11 +493,13 @@ export default function TvScreen() {
   const answerTitle = override
     ? override.title || 'Here is the information you requested.'
     : message?.question || 'Here is the information you requested.'
-  const answerText = override
-    ? override.text || ''
-    : showNoMatch
-      ? "Sorry, I couldn't find an answer. Please try asking the Information Desk on the 2nd Floor."
-      : message?.answer || ''
+  const answerText = (
+    override
+      ? override.text || ''
+      : showNoMatch
+        ? "Sorry, I couldn't find an answer. Please try asking the Information Desk on the 2nd Floor."
+        : message?.answer || ''
+  ).replace(/\s*\(\s*not specified\s*\)/gi, '')
   // Floor-map navigation: when the finished turn is about a room/office,
   // show the highlighted floor plan with the route from "You Are Here".
   const mapDest =
