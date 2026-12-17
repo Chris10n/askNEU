@@ -71,8 +71,9 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       )
     : undefined
   const rawDestBBox: BBox | undefined = dest.bbox ?? extraHit?.bbox
-  const destBBox: BBox | undefined =
-    rawDestBBox && dest.pathId ? standardRoomBBox(dest.pathId, rawDestBBox) : rawDestBBox
+  const destBBox: BBox | undefined = rawDestBBox
+    ? standardRoomBBox(dest.pathId ?? extraHit?.id ?? '', rawDestBBox)
+    : rawDestBBox
   const target = destBBox ? { bbox: destBBox } : { pin: dest.pin ?? meta.start }
   const { points, door } = computeRoute(dest.floor, target)
   const polyline = points.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(' ')
@@ -511,13 +512,10 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   }
 
   // Strictly-fully-inside only: no sliced partial blocks at frame edges.
-  const visibleExtras = FLOOR_EXTRAS[dest.floor].filter(
-    (e) =>
-      e.bbox[0] >= cropX &&
-      e.bbox[2] <= cropX + cropW &&
-      e.bbox[1] >= cropY &&
-      e.bbox[3] <= cropY + cropH,
-  )
+  const visibleExtras = FLOOR_EXTRAS[dest.floor].filter((e) => {
+    const sb = standardRoomBBox(e.id, e.bbox)
+    return sb[0] >= cropX && sb[2] <= cropX + cropW && sb[1] >= cropY && sb[3] <= cropY + cropH
+  })
   const visibleRooms = Object.entries(ROOMS[dest.floor]).filter(([id, room]) => {
     const sb = standardRoomBBox(id, room.bbox)
     return sb[0] >= cropX && sb[2] <= cropX + cropW && sb[1] >= cropY && sb[3] <= cropY + cropH
