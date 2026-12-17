@@ -508,32 +508,11 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       .join(' ')
   const routeShadowPolyline = shiftPts(polyline, 12, 18)
 
-  // ONE directional arrowhead at the end of the walking route, pointing
-  // into the destination door (no repeated chevrons, no animated flow —
-  // a single clear arrow, as requested).
-  const arrowSize = Math.round(markerR * 1.05)
-  let arrowPoints: string | null = null
-  if (points.length >= 2) {
-    const [ex, ey] = points[points.length - 1]
-    const [px0, py0] = points[points.length - 2]
-    const segLen = Math.hypot(ex - px0, ey - py0)
-    if (segLen > 0) {
-      const cos = (ex - px0) / segLen
-      const sin = (ey - py0) / segLen
-      const tipX = ex - cos * markerR * 1.35
-      const tipY = ey - sin * markerR * 1.35
-      const acx = tipX - cos * arrowSize
-      const acy = tipY - sin * arrowSize
-      arrowPoints = [
-        [arrowSize, 0],
-        [-arrowSize * 0.55, -arrowSize * 0.62],
-        [-arrowSize * 0.12, 0],
-        [-arrowSize * 0.55, arrowSize * 0.62],
-      ]
-        .map(([lx, ly]) => `${Math.round(acx + lx * cos - ly * sin)},${Math.round(acy + lx * sin + ly * cos)}`)
-        .join(' ')
-    }
-  }
+  // Direction is shown by ONE moving cue only: a bright segment that
+  // continuously travels along the route from start to destination
+  // (the `tv-map-route-flow` polyline below). No static arrowheads or
+  // chevrons — the plain orange line simply ends at the destination
+  // marker, like the reference design.
 
   // DESTINATION caption under the highlighted block (when it fits).
   const destCaptionY = destBBox ? destBBox[3] + destFont * 1.05 : 0
@@ -594,18 +573,14 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
 
           {/* Walking route on the ground plane, drawn before the raised
               blocks so it realistically passes behind them at corners:
-              drop shadow, soft glow, solid core, travelling bright
-              segment, and directional chevrons along the way. */}
+              drop shadow, soft glow, solid core, and ONE bright segment
+              continuously travelling from start to destination — the
+              moving cue that shows which way to walk. The plain line
+              ends at the destination marker (no static arrowhead). */}
           <polyline points={routeShadowPolyline} className="tv-map-route-shadow" />
           <polyline points={polyline} className="tv-map-route" />
           <polyline points={polyline} className="tv-map-route-core" />
-          {arrowPoints && (
-            <polygon
-              points={arrowPoints}
-              className="tv-map-chevron"
-              strokeWidth={Math.round(arrowSize * 0.18)}
-            />
-          )}
+          <polyline points={polyline} className="tv-map-route-flow" pathLength={100} />
           {/* Faces pass: extras, then rooms, destination LAST so nothing
               can draw over it. Labels are a separate pass on top. */}
           {visibleExtras

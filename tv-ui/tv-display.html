@@ -1081,31 +1081,16 @@ function renderMap(data) {
     `${meta.eastX},${meta.northY} ${meta.eastX},${meta.southY}`
   ];
   const shiftPts = (pp, dx, dy) => pp.split(" ").map((p) => { const [x, y] = p.split(",").map(Number); return `${x + dx},${y + dy}`; }).join(" ");
-  let chevSvg = "";
-  {
-    // ONE arrowhead at the route end, pointing into the destination door.
-    const arrowSize = Math.round(markerR * 1.05);
-    if (routePts.length >= 2) {
-      const [ex2, ey2] = routePts[routePts.length - 1];
-      const [px0, py0] = routePts[routePts.length - 2];
-      const segLen = Math.hypot(ex2 - px0, ey2 - py0);
-      if (segLen > 0) {
-        const cos = (ex2 - px0) / segLen, sin = (ey2 - py0) / segLen;
-        const tipX = ex2 - cos * markerR * 1.35, tipY = ey2 - sin * markerR * 1.35;
-        const acx = tipX - cos * arrowSize, acy = tipY - sin * arrowSize;
-        const pts2 = [[arrowSize, 0], [-arrowSize * 0.55, -arrowSize * 0.62], [-arrowSize * 0.12, 0], [-arrowSize * 0.55, arrowSize * 0.62]]
-          .map(([lx, ly]) => `${Math.round(acx + lx * cos - ly * sin)},${Math.round(acy + lx * sin + ly * cos)}`).join(" ");
-        chevSvg = `<polygon points="${pts2}" class="fmap-chevron" stroke-width="${Math.round(arrowSize * 0.18)}"/>`;
-      }
-    }
-  }
+  // Direction cue is the single travelling flow segment on the route
+  // (fmap-route-flow below) — no static arrowheads/chevrons.
   let roomsSvg = `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="none"/>` +
     corridorPaths.map((pp) => `<polyline points="${shiftPts(pp, 10, 14)}" class="fmap-corridor-shadow"/>`).join("") +
     corridorPaths.map((pp) => `<polyline points="${pp}" class="fmap-corridor"/>`).join("") +
     corridorPaths.map((pp) => `<polyline points="${pp}" class="fmap-corridor-center"/>`).join("") +
     `<polyline points="${shiftPts(pts, 12, 18)}" class="fmap-route-shadow"/>` +
     `<polyline points="${pts}" class="fmap-route"/>` +
-    `<polyline points="${pts}" class="fmap-route-core"/>` + chevSvg;
+    `<polyline points="${pts}" class="fmap-route-core"/>` +
+    `<polyline points="${pts}" class="fmap-route-flow" pathLength="100"/>`;
   const fullyInside = (bb) => bb[0] >= cx - 40 && bb[2] <= cx + cw + 40 && bb[1] >= cy - 40 && bb[3] <= cy + ch + 40;
   const faceParts = [], destFaceParts = [], labelParts = [];
   for (const e of FLOOR_EXTRAS[dest.floor] || []) {
