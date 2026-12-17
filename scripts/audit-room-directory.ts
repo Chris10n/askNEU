@@ -21,7 +21,12 @@ const DIRECTORY: Record<FloorKey, { numbers: string[]; named: string[] }> = {
       'M111', 'M112', 'M113', 'M114', 'M115', 'M116', 'M117', 'M118', 'M119', 'M120',
       'M121', 'M122', 'M123', 'M124', 'M125', 'M128', 'M131', 'M132', 'M133', 'M134',
     ],
-    named: ['Canteen', 'DISD', 'Comms', 'Elevator'],
+    named: [
+      'Canteen', 'DISD', 'Comms', 'Elevator',
+      'Building Admin Office', 'Property Office', "Safety Officers' Office",
+      'College of Engineering Faculty Office', "College of Engineering Coordinators' Room",
+      'Office of the Student Discipline', "College of Engineering Dean's Office",
+    ],
   },
   '2f': {
     numbers: [
@@ -32,6 +37,7 @@ const DIRECTORY: Record<FloorKey, { numbers: string[]; named: string[] }> = {
     named: [
       'Admission', 'College Clinic', 'Guidance and Counseling Center',
       "Guidance Director's Office", 'Auditing Office', "Registrar's Office", 'Elevator',
+      'NEU Multi-purpose Hall', 'College of Nursing Faculty',
     ],
   },
   '3f': {
@@ -43,6 +49,8 @@ const DIRECTORY: Record<FloorKey, { numbers: string[]; named: string[] }> = {
     named: [
       'Human Resources Department', "University Minister's Office",
       'Vice President for Administration', "University President's Office", 'Elevator',
+      'Physical Education Department', 'Sports Department', 'Photo Studio',
+      'University Secretary', "CAS Coordinator's Office",
     ],
   },
   '4f': {
@@ -54,6 +62,7 @@ const DIRECTORY: Record<FloorKey, { numbers: string[]; named: string[] }> = {
     named: [
       'Vice President of Student Affairs', 'College of Informatics and Computing Studies',
       'Vice President for Academic Affairs', 'Elevator',
+      'NEU Gymnasium', 'CCEL Office', 'College of Criminology Office',
     ],
   },
 }

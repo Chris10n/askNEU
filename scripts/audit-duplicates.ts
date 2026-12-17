@@ -31,7 +31,7 @@ console.log(`FAQs parsed: ${questions.length}; exact duplicate questions: ${dupQ
 // Rebuild office/question/answer triples from the audit-map-coverage
 // cases is heavy; instead group by NAMED destination targets reached
 // from every office name in the seed OFFICES table.
-const officeNames = [...dataOnly.matchAll(/name:\s*'([^']+)'/g)].map((m) => m[1])
+const officeNames = [...dataOnly.matchAll(/name:\s*(?:'([^']+)'|"([^"]+)")/g)].map((m) => m[1] ?? m[2])
 const officeRooms = [...dataOnly.matchAll(/room:\s*'([^']+)'/g)].map((m) => m[1])
 const byTarget = new Map<string, string[]>()
 officeNames.forEach((name, i) => {

@@ -155,9 +155,13 @@ export function standardRoomBBox(id: string, bbox: BBox): BBox {
 /** Short occupant names shown under the room code in the schematic map. */
 export const ROOM_NAMES: Record<FloorKey, Record<string, string>> = {
   grd: {
-    M106: 'Admission Office',
     M112: 'NEU Bookstore',
-    M123: 'CEA Dean’s Office',
+    M113: 'Building Admin Office',
+    M114: 'Property Office',
+    M118: 'CE Faculty Office',
+    M122: 'Student Discipline Office',
+    M123: 'CE Coordinators’ Room',
+    M125: 'Safety Officers’ Office',
     M128: 'COC Dean’s Office',
     Canteen: 'Canteen',
     DISD: 'DISD',
@@ -178,8 +182,16 @@ export const ROOM_NAMES: Record<FloorKey, Record<string, string>> = {
     M203: 'Academic Inquiries',
     M226: 'CAS Dean’s Office',
     M227: 'CAS Coordinator’s Office',
+    M220: 'Photo Studio',
+    M230: 'University Secretary',
   },
-  '4f': { M213: 'CICS Dean’s Office', M216: 'CCR Dean’s Office', M230: 'OSD Office' },
+  '4f': {
+    M210: 'CCEL Office',
+    M213: 'CICS Dean’s Office',
+    M216: 'CCR Dean’s Office',
+    M217: 'Criminology Office',
+    M230: 'OSD Office',
+  },
 }
 
 export type RoomTint = 'grey' | 'bluegrey' | 'mint' | 'pink'
@@ -225,7 +237,9 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
     // Labels carry a position suffix so no room code repeats on a floor.
     { id: 'M131S', label: 'M131 S', bbox: [1259, 3278, 2039, 3730], tint: 'pink' },
     { id: 'M124W', label: 'M124 W', bbox: [5749, 2785, 6313, 3694], tint: 'pink' },
-    { id: 'M124S', label: 'M124 S', bbox: [6400, 3541, 6783, 3726], tint: 'pink' },
+    // The CE Dean's Office plan glyphs sit in this bottom fragment of
+    // the M124 stack (Coordinators' Room text is in M123 above it).
+    { id: 'M124S', label: 'CE Dean’s\nOffice', bbox: [6400, 3541, 6783, 3726], tint: 'pink' },
     { id: 'M125E', label: 'M125 E', bbox: [5272, 4871, 5691, 5453], tint: 'pink' },
   ],
   '2f': [
@@ -251,6 +265,9 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
     { id: 'east-far-3f', label: 'M226', bbox: [8183, 2701, 9634, 4116], tint: 'grey' },
     { id: 'west-hall-3f', label: 'M207B W', bbox: [367, 2567, 1520, 4115], tint: 'grey' },
     { id: 'pe-dept-3f', label: 'PE Department', bbox: [763, 2567, 1302, 2722], tint: 'pink' },
+    // Sports Department strip: bottom fragment of the same west hall
+    // complex (plan glyphs verified).
+    { id: 'sports-dept-3f', label: 'Sports Department', bbox: [592, 3951, 1178, 4115], tint: 'pink' },
     { id: 'M221SW3', label: 'M221 SW', bbox: [1071, 4300, 1304, 4640], tint: 'grey' },
   ],
   '4f': [
@@ -315,14 +332,27 @@ type NamedDest = {
 // with the staff FAQ office names/rooms (scripts/seed-faqs.ts).
 const NAMED: NamedDest[] = [
   // Ground floor
-  { keys: ['admission'], floor: 'grd', label: 'Admissions Office', pathId: 'M106', code: 'M106' },
-  { keys: ['college of engineering', 'cea dean', 'engineering and architecture'], floor: 'grd', label: 'CEA Dean’s Office', pathId: 'M123', code: 'M123' },
+  // The plan labels "Admission Office/ ASFAMO" on the 2F center-stack
+  // block below the Clinic (GRD M106 carries no plan label), matching
+  // the staff list's "2nd floor lobby" location.
+  { keys: ['admission', 'admissions', 'asfao'], floor: '2f', label: 'Admission Office', pin: [4659, 3214] },
+  // CE Faculty Office and Coordinators' Room must precede the CEA Dean
+  // entry: their names also contain "college of engineering". Plan
+  // glyphs: Faculty Office text in M118, Coordinators' Room in M123,
+  // Dean's Office in the M124S fragment below the unlabeled M124 block.
+  { keys: ['engineering faculty', 'ce faculty', 'college of engineering faculty'], floor: 'grd', label: 'CE Faculty Office', pathId: 'M118', code: 'M118' },
+  { keys: ['coordinators', 'engineering coordinators'], floor: 'grd', label: 'CE Coordinators’ Room', pathId: 'M123', code: 'M123' },
+  { keys: ['college of engineering', 'cea dean', 'engineering and architecture'], floor: 'grd', label: 'CEA Dean’s Office', pin: [6591, 3634] },
   { keys: ['college of communication', 'coc dean'], floor: 'grd', label: 'COC Dean’s Office', pathId: 'M128', code: 'M128' },
   { keys: ['bookstore'], floor: 'grd', label: 'NEU Bookstore', pathId: 'M112', code: '112' },
   { keys: ['canteen'], floor: 'grd', label: 'Canteen', pathId: 'Canteen' },
   { keys: ['digital infrastructure', 'disd'], floor: 'grd', label: 'DISD', pathId: 'DISD' },
   { keys: ['comms', 'communication office'], floor: 'grd', label: 'Comms Office', pathId: 'Comms' },
   { keys: ['quadrangle'], floor: 'grd', label: 'Quadrangle', pin: [3300, 3250] },
+  // Ground-floor north row entrances (plan-labeled glyphs verified).
+  { keys: ['building admin'], floor: 'grd', label: 'Building Admin Office', pathId: 'M113', code: 'M113' },
+  { keys: ['property office'], floor: 'grd', label: 'Property Office', pathId: 'M114', code: 'M114' },
+  { keys: ['safety officer'], floor: 'grd', label: 'Safety Officers’ Office', pathId: 'M125', code: 'M125' },
   // 2nd floor
   { keys: ['clinic'], floor: '2f', label: 'University Clinic', code: 'M235', pin: [4750, 2880] },
   { keys: ['record section'], floor: '2f', label: 'College Registrar Record Section', pathId: 'M216', code: 'M216' },
@@ -337,6 +367,11 @@ const NAMED: NamedDest[] = [
   { keys: ['multi-purpose', 'multipurpose'], floor: '2f', label: 'NEU Multi-purpose Hall', pin: [1050, 3200] },
   { keys: ['nursing'], floor: '2f', label: 'College of Nursing Faculty', pin: [8400, 3300] },
   // 3rd floor
+  { keys: ['physical education', 'pe department'], floor: '3f', label: 'PE Department', pin: [1032, 2644] },
+  { keys: ['sports department'], floor: '3f', label: 'Sports Department', pin: [885, 4033] },
+  { keys: ['photo studio'], floor: '3f', label: 'Photo Studio', pathId: 'M220', code: 'M220' },
+  { keys: ['university secretary'], floor: '3f', label: 'University Secretary', pathId: 'M230', code: 'M230' },
+  { keys: ['cas coordinator'], floor: '3f', label: 'CAS Coordinator’s Office', pathId: 'M227', code: 'M227' },
   { keys: ['multimedia'], floor: '3f', label: 'Multimedia Office', code: '335', pin: [6600, 3125] },
   { keys: ['college of arts and sciences', 'cas dean'], floor: '3f', label: 'CAS Dean’s Office', pathId: 'M226', code: 'M325' },
   { keys: ['academic inquiries'], floor: '3f', label: 'Academic Inquiries', pathId: 'M203', code: 'M303' },
@@ -354,6 +389,10 @@ const NAMED: NamedDest[] = [
   { keys: ['osas', 'student affairs'], floor: '4f', label: 'OSAS Office', code: '434', pin: [4648, 3058] },
   { keys: ['central student council', 'csc'], floor: '4f', label: 'Central Student Council', code: 'M434', pin: [4648, 3058] },
   { keys: ['informatics and computing', 'cics'], floor: '4f', label: 'CICS Dean’s Office', pathId: 'M213', code: 'M415' },
+  { keys: ['community extension', 'ccel', 'linkages'], floor: '4f', label: 'CCEL Office', pathId: 'M210', code: 'M210' },
+  // The College of Criminology Office (plan-labeled M217 block) must
+  // precede the CCR Dean entry, whose keys would otherwise swallow it.
+  { keys: ['criminology office'], floor: '4f', label: 'College of Criminology Office', pathId: 'M217', code: 'M217' },
   { keys: ['criminology', 'ccr'], floor: '4f', label: 'CCR Dean’s Office', pathId: 'M216', code: 'M418' },
   // Restrooms are handled floor-generically in findMapDestination below
   // (every floor has CRs at its far ends, incl. the GRD far-west pair).
@@ -418,7 +457,16 @@ export function findMapDestination(q: MapQuery): MapDestination | undefined {
     // ("where is the restroom?") default to the ground floor.
     if (/restroom|comfort room/.test(hay) || /\bcr\b/.test(hay)) {
       const fl = floorFromText(hay, '1') ?? 'grd'
-      for (const crId of ['CR F NE', 'CR M SE', 'CR F NW']) {
+      // Gender-specific asks land on that gender's CR (plan glyphs:
+      // NE = Female, SE + NW = Male on every floor).
+      const female = /female|women|lady/.test(hay)
+      const male = !female && /male|men\b/.test(hay)
+      const crCandidates = female
+        ? ['CR F NE', 'CR F W']
+        : male
+          ? ['CR M SE', 'CR M NW']
+          : ['CR F NE', 'CR M SE', 'CR M NW']
+      for (const crId of crCandidates) {
         const entry = roomEntry(fl, crId)
         if (entry) {
           return {
@@ -428,6 +476,22 @@ export function findMapDestination(q: MapQuery): MapDestination | undefined {
             d: entry.d,
             bbox: entry.bbox,
           }
+        }
+      }
+    }
+    // Elevator: every floor has one at the center core; a floor-specific
+    // ask ("elevator on the 3rd floor") lands on that floor's block.
+    if (/elevator/.test(hay)) {
+      const fl = floorFromText(hay, '1') ?? 'grd'
+      const pid = fl === 'grd' ? 'Elevator' : 'Elevator 2nd'
+      const entry = roomEntry(fl, pid)
+      if (entry) {
+        return {
+          floor: fl,
+          label: officeName ?? 'Elevator',
+          pathId: pid,
+          d: entry.d,
+          bbox: entry.bbox,
         }
       }
     }

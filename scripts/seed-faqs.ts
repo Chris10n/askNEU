@@ -38,7 +38,7 @@ const OFFICES: SeedOffice[] = [
   { name: 'OSD Office', room: 'M430, 4th Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Cashier', room: '202 (M201–M202), 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'NEU Bookstore', room: '112', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'Admissions Office', room: 'M106, 1st Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Admissions Office', room: '2nd Floor Lobby', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'College of Engineering and Architecture (CEA)', room: 'Room M123', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'College of Communication (COC)', room: 'Room M128', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Guidance and Counseling Center (GCC)', room: 'Room M214', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
@@ -61,6 +61,20 @@ const OFFICES: SeedOffice[] = [
   { name: 'Internal Audit / Auditing Office', room: 'M230–M231, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'University Hall / Auditorium', room: '4th Floor (Stage and Multi-Purpose Areas)', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Campus Sports Facilities', room: 'NEU Gymnasium / Sports Complex', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: "Safety Officers' Office", room: 'Ground Floor, main entrance corridor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Building Admin Office', room: 'Ground Floor, left wing', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Property Office', room: 'Ground Floor, left wing', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'College of Engineering Faculty Office', room: 'Ground Floor, upper-right section', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: "College of Engineering Coordinators' Room", room: 'Ground Floor, inner wing', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'NEU Multi-purpose Hall', room: '2nd Floor, far-left end', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'College of Nursing Faculty', room: '2nd Floor, right wing (inner section)', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Physical Education Department', room: '3rd Floor, far-left upper corner', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Sports Department', room: '3rd Floor, far-left lower corner', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Photo Studio', room: '3rd Floor, upper-right hallway', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'University Secretary', room: '3rd Floor, lower-right hallway', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: "CAS Coordinator's Office", room: '3rd Floor, lower-right hallway', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Center for Community Extension and Linkages Office', room: '4th Floor, upper-left hallway', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'College of Criminology Office', room: '4th Floor, upper-right hallway', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
 ]
 
 const FAQS: SeedFaq[] = [
@@ -148,7 +162,7 @@ const FAQS: SeedFaq[] = [
       '  - For Freshmen: Senior High School Report Card (F-138) & Good Moral Certificate',
       '  - For Transferees & Graduate School: Transcript of Records & Transfer Credential Certificate / Honorable Dismissal',
       '',
-      'STEP 2: ADMISSION OFFICE - 1st Floor, Room M106',
+      'STEP 2: ADMISSION OFFICE - 2nd Floor Lobby',
       '• Submission of Documents (Hardcopy)',
       '• Validation of Submitted Documents',
       '• Filling up and submission of the Photo Consent Form / Data Privacy Form',
@@ -200,7 +214,7 @@ const FAQS: SeedFaq[] = [
   {
     question: 'Where is the Admission Office located?',
     answer:
-      'The Admissions Office is located on the 1st Floor, Room M106 of the Main Building (officially starting on June 1, 2026 for hardcopy document submission and processing).',
+      'The Admission Office is located at the 2nd floor lobby of the Main Building.',
     category: VISITORS,
     office: 'Admissions Office',
   },
@@ -334,7 +348,7 @@ const FAQS: SeedFaq[] = [
   {
     question: 'Where is the Basketball Court located?',
     answer:
-      'The campus Basketball Court is located at the NEU Sports Complex /Gymnasium area adjacent to the Main Building. Inside the Main Building, open court spaces are also located on the 2nd Floor.',
+      'The campus Basketball Court is located at the NEU Sports Complex / Gymnasium area adjacent to the Main Building. Inside the Main Building, open court spaces are also located on the 2nd Floor.',
     category: STUDENTS,
     office: 'Campus Sports Facilities',
   },
@@ -372,6 +386,109 @@ const FAQS: SeedFaq[] = [
       'The College Registrar Record Section is located at Room M216 on the 2nd Floor of the Main Building.',
     category: STUDENTS,
     office: 'College Registrar Record Section',
+  },
+  {
+    question: "Where is the Safety Officers' Office located?",
+    answer:
+      "The Safety Officers' Office is located on the Ground Floor, main entrance corridor of the Main Building.",
+    category: STUDENTS,
+    office: "Safety Officers' Office",
+  },
+  {
+    question: 'Where is the Building Admin Office located?',
+    answer: 'The Building Admin Office is located on the Ground Floor, left wing of the Main Building.',
+    category: STUDENTS,
+    office: 'Building Admin Office',
+  },
+  {
+    question: 'Where is the Property Office located?',
+    answer: 'The Property Office is located on the Ground Floor, left wing of the Main Building.',
+    category: STUDENTS,
+    office: 'Property Office',
+  },
+  {
+    question: 'Where is the Quadrangle located?',
+    answer: 'The Quadrangle is located on the Ground Floor of the Main Building.',
+    category: BOTH,
+  },
+  {
+    question: 'Where is the Elevator located?',
+    answer: 'The Elevator is located on every floor of the Main Building, near the center lobby area.',
+    category: BOTH,
+  },
+  {
+    question: 'Where is the College of Engineering Faculty Office located?',
+    answer:
+      'The College of Engineering Faculty Office is located on the Ground Floor, upper-right section of the Main Building.',
+    category: STUDENTS,
+    office: 'College of Engineering Faculty Office',
+  },
+  {
+    question: "Where is the College of Engineering Coordinators' Room located?",
+    answer:
+      "The College of Engineering Coordinators' Room is located on the Ground Floor, inner wing of the Main Building.",
+    category: STUDENTS,
+    office: "College of Engineering Coordinators' Room",
+  },
+  {
+    question: 'Where is the NEU Multi-purpose Hall located?',
+    answer: 'The NEU Multi-purpose Hall is located on the 2nd Floor, far-left end of the Main Building.',
+    category: STUDENTS,
+    office: 'NEU Multi-purpose Hall',
+  },
+  {
+    question: 'Where is the College of Nursing Faculty located?',
+    answer: 'The College of Nursing Faculty is located on the 2nd Floor, right wing (inner section) of the Main Building.',
+    category: STUDENTS,
+    office: 'College of Nursing Faculty',
+  },
+  {
+    question: 'Where is the Physical Education (PE) Department located?',
+    answer: 'The Physical Education (PE) Department is located on the 3rd Floor, far-left upper corner of the Main Building.',
+    category: STUDENTS,
+    office: 'Physical Education Department',
+  },
+  {
+    question: 'Where is the Sports Department located?',
+    answer: 'The Sports Department is located on the 3rd Floor, far-left lower corner of the Main Building.',
+    category: STUDENTS,
+    office: 'Sports Department',
+  },
+  {
+    question: 'Where is the Photo Studio located?',
+    answer: 'The Photo Studio is located on the 3rd Floor, upper-right hallway of the Main Building.',
+    category: STUDENTS,
+    office: 'Photo Studio',
+  },
+  {
+    question: 'Where is the University Secretary located?',
+    answer: "The University Secretary's Office is located on the 3rd Floor, lower-right hallway of the Main Building.",
+    category: STUDENTS,
+    office: 'University Secretary',
+  },
+  {
+    question: "Where is the CAS Coordinator's Office located?",
+    answer: "The CAS Coordinator's Office is located on the 3rd Floor, lower-right hallway of the Main Building, next to the CAS Dean's Office.",
+    category: STUDENTS,
+    office: "CAS Coordinator's Office",
+  },
+  {
+    question: 'Where is the NEU Gymnasium located?',
+    answer: 'The NEU Gymnasium is located on the 4th Floor, far-left end of the Main Building.',
+    category: BOTH,
+    office: 'Campus Sports Facilities',
+  },
+  {
+    question: 'Where is the Center for Community Extension and Linkages (CCEL) Office located?',
+    answer: 'The Center for Community Extension and Linkages (CCEL) Office is located on the 4th Floor, upper-left hallway of the Main Building.',
+    category: STUDENTS,
+    office: 'Center for Community Extension and Linkages Office',
+  },
+  {
+    question: 'Where is the College of Criminology Office located?',
+    answer: "The College of Criminology Office is located on the 4th Floor, upper-right hallway of the Main Building, beside the CCR Dean's Office.",
+    category: STUDENTS,
+    office: 'College of Criminology Office',
   },
 ]
 

@@ -62,14 +62,23 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
 
   // Destination rectangle: the numbered room, or the named-space block
   // whose rectangle contains the pin.
+  // Smallest containing extra wins, so strip overlays (PE / Sports
+  // Department strips inside the 3F west hall) highlight the strip
+  // itself instead of the whole complex.
   const extraHit: ExtraBlock | undefined = dest.pin
-    ? FLOOR_EXTRAS[dest.floor].find(
-        (e) =>
-          dest.pin![0] >= e.bbox[0] &&
-          dest.pin![0] <= e.bbox[2] &&
-          dest.pin![1] >= e.bbox[1] &&
-          dest.pin![1] <= e.bbox[3],
-      )
+    ? FLOOR_EXTRAS[dest.floor]
+        .filter(
+          (e) =>
+            dest.pin![0] >= e.bbox[0] &&
+            dest.pin![0] <= e.bbox[2] &&
+            dest.pin![1] >= e.bbox[1] &&
+            dest.pin![1] <= e.bbox[3],
+        )
+        .sort(
+          (a, b) =>
+            (a.bbox[2] - a.bbox[0]) * (a.bbox[3] - a.bbox[1]) -
+            (b.bbox[2] - b.bbox[0]) * (b.bbox[3] - b.bbox[1]),
+        )[0]
     : undefined
   const rawDestBBox: BBox | undefined = dest.bbox ?? extraHit?.bbox
   const destBBox: BBox | undefined = rawDestBBox
