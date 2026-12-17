@@ -464,7 +464,7 @@ h1 span { color: var(--green-deep); }
 }
 .fmap-route-flow {
   fill: none; stroke: #fff; stroke-width: 13;
-  stroke-linecap: round; stroke-dasharray: 2.2 97.8;
+  stroke-linecap: round; stroke-dasharray: 4 96;
   animation: fmap-flow 2.6s linear infinite;
 }
 @keyframes fmap-flow { to { stroke-dashoffset: -100; } }
@@ -473,6 +473,7 @@ h1 span { color: var(--green-deep); }
 .fmap-corridor-center { fill: none; stroke: rgba(4,108,58,.2); stroke-width: 9; stroke-dasharray: 38 30; stroke-linecap: round; }
 .fmap-route-shadow { fill: none; stroke: rgba(6,40,28,.2); stroke-width: 46; stroke-linecap: round; stroke-linejoin: round; }
 .fmap-chevron { fill: #fff; stroke: #e85d04; stroke-linejoin: round; }
+.fmap-turn-arrow { fill: #f97316; stroke: #fff; stroke-linejoin: round; }
 .fmap-pill-link { stroke: var(--green-deep); stroke-linecap: round; opacity: .85; }
 .fmap-pill-tail { fill: var(--green-deep); stroke: var(--green-deep); }
 .fmap-dest-caption { font-family: "Segoe UI", Arial, sans-serif; font-weight: 800; fill: #b34700; stroke: #fff; paint-order: stroke; }
@@ -1068,11 +1069,19 @@ function renderMap(data) {
     const showSub = !!dispSub && w >= 420 && subFont >= 52 && subFont * (boxW / cw) >= 10;
     const tinyFont = Math.round(Math.max(72, Math.min(210, (11 * cw) / boxW)));
     const lcX = ccx, lcY = ccy;
-    return (tiny
-        ? `<text x="${Math.max(cx + (dispLabel.length * tinyFont * 0.62) / 2 + 40, Math.min(cx + cw - (dispLabel.length * tinyFont * 0.62) / 2 - 40, lcX))}" y="${iy0 - cy > tinyFont * 1.15 ? iy0 - tinyFont * 0.55 : iy1 + tinyFont * 1.05}" text-anchor="middle" class="fmap-room-label fmap-room-label--tiny" style="font-size:${tinyFont}px;stroke-width:${Math.round(tinyFont * 0.18)}px">${esc(dispLabel.split("\n")[0])}</text>`
-        : dispLabel.split("\n").map((line, li, arr) => `<text x="${lcX}" y="${(showSub ? lcY - f * 0.18 : lcY + f * 0.36) + (li - (arr.length - 1) / 2) * f * 1.18}" text-anchor="middle" class="fmap-room-label" style="font-size:${f}px">${esc(line)}</text>`).join("") +
-          (showSub ? `<text x="${lcX}" y="${lcY + f * 0.62}" text-anchor="middle" class="fmap-room-sub" style="font-size:${Math.round(subFont)}px">${esc(dispSub)}</text>` : "")) +
-      `<circle cx="${ccx}" cy="${iy1 + 2}" r="${dr}" class="fmap-door-dot"/>`;
+    const rotFont = fitFont(dispLabel, h, w);
+    let labelHtml;
+    if (tiny) {
+      labelHtml = `<text x="${Math.max(cx + (dispLabel.length * tinyFont * 0.62) / 2 + 40, Math.min(cx + cw - (dispLabel.length * tinyFont * 0.62) / 2 - 40, lcX))}" y="${iy0 - cy > tinyFont * 1.15 ? iy0 - tinyFont * 0.55 : iy1 + tinyFont * 1.05}" text-anchor="middle" class="fmap-room-label fmap-room-label--tiny" style="font-size:${tinyFont}px;stroke-width:${Math.round(tinyFont * 0.18)}px">${esc(dispLabel.split("\n")[0])}</text>`;
+    } else if (h > w * 1.3 && w < 420) {
+      labelHtml = `<g transform="rotate(-90 ${lcX} ${lcY})">` +
+        dispLabel.split("\n").map((line, li, arr) => `<text x="${lcX}" y="${lcY + rotFont * 0.36 + (li - (arr.length - 1) / 2) * rotFont * 1.18}" text-anchor="middle" class="fmap-room-label" style="font-size:${rotFont}px">${esc(line)}</text>`).join("") +
+        (showSub ? `<text x="${lcX}" y="${lcY + rotFont * 1.55}" text-anchor="middle" class="fmap-room-sub" style="font-size:${Math.round(subFont)}px">${esc(dispSub)}</text>` : "") + `</g>`;
+    } else {
+      labelHtml = dispLabel.split("\n").map((line, li, arr) => `<text x="${lcX}" y="${(showSub ? lcY - f * 0.18 : lcY + f * 0.36) + (li - (arr.length - 1) / 2) * f * 1.18}" text-anchor="middle" class="fmap-room-label" style="font-size:${f}px">${esc(line)}</text>`).join("") +
+        (showSub ? `<text x="${lcX}" y="${lcY + f * 0.62}" text-anchor="middle" class="fmap-room-sub" style="font-size:${Math.round(subFont)}px">${esc(dispSub)}</text>` : "");
+    }
+    return labelHtml + `<circle cx="${ccx}" cy="${iy1 + 2}" r="${dr}" class="fmap-door-dot"/>`;
   };
   const corridorPaths = [
     `${meta.westX},${meta.southY} ${meta.eastX},${meta.southY}`,
@@ -1083,8 +1092,24 @@ function renderMap(data) {
     `${meta.eastX},${meta.northY} ${meta.eastX},${meta.southY}`
   ];
   const shiftPts = (pp, dx, dy) => pp.split(" ").map((p) => { const [x, y] = p.split(",").map(Number); return `${x + dx},${y + dy}`; }).join(" ");
-  // Direction cue is the single travelling flow segment on the route
-  // (fmap-route-flow below) — no static arrowheads/chevrons.
+  // Direction cues: the single travelling flow segment, plus one small
+  // arrowhead just past every turn of the route.
+  let turnSvg = "";
+  {
+    const s = Math.round(markerR * 0.8);
+    for (let i = 1; i < routePts.length - 1; i++) {
+      const [ax, ay] = routePts[i - 1], [bx, by] = routePts[i], [cx2, cy2] = routePts[i + 1];
+      const inLen = Math.hypot(bx - ax, by - ay), outLen = Math.hypot(cx2 - bx, cy2 - by);
+      if (!inLen || !outLen) continue;
+      const cross = ((bx - ax) / inLen) * ((cy2 - by) / outLen) - ((by - ay) / inLen) * ((cx2 - bx) / outLen);
+      if (Math.abs(cross) < 0.01) continue;
+      const cos = (cx2 - bx) / outLen, sin = (cy2 - by) / outLen;
+      const px = bx + cos * markerR * 1.7, py = by + sin * markerR * 1.7;
+      const pts2 = [[s, 0], [-s * 0.55, -s * 0.62], [-s * 0.12, 0], [-s * 0.55, s * 0.62]]
+        .map(([lx, ly]) => `${Math.round(px + lx * cos - ly * sin)},${Math.round(py + lx * sin + ly * cos)}`).join(" ");
+      turnSvg += `<polygon points="${pts2}" class="fmap-turn-arrow" stroke-width="${Math.round(s * 0.18)}"/>`;
+    }
+  }
   let roomsSvg = `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="none"/>` +
     corridorPaths.map((pp) => `<polyline points="${shiftPts(pp, 10, 14)}" class="fmap-corridor-shadow"/>`).join("") +
     corridorPaths.map((pp) => `<polyline points="${pp}" class="fmap-corridor"/>`).join("") +
@@ -1092,7 +1117,7 @@ function renderMap(data) {
     `<polyline points="${shiftPts(pts, 12, 18)}" class="fmap-route-shadow"/>` +
     `<polyline points="${pts}" class="fmap-route"/>` +
     `<polyline points="${pts}" class="fmap-route-core"/>` +
-    `<polyline points="${pts}" class="fmap-route-flow" pathLength="100"/>`;
+    `<polyline points="${pts}" class="fmap-route-flow" pathLength="100"/>` + turnSvg;
   const fullyInside = (bb) => bb[0] >= cx && bb[2] <= cx + cw && bb[1] >= cy && bb[3] <= cy + ch;
   const faceParts = [], destFaceParts = [], labelParts = [];
   for (const e of FLOOR_EXTRAS[dest.floor] || []) {

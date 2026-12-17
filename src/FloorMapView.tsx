@@ -387,6 +387,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const showSub =
       !!displaySub && iw >= 420 && subFont >= 52 && subFont * ((size?.w ?? 1000) / cropW) >= 10
     const tinyFont = Math.round(clamp((11 * cropW) / boxW, 72, 210))
+    const rotFont = fitFont(displayLabel, ih, iw)
     const sw = tint === 'dest' ? 26 : 14
     const labelCx = cx
     const labelCy = cy
@@ -438,32 +439,65 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           </text>
         ) : (
           <>
-            {showSub && (
-              <text
-                x={labelCx}
-                y={labelCy + font * 0.62}
-                textAnchor="middle"
-                className="tv-map-room-sub"
-                style={{ fontSize: Math.round(subFont) }}
-              >
-                {displaySub}
-              </text>
+            {ih > iw * 1.3 && iw < 420 ? (
+              // Tall narrow block: rotate the label 90° so it reads along
+              // the long axis at a readable size instead of being
+              // squeezed illegibly across the narrow width.
+              <g transform={`rotate(-90 ${labelCx} ${labelCy})`}>
+                {displayLabel.split('\n').map((line, i, arr) => (
+                  <text
+                    key={i}
+                    x={labelCx}
+                    y={labelCy + rotFont * 0.36 + (i - (arr.length - 1) / 2) * rotFont * 1.18}
+                    textAnchor="middle"
+                    className="tv-map-room-label"
+                    style={{ fontSize: rotFont }}
+                  >
+                    {line}
+                  </text>
+                ))}
+                {showSub && (
+                  <text
+                    x={labelCx}
+                    y={labelCy + rotFont * 1.55}
+                    textAnchor="middle"
+                    className="tv-map-room-sub"
+                    style={{ fontSize: Math.round(subFont) }}
+                  >
+                    {displaySub}
+                  </text>
+                )}
+              </g>
+            ) : (
+              <>
+                {showSub && (
+                  <text
+                    x={labelCx}
+                    y={labelCy + font * 0.62}
+                    textAnchor="middle"
+                    className="tv-map-room-sub"
+                    style={{ fontSize: Math.round(subFont) }}
+                  >
+                    {displaySub}
+                  </text>
+                )}
+                {displayLabel.split('\n').map((line, i, arr) => (
+                  <text
+                    key={i}
+                    x={labelCx}
+                    y={
+                      (showSub ? labelCy - font * 0.18 : labelCy + font * 0.36) +
+                      (i - (arr.length - 1) / 2) * font * 1.18
+                    }
+                    textAnchor="middle"
+                    className="tv-map-room-label"
+                    style={{ fontSize: font }}
+                  >
+                    {line}
+                  </text>
+                ))}
+              </>
             )}
-            {displayLabel.split('\n').map((line, i, arr) => (
-              <text
-                key={i}
-                x={labelCx}
-                y={
-                  (showSub ? labelCy - font * 0.18 : labelCy + font * 0.36) +
-                  (i - (arr.length - 1) / 2) * font * 1.18
-                }
-                textAnchor="middle"
-                className="tv-map-room-label"
-                style={{ fontSize: font }}
-              >
-                {line}
-              </text>
-            ))}
           </>
         )}
         <circle cx={cx} cy={iy1 + 2} r={doorR} className="tv-map-door-dot" />
@@ -558,6 +592,38 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     return !blocked
   })()
 
+  // One small arrowhead just past every turn of the route, oriented
+  // along the outgoing corridor — direction is visible at each junction
+  // (in addition to the single travelling flow segment).
+  const turnArrowSize = Math.round(markerR * 0.8)
+  const turnArrows: string[] = []
+  for (let i = 1; i < points.length - 1; i++) {
+    const [ax, ay] = points[i - 1]
+    const [bx, by] = points[i]
+    const [cx2, cy2] = points[i + 1]
+    const inLen = Math.hypot(bx - ax, by - ay)
+    const outLen = Math.hypot(cx2 - bx, cy2 - by)
+    if (!inLen || !outLen) continue
+    const cross =
+      ((bx - ax) / inLen) * ((cy2 - by) / outLen) - ((by - ay) / inLen) * ((cx2 - bx) / outLen)
+    if (Math.abs(cross) < 0.01) continue
+    const cos = (cx2 - bx) / outLen
+    const sin = (cy2 - by) / outLen
+    const px = bx + cos * markerR * 1.7
+    const py = by + sin * markerR * 1.7
+    const s = turnArrowSize
+    turnArrows.push(
+      [
+        [s, 0],
+        [-s * 0.55, -s * 0.62],
+        [-s * 0.12, 0],
+        [-s * 0.55, s * 0.62],
+      ]
+        .map(([lx, ly]) => `${Math.round(px + lx * cos - ly * sin)},${Math.round(py + lx * sin + ly * cos)}`)
+        .join(' '),
+    )
+  }
+
   // Pointer line from the pin head to the nearest edge of the pill.
   const pillCx = startPillX + startPillW / 2
   const pillCy = startPillY + pillH / 2
@@ -619,6 +685,9 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           <polyline points={polyline} className="tv-map-route" />
           <polyline points={polyline} className="tv-map-route-core" />
           <polyline points={polyline} className="tv-map-route-flow" pathLength={100} />
+          {turnArrows.map((pts, i) => (
+            <polygon key={`turn-${i}`} points={pts} className="tv-map-turn-arrow" strokeWidth={Math.round(turnArrowSize * 0.18)} />
+          ))}
           {/* Faces pass: extras, then rooms, destination LAST so nothing
               can draw over it. Labels are a separate pass on top. */}
           {visibleExtras
