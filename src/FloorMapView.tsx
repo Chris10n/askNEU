@@ -9,6 +9,7 @@ import {
   VIEW_W,
   computeRoute,
   roomTint,
+  standardRoomBBox,
   type BBox,
   type ExtraBlock,
   type MapDestination,
@@ -69,7 +70,9 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           dest.pin![1] <= e.bbox[3],
       )
     : undefined
-  const destBBox: BBox | undefined = dest.bbox ?? extraHit?.bbox
+  const rawDestBBox: BBox | undefined = dest.bbox ?? extraHit?.bbox
+  const destBBox: BBox | undefined =
+    rawDestBBox && dest.pathId ? standardRoomBBox(dest.pathId, rawDestBBox) : rawDestBBox
   const target = destBBox ? { bbox: destBBox } : { pin: dest.pin ?? meta.start }
   const { points, door } = computeRoute(dest.floor, target)
   const polyline = points.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(' ')
@@ -349,7 +352,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     tint: RoomTint | 'dest',
     mode: 'faces' | 'labels' | 'both' = 'both',
   ) => {
-    const [x0, y0, x1, y1] = bbox
+    const [x0, y0, x1, y1] = standardRoomBBox(id, bbox)
     const w = x1 - x0
     const h = y1 - y0
     // Inset the schematic block inside its bounding box by a FIXED
@@ -515,13 +518,10 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       e.bbox[1] >= cropY &&
       e.bbox[3] <= cropY + cropH,
   )
-  const visibleRooms = Object.entries(ROOMS[dest.floor]).filter(
-    ([, room]) =>
-      room.bbox[0] >= cropX &&
-      room.bbox[2] <= cropX + cropW &&
-      room.bbox[1] >= cropY &&
-      room.bbox[3] <= cropY + cropH,
-  )
+  const visibleRooms = Object.entries(ROOMS[dest.floor]).filter(([id, room]) => {
+    const sb = standardRoomBBox(id, room.bbox)
+    return sb[0] >= cropX && sb[2] <= cropX + cropW && sb[1] >= cropY && sb[3] <= cropY + cropH
+  })
   const isDestRoom = (id: string) =>
     !!dest.pathId && id.toUpperCase() === dest.pathId.toUpperCase()
   const subFor = (id: string) =>

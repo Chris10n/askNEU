@@ -122,6 +122,25 @@ export const DISPLAY_CODES: Partial<Record<FloorKey, Record<string, string>>> = 
   '4f': { M230: 'M430', M213: 'M415', M216: 'M418' },
 }
 
+/**
+ * Standard display box for numbered rooms: every regular M### room is
+ * drawn at the same 480x340 plan-unit size, centred on its real plan
+ * position, so rows of classrooms line up pantay. Named/large spaces
+ * (Multimedia, halls, canteen, DISD, Comms...) and tall special rooms
+ * (M121, the west stack) keep their real plan proportions. Routing
+ * targets use this box too, so the destination door marker always sits
+ * on the drawn block's edge.
+ */
+export function standardRoomBBox(id: string, bbox: BBox): BBox {
+  if (!/^(M\d{3}[A-Z]?|M\d{3}A&B|M208 \?)$/.test(id)) return bbox
+  const w = bbox[2] - bbox[0]
+  const h = bbox[3] - bbox[1]
+  if (h > w * 1.3) return bbox
+  const cx = (bbox[0] + bbox[2]) / 2
+  const cy = (bbox[1] + bbox[3]) / 2
+  return [cx - 240, cy - 170, cx + 240, cy + 170]
+}
+
 /** Short occupant names shown under the room code in the schematic map. */
 export const ROOM_NAMES: Record<FloorKey, Record<string, string>> = {
   grd: {
