@@ -139,13 +139,14 @@ export const DISPLAY_CODES: Partial<Record<FloorKey, Record<string, string>>> = 
 const WIDE_NAMED_BLOCKS = new Set(['clinic', 'registrar', 'osas', 'vpaa', 'president', 'hr'])
 export function standardRoomBBox(id: string, bbox: BBox): BBox {
   // Tall narrow named offices (HR, President, Clinic, Registrar, OSAS,
-  // VPAA) are widened to a readable 820-unit width centred on their
-  // real position — their long names label horizontally inside the box
-  // instead of being squeezed/rotated into illegibility. Everything
-  // else keeps its true plan size.
+  // VPAA) are widened to a readable 720-unit width centred on their
+  // real position — wide enough for horizontal labels, narrow enough
+  // that neighbouring widened blocks keep a clear gap (centres of the
+  // HR/President and Clinic/Registrar pairs are ~685 units apart).
+  // Everything else keeps its true plan size.
   if (WIDE_NAMED_BLOCKS.has(id)) {
     const cx = (bbox[0] + bbox[2]) / 2
-    return [cx - 410, bbox[1], cx + 410, bbox[3]]
+    return [cx - 360, bbox[1], cx + 360, bbox[3]]
   }
   return bbox
 }

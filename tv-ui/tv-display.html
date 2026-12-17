@@ -892,11 +892,12 @@ function renderMap(data) {
   if (!dest) { wrap.style.display = "none"; document.getElementById("answerMapFloor").style.display = "none"; answerView.classList.remove("with-map"); return; }
   const meta = FLOOR_META[dest.floor];
   // Real plan sizes preserved, except tall narrow named offices
-  // (HR/President/Clinic/Registrar/OSAS/VPAA) widened to 820 units so
-  // their long names label horizontally at a readable size.
+  // (HR/President/Clinic/Registrar/OSAS/VPAA) widened to 720 units so
+  // their long names label horizontally at a readable size without
+  // neighbouring widened blocks touching.
   const WIDE_NAMED_BLOCKS = new Set(["clinic", "registrar", "osas", "vpaa", "president", "hr"]);
   const stdRoomBBox = (id, bb) => {
-    if (WIDE_NAMED_BLOCKS.has(id)) { const cx = (bb[0] + bb[2]) / 2; return [cx - 410, bb[1], cx + 410, bb[3]]; }
+    if (WIDE_NAMED_BLOCKS.has(id)) { const cx = (bb[0] + bb[2]) / 2; return [cx - 360, bb[1], cx + 360, bb[3]]; }
     return bb;
   };
   let door, destRect = null, destExtraId = null;
