@@ -474,6 +474,8 @@ h1 span { color: var(--green-deep); }
 .fmap-route-shadow { fill: none; stroke: rgba(6,40,28,.2); stroke-width: 46; stroke-linecap: round; stroke-linejoin: round; }
 .fmap-chevron { fill: #fff; stroke: #e85d04; stroke-linejoin: round; }
 .fmap-pill-link { stroke: var(--green-deep); stroke-linecap: round; opacity: .85; }
+.fmap-pill-tail { fill: var(--green-deep); stroke: var(--green-deep); }
+.fmap-dest-caption { font-family: "Segoe UI", Arial, sans-serif; font-weight: 800; fill: #b34700; stroke: #fff; paint-order: stroke; }
 .fmap-pin { fill: #0a8a44; stroke: #fff; }
 .fmap-pin-dot { fill: #fff; }
 .fmap-elev-label { font-family: "Segoe UI", Arial, sans-serif; font-weight: 700; fill: #4a6741; letter-spacing: 0.18em; }
@@ -1037,8 +1039,9 @@ function renderMap(data) {
   const destKey = dest.box ? dest.box[1] : null;
   const blockGeom = (bb) => {
     const w0 = bb[2] - bb[0], h0 = bb[3] - bb[1];
-    const ix0 = bb[0] + w0 * 0.11, iy0 = bb[1] + h0 * 0.14;
-    const ix1 = bb[2] - w0 * 0.11, iy1 = bb[3] - h0 * 0.14;
+    const insetX = Math.min(58, w0 * 0.2), insetY = Math.min(68, h0 * 0.2);
+    const ix0 = bb[0] + insetX, iy0 = bb[1] + insetY;
+    const ix1 = bb[2] - insetX, iy1 = bb[3] - insetY;
     return { ix0, iy0, ix1, iy1, w: ix1 - ix0, h: iy1 - iy0, ccx: (ix0 + ix1) / 2, ccy: (iy0 + iy1) / 2 };
   };
   const blockFaces = (bb, tintKey) => {
@@ -1080,23 +1083,20 @@ function renderMap(data) {
   const shiftPts = (pp, dx, dy) => pp.split(" ").map((p) => { const [x, y] = p.split(",").map(Number); return `${x + dx},${y + dy}`; }).join(" ");
   let chevSvg = "";
   {
-    const chevronSize = Math.round(markerR * 0.95);
-    let total = 0;
-    for (let i = 1; i < routePts.length; i++) total += Math.hypot(routePts[i][0] - routePts[i - 1][0], routePts[i][1] - routePts[i - 1][1]);
-    let walked = 0, nextMark = 560;
-    for (let i = 1; i < routePts.length; i++) {
-      const [ax, ay] = routePts[i - 1], [bx, by] = routePts[i];
-      const segLen = Math.hypot(bx - ax, by - ay);
-      while (segLen > 0 && nextMark < walked + segLen && nextMark < total - 380) {
-        const t = (nextMark - walked) / segLen;
-        const px = ax + (bx - ax) * t, py = ay + (by - ay) * t;
-        const cos = (bx - ax) / segLen, sin = (by - ay) / segLen;
-        const pts2 = [[chevronSize, 0], [-chevronSize * 0.55, -chevronSize * 0.62], [-chevronSize * 0.12, 0], [-chevronSize * 0.55, chevronSize * 0.62]]
-          .map(([lx, ly]) => `${Math.round(px + lx * cos - ly * sin)},${Math.round(py + lx * sin + ly * cos)}`).join(" ");
-        chevSvg += `<polygon points="${pts2}" class="fmap-chevron" stroke-width="${Math.round(chevronSize * 0.18)}"/>`;
-        nextMark += 900;
+    // ONE arrowhead at the route end, pointing into the destination door.
+    const arrowSize = Math.round(markerR * 1.05);
+    if (routePts.length >= 2) {
+      const [ex2, ey2] = routePts[routePts.length - 1];
+      const [px0, py0] = routePts[routePts.length - 2];
+      const segLen = Math.hypot(ex2 - px0, ey2 - py0);
+      if (segLen > 0) {
+        const cos = (ex2 - px0) / segLen, sin = (ey2 - py0) / segLen;
+        const tipX = ex2 - cos * markerR * 1.35, tipY = ey2 - sin * markerR * 1.35;
+        const acx = tipX - cos * arrowSize, acy = tipY - sin * arrowSize;
+        const pts2 = [[arrowSize, 0], [-arrowSize * 0.55, -arrowSize * 0.62], [-arrowSize * 0.12, 0], [-arrowSize * 0.55, arrowSize * 0.62]]
+          .map(([lx, ly]) => `${Math.round(acx + lx * cos - ly * sin)},${Math.round(acy + lx * sin + ly * cos)}`).join(" ");
+        chevSvg = `<polygon points="${pts2}" class="fmap-chevron" stroke-width="${Math.round(arrowSize * 0.18)}"/>`;
       }
-      walked += segLen;
     }
   }
   let roomsSvg = `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" fill="none"/>` +
@@ -1153,13 +1153,16 @@ function renderMap(data) {
     `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${markerR}" class="fmap-pulse"/>` +
     `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${markerR}" class="fmap-marker" stroke-width="${Math.round(markerR * 0.34)}"/>` +
     `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${Math.round(markerR * 0.4)}" class="fmap-marker-dot"/>` +
+    (destRect && destRect[3] + destFont * 1.05 < cy + ch - 8
+      ? `<text x="${Math.max(cx + destFont * 2.4, Math.min(cx + cw - destFont * 2.4, (destRect[0] + destRect[2]) / 2))}" y="${destRect[3] + destFont * 1.05}" text-anchor="middle" class="fmap-dest-caption" stroke-width="${Math.round(destFont * 0.18)}" style="font-size:${Math.round(destFont * 0.62)}px;letter-spacing:0.18em">DESTINATION</text>`
+      : "") +
     (destRect ? "" : `<text x="${labelX}" y="${labelY}" text-anchor="middle" class="fmap-label-dest" style="font-size:${destFont}px">${esc(label)}</text>`) +
     `<circle cx="${startPt[0]}" cy="${startPt[1]}" r="${Math.round(startDotR * 1.55)}" class="fmap-pulse-start" stroke-width="${Math.round(startDotR * 0.22)}"/>` +
     `<polygon points="${startPt[0] - pinHeadR * 0.72},${pinHeadCy + pinHeadR * 0.55} ${startPt[0] + pinHeadR * 0.72},${pinHeadCy + pinHeadR * 0.55} ${startPt[0]},${startPt[1]}" class="fmap-pin" stroke-width="${Math.round(pinHeadR * 0.16)}" stroke-linejoin="round"/>` +
     `<circle cx="${startPt[0]}" cy="${pinHeadCy}" r="${pinHeadR}" class="fmap-pin" stroke-width="${Math.round(pinHeadR * 0.16)}"/>` +
     `<circle cx="${startPt[0]}" cy="${pinHeadCy}" r="${Math.round(pinHeadR * 0.42)}" class="fmap-pin-dot"/>` +
-    (() => { const pcx = pillX + pillW / 2, pcy = pillY + pillH / 2; const ang = Math.atan2(pcy - pinCenter[1], pcx - pinCenter[0]); const fx = pinCenter[0] + Math.cos(ang) * pinHeadR * 1.02, fy = pinCenter[1] + Math.sin(ang) * pinHeadR * 1.02; const tx = Math.max(pillX, Math.min(pillX + pillW, pinCenter[0])), ty = Math.max(pillY, Math.min(pillY + pillH, pinCenter[1])); return `<line x1="${fx}" y1="${fy}" x2="${tx}" y2="${ty}" class="fmap-pill-link" stroke-width="${Math.round(startFont * 0.14)}"/>`; })() +
-    `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="${pillH / 2}" class="fmap-start-pill"/>` +
+    (() => { const pcx = pillX + pillW / 2, pcy = pillY + pillH / 2; const ang = Math.atan2(pcy - pinCenter[1], pcx - pinCenter[0]); const fx = pinCenter[0] + Math.cos(ang) * pinHeadR * 1.02, fy = pinCenter[1] + Math.sin(ang) * pinHeadR * 1.02; const tx = Math.max(pillX, Math.min(pillX + pillW, pinCenter[0])), ty = Math.max(pillY, Math.min(pillY + pillH, pinCenter[1])); const side = tx <= pillX || tx >= pillX + pillW; const b1 = side ? `${tx},${ty - pillH * 0.28}` : `${tx - pillH * 0.5},${ty}`; const b2 = side ? `${tx},${ty + pillH * 0.28}` : `${tx + pillH * 0.5},${ty}`; return `<polygon points="${b1} ${fx},${fy} ${b2}" class="fmap-pill-tail" stroke-width="${Math.round(startFont * 0.14)}" stroke-linejoin="round"/>`; })() +
+    `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="${pillH * 0.32}" class="fmap-start-pill"/>` +
     `<text x="${pillX + pillW / 2}" y="${pillY + pillH * 0.72}" text-anchor="middle" class="fmap-start-text" style="font-size:${pillFont}px">${esc(meta.startLabel)}</text>` +
     `</svg>`;
   document.getElementById("answerMapFloor").style.display = "inline-block";

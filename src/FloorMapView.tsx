@@ -345,14 +345,16 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const [x0, y0, x1, y1] = bbox
     const w = x1 - x0
     const h = y1 - y0
-    // Inset the schematic block inside its bounding box with breathing
-    // room on every side: adjacent rooms (rows of touching blocks, the
-    // M122-M124 stack, overlapping bboxes like M133/M134) must never
-    // sit flush against each other or their labels.
-    const ix0 = x0 + w * 0.11
-    const iy0 = y0 + h * 0.14
-    const ix1 = x1 - w * 0.11
-    const iy1 = y1 - h * 0.14
+    // Inset the schematic block inside its bounding box by a FIXED
+    // plan-unit margin (capped for tiny rooms) so every neighbouring
+    // pair shows the same even gap — pantay rows instead of gaps that
+    // grow/shrink with each room's size.
+    const insetX = Math.min(58, w * 0.2)
+    const insetY = Math.min(68, h * 0.2)
+    const ix0 = x0 + insetX
+    const iy0 = y0 + insetY
+    const ix1 = x1 - insetX
+    const iy1 = y1 - insetY
     const iw = ix1 - ix0
     const ih = iy1 - iy0
     const cx = (ix0 + ix1) / 2
@@ -506,43 +508,38 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       .join(' ')
   const routeShadowPolyline = shiftPts(polyline, 12, 18)
 
-  // Directional chevrons along the walking route (every ~900 plan units,
-  // clear of the start pin and destination marker).
-  const chevronSize = Math.round(markerR * 0.95)
-  const routeChevrons: { x: number; y: number; cos: number; sin: number }[] = []
-  {
-    let total = 0
-    for (let i = 1; i < points.length; i++) {
-      total += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])
-    }
-    let walked = 0
-    let nextMark = 560
-    for (let i = 1; i < points.length; i++) {
-      const [ax, ay] = points[i - 1]
-      const [bx, by] = points[i]
-      const segLen = Math.hypot(bx - ax, by - ay)
-      while (segLen > 0 && nextMark < walked + segLen && nextMark < total - 380) {
-        const t = (nextMark - walked) / segLen
-        routeChevrons.push({
-          x: ax + (bx - ax) * t,
-          y: ay + (by - ay) * t,
-          cos: (bx - ax) / segLen,
-          sin: (by - ay) / segLen,
-        })
-        nextMark += 900
-      }
-      walked += segLen
+  // ONE directional arrowhead at the end of the walking route, pointing
+  // into the destination door (no repeated chevrons, no animated flow —
+  // a single clear arrow, as requested).
+  const arrowSize = Math.round(markerR * 1.05)
+  let arrowPoints: string | null = null
+  if (points.length >= 2) {
+    const [ex, ey] = points[points.length - 1]
+    const [px0, py0] = points[points.length - 2]
+    const segLen = Math.hypot(ex - px0, ey - py0)
+    if (segLen > 0) {
+      const cos = (ex - px0) / segLen
+      const sin = (ey - py0) / segLen
+      const tipX = ex - cos * markerR * 1.35
+      const tipY = ey - sin * markerR * 1.35
+      const acx = tipX - cos * arrowSize
+      const acy = tipY - sin * arrowSize
+      arrowPoints = [
+        [arrowSize, 0],
+        [-arrowSize * 0.55, -arrowSize * 0.62],
+        [-arrowSize * 0.12, 0],
+        [-arrowSize * 0.55, arrowSize * 0.62],
+      ]
+        .map(([lx, ly]) => `${Math.round(acx + lx * cos - ly * sin)},${Math.round(acy + lx * sin + ly * cos)}`)
+        .join(' ')
     }
   }
-  const chevronPoints = (c: { x: number; y: number; cos: number; sin: number }) =>
-    [
-      [chevronSize, 0],
-      [-chevronSize * 0.55, -chevronSize * 0.62],
-      [-chevronSize * 0.12, 0],
-      [-chevronSize * 0.55, chevronSize * 0.62],
-    ]
-      .map(([lx, ly]) => `${Math.round(c.x + lx * c.cos - ly * c.sin)},${Math.round(c.y + lx * c.sin + ly * c.cos)}`)
-      .join(' ')
+
+  // DESTINATION caption under the highlighted block (when it fits).
+  const destCaptionY = destBBox ? destBBox[3] + destFont * 1.05 : 0
+  const destCaptionX = destBBox
+    ? clamp((destBBox[0] + destBBox[2]) / 2, cropX + destFont * 2.4, cropX + cropW - destFont * 2.4)
+    : 0
 
   // Pointer line from the pin head to the nearest edge of the pill.
   const pillCx = startPillX + startPillW / 2
@@ -556,6 +553,17 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     clamp(pinCenter[0], startPillX, startPillX + startPillW),
     clamp(pinCenter[1], startPillY, startPillY + pillH),
   ]
+  // Speech-bubble tail: triangle from the pill edge nearest the pin,
+  // apex on the pin head — the badge reads as attached to the pin even
+  // when it sits in open space a little way off.
+  const onSideEdge = linkTo[0] <= startPillX || linkTo[0] >= startPillX + startPillW
+  const tailBase1: Pt = onSideEdge
+    ? [linkTo[0], linkTo[1] - pillH * 0.28]
+    : [linkTo[0] - pillH * 0.5, linkTo[1]]
+  const tailBase2: Pt = onSideEdge
+    ? [linkTo[0], linkTo[1] + pillH * 0.28]
+    : [linkTo[0] + pillH * 0.5, linkTo[1]]
+  const tailPoints = `${tailBase1[0]},${tailBase1[1]} ${linkFrom[0]},${linkFrom[1]} ${tailBase2[0]},${tailBase2[1]}`
 
   const elevEntry = Object.entries(ROOMS[dest.floor]).find(([id]) => /elevator/i.test(id))
   const elevFont = Math.round(clamp((13 * cropW) / boxW, 58, 150))
@@ -591,14 +599,13 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           <polyline points={routeShadowPolyline} className="tv-map-route-shadow" />
           <polyline points={polyline} className="tv-map-route" />
           <polyline points={polyline} className="tv-map-route-core" />
-          {routeChevrons.map((c, i) => (
+          {arrowPoints && (
             <polygon
-              key={`chev-${i}`}
-              points={chevronPoints(c)}
+              points={arrowPoints}
               className="tv-map-chevron"
-              strokeWidth={Math.round(chevronSize * 0.18)}
+              strokeWidth={Math.round(arrowSize * 0.18)}
             />
-          ))}
+          )}
           {/* Faces pass: extras, then rooms, destination LAST so nothing
               can draw over it. Labels are a separate pass on top. */}
           {visibleExtras
@@ -698,6 +705,18 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
             strokeWidth={Math.round(markerR * 0.34)}
           />
           <circle cx={doorTop[0]} cy={doorTop[1]} r={Math.round(markerR * 0.4)} className="tv-map-marker-dot" />
+          {destBBox && destCaptionY < cropY + cropH - 8 && (
+            <text
+              x={destCaptionX}
+              y={destCaptionY}
+              textAnchor="middle"
+              className="tv-map-dest-caption"
+              strokeWidth={Math.round(destFont * 0.18)}
+              style={{ fontSize: Math.round(destFont * 0.62), letterSpacing: '0.18em' }}
+            >
+              DESTINATION
+            </text>
+          )}
           {!destBBox && (
             <text x={destLabelX} y={destLabelY} textAnchor="middle" className="tv-map-label-dest" style={{ fontSize: destFont }}>
               {shortLabel}
@@ -713,18 +732,11 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           />
           <circle cx={startPt[0]} cy={pinHeadCy} r={pinHeadR} className="tv-map-pin" strokeWidth={Math.round(pinHeadR * 0.16)} />
           <circle cx={startPt[0]} cy={pinHeadCy} r={Math.round(pinHeadR * 0.42)} className="tv-map-pin-dot" />
-          {/* Pointer line from the pin head to the pill edge, so the
-              callout reads as attached to the elevator/lobby point even
-              when it sits in open space a little way off. */}
-          <line
-            x1={linkFrom[0]}
-            y1={linkFrom[1]}
-            x2={linkTo[0]}
-            y2={linkTo[1]}
-            className="tv-map-pill-link"
-            strokeWidth={Math.round(startFont * 0.14)}
-          />
-          <rect x={startPillX} y={startPillY} width={startPillW} height={pillH} rx={pillH / 2} className="tv-map-start-pill" />
+          {/* Speech-bubble tail from the pill edge to the pin head, so
+              the callout reads as attached to the elevator/lobby point
+              even when it sits in open space a little way off. */}
+          <polygon points={tailPoints} className="tv-map-pill-tail" strokeWidth={Math.round(pillFont * 0.14)} strokeLinejoin="round" />
+          <rect x={startPillX} y={startPillY} width={startPillW} height={pillH} rx={pillH * 0.32} className="tv-map-start-pill" />
           <text
             x={startPillX + startPillW / 2}
             y={startPillY + pillH * 0.72}

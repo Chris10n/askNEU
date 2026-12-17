@@ -935,11 +935,19 @@
   stroke-linejoin: round;
 }
 
-/* Pointer line from the location pin head to its callout pill. */
-.tv-map-pill-link {
+/* Speech-bubble tail from the location pin head to its callout pill. */
+.tv-map-pill-tail {
+  fill: var(--green-deep);
   stroke: var(--green-deep);
-  stroke-linecap: round;
-  opacity: 0.85;
+}
+
+/* DESTINATION caption under the highlighted room. */
+.tv-map-dest-caption {
+  font-family: Poppins, 'Segoe UI', Arial, sans-serif;
+  font-weight: 800;
+  fill: #b34700;
+  stroke: #fff;
+  paint-order: stroke;
 }
 
 .tv-map-pin {
