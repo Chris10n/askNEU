@@ -608,6 +608,39 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   // Turns are marked only by the small waypoint ring dots (rendered
   // with the markers below) — no arrowheads, matching the reference.
 
+  // Destination map-pin icon: teardrop head floating just off the door
+  // (behind it along the approach direction, with a small gap from the
+  // block border — never stuck onto the box edge), tip pointing at the
+  // door. Matches the green start pin style, in orange.
+  const destPinHeadR = Math.round(markerR * 1.05)
+  const destPinDir = (() => {
+    const a = points[points.length - 2] ?? doorTop
+    const dx = doorTop[0] - a[0]
+    const dy = doorTop[1] - a[1]
+    const len = Math.hypot(dx, dy) || 1
+    return { cos: dx / len, sin: dy / len }
+  })()
+  const destPinHead: Pt = [
+    doorTop[0] - destPinDir.cos * destPinHeadR * 1.9,
+    doorTop[1] - destPinDir.sin * destPinHeadR * 1.9,
+  ]
+  const destPinTip: Pt = [
+    doorTop[0] - destPinDir.cos * destPinHeadR * 0.12,
+    doorTop[1] - destPinDir.sin * destPinHeadR * 0.12,
+  ]
+  const destPinBaseC: Pt = [
+    destPinHead[0] + destPinDir.cos * destPinHeadR * 0.55,
+    destPinHead[1] + destPinDir.sin * destPinHeadR * 0.55,
+  ]
+  const destPinPerp = { cos: -destPinDir.sin, sin: destPinDir.cos }
+  const destPinPoints = [
+    [destPinBaseC[0] + destPinPerp.cos * destPinHeadR * 0.72, destPinBaseC[1] + destPinPerp.sin * destPinHeadR * 0.72],
+    destPinTip,
+    [destPinBaseC[0] - destPinPerp.cos * destPinHeadR * 0.72, destPinBaseC[1] - destPinPerp.sin * destPinHeadR * 0.72],
+  ]
+    .map(([x, y]) => `${Math.round(x)},${Math.round(y)}`)
+    .join(' ')
+
   // Pointer line from the pin head to the nearest edge of the pill.
   const pillCx = startPillX + startPillW / 2
   const pillCy = startPillY + pillH / 2
@@ -758,16 +791,17 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               strokeWidth={Math.round(markerR * 0.22)}
             />
           ))}
-          {/* Destination ring marker + pulsing ring (on the top face) */}
-          <circle cx={doorTop[0]} cy={doorTop[1]} r={markerR} className="tv-map-pulse" />
-          <circle
-            cx={doorTop[0]}
-            cy={doorTop[1]}
-            r={markerR}
-            className="tv-map-marker"
-            strokeWidth={Math.round(markerR * 0.34)}
+          {/* Destination teardrop pin icon (head floating off the door
+              with a gap from the block border) + soft pulse at the tip. */}
+          <circle cx={doorTop[0]} cy={doorTop[1]} r={Math.round(markerR * 0.65)} className="tv-map-pulse" />
+          <polygon
+            points={destPinPoints}
+            className="tv-map-dest-pin"
+            strokeWidth={Math.round(destPinHeadR * 0.16)}
+            strokeLinejoin="round"
           />
-          <circle cx={doorTop[0]} cy={doorTop[1]} r={Math.round(markerR * 0.4)} className="tv-map-marker-dot" />
+          <circle cx={destPinHead[0]} cy={destPinHead[1]} r={destPinHeadR} className="tv-map-dest-pin" strokeWidth={Math.round(destPinHeadR * 0.16)} />
+          <circle cx={destPinHead[0]} cy={destPinHead[1]} r={Math.round(destPinHeadR * 0.42)} className="tv-map-pin-dot" />
           {destBBox && destCaptionFit && destCaptionY < cropY + cropH - 8 && (
             <text
               x={destCaptionX}

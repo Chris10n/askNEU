@@ -485,6 +485,7 @@ h1 span { color: var(--green-deep); }
 .fmap-pulse-start { fill: none; stroke: #12b76a; transform-box: fill-box; transform-origin: center; animation: fmap-pulse 1.9s ease-out infinite; }
 .fmap-marker { fill: #fff; stroke: #f97316; }
 .fmap-marker-dot { fill: #f97316; }
+.fmap-dest-pin { fill: #f97316; stroke: #fff; }
 .fmap-pulse {
   fill: none; stroke: #e85d04; stroke-width: 26;
   transform-box: fill-box; transform-origin: center;
@@ -1042,6 +1043,21 @@ function renderMap(data) {
       if (better) { bestPillKey = key; pillX = x; pillY = y; pillW = wS; pillH = hS; pillFont = fontS; }
     }
   }
+  const destPinHeadR = Math.round(markerR * 1.05);
+  const destPinDir = (() => {
+    const a = routePts[routePts.length - 2] || doorTop;
+    const dx = doorTop[0] - a[0], dy = doorTop[1] - a[1];
+    const len = Math.hypot(dx, dy) || 1;
+    return { cos: dx / len, sin: dy / len };
+  })();
+  const destPinHead = [doorTop[0] - destPinDir.cos * destPinHeadR * 1.9, doorTop[1] - destPinDir.sin * destPinHeadR * 1.9];
+  const destPinTip = [doorTop[0] - destPinDir.cos * destPinHeadR * 0.12, doorTop[1] - destPinDir.sin * destPinHeadR * 0.12];
+  const destPinBaseC = [destPinHead[0] + destPinDir.cos * destPinHeadR * 0.55, destPinHead[1] + destPinDir.sin * destPinHeadR * 0.55];
+  const destPinPoints = [
+    [destPinBaseC[0] - destPinDir.sin * destPinHeadR * 0.72, destPinBaseC[1] + destPinDir.cos * destPinHeadR * 0.72],
+    destPinTip,
+    [destPinBaseC[0] + destPinDir.sin * destPinHeadR * 0.72, destPinBaseC[1] - destPinDir.cos * destPinHeadR * 0.72],
+  ].map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(" ");
   const labelHalf = label.length * destFont * 0.37;
   const labelX = Math.max(cx + labelHalf, Math.min(cx + cw - labelHalf, doorTop[0]));
   const labelY = Math.max(cy + destFont * 1.25, Math.min(cy + ch - destFont * 0.45, doorTop[1] > 1400 ? doorTop[1] - destFont * 0.85 : doorTop[1] + destFont * 1.3));
@@ -1160,9 +1176,10 @@ function renderMap(data) {
     `<svg viewBox="${cx} ${cy} ${cw} ${ch}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
     roomsSvg + corrSvg + labelParts.join("") +
     routePts.slice(1, -1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${Math.round(markerR * 0.42)}" class="fmap-waypoint" stroke-width="${Math.round(markerR * 0.22)}"/>`).join("") +
-    `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${markerR}" class="fmap-pulse"/>` +
-    `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${markerR}" class="fmap-marker" stroke-width="${Math.round(markerR * 0.34)}"/>` +
-    `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${Math.round(markerR * 0.4)}" class="fmap-marker-dot"/>` +
+    `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${Math.round(markerR * 0.65)}" class="fmap-pulse"/>` +
+    `<polygon points="${destPinPoints}" class="fmap-dest-pin" stroke-width="${Math.round(destPinHeadR * 0.16)}" stroke-linejoin="round"/>` +
+    `<circle cx="${destPinHead[0]}" cy="${destPinHead[1]}" r="${destPinHeadR}" class="fmap-dest-pin" stroke-width="${Math.round(destPinHeadR * 0.16)}"/>` +
+    `<circle cx="${destPinHead[0]}" cy="${destPinHead[1]}" r="${Math.round(destPinHeadR * 0.42)}" class="fmap-pin-dot"/>` +
     (destRect && destRect[3] + destFont * 1.05 < cy + ch - 8 && (() => {
         const capFont = destFont * 0.62, capW = 11 * capFont * 0.8;
         const capX = Math.max(cx + destFont * 2.4, Math.min(cx + cw - destFont * 2.4, (destRect[0] + destRect[2]) / 2));

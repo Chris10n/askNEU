@@ -959,6 +959,12 @@
   fill: #fff;
 }
 
+/* Orange destination pin icon (teardrop), matching the green start pin. */
+.tv-map-dest-pin {
+  fill: #f97316;
+  stroke: #fff;
+}
+
 .tv-map-elev-label {
   font-family: Poppins, 'Segoe UI', Arial, sans-serif;
   font-weight: 700;
