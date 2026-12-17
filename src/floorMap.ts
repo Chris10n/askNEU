@@ -137,12 +137,19 @@ export const ROOM_NAMES: Record<FloorKey, Record<string, string>> = {
   '2f': {
     M201: 'NSTP Office',
     M202: 'Cashier',
+    M213: 'Guidance Director’s Office',
     M214: 'Guidance Center (GCC)',
     M216: 'Record Section',
     M228: 'Accounting Office',
-    M230: 'Auditing Office',
+    M231: 'Auditing Office',
   },
-  '3f': { M226: 'CAS Dean’s Office', M203: 'Academic Inquiries' },
+  '3f': {
+    M214: 'University Minister’s Office',
+    M215: 'VP Administration Office',
+    M203: 'Academic Inquiries',
+    M226: 'CAS Dean’s Office',
+    M227: 'CAS Coordinator’s Office',
+  },
   '4f': { M213: 'CICS Dean’s Office', M216: 'CCR Dean’s Office', M230: 'OSD Office' },
 }
 
@@ -172,32 +179,59 @@ export type ExtraBlock = {
  * correct them here if the plans change.
  */
 export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
+  // Block rectangles below are the actual tan-face fragments from the
+  // architects' SVGs (audited floor by floor), not estimates. Where the
+  // plan itself carries no occupant label, the block keeps its plan
+  // affinity code (e.g. the east-far M226 complex).
   grd: [
-    { id: 'quadrangle', label: 'Quadrangle', bbox: [1850, 2820, 4380, 3720], tint: 'grey' },
+    { id: 'quadrangle', label: 'Quadrangle', bbox: [2150, 2820, 4380, 3720], tint: 'grey' },
     // Far-west comfort rooms: fragments of the M112 path in the source
     // SVG (Male Restroom NW by Building Admin, Female Restroom SW by the
     // Bookstore) — they have no room IDs of their own in the plan file.
     { id: 'CR M NW', label: 'CR', bbox: [1606, 2044, 1826, 2333], tint: 'bluegrey' },
     { id: 'CR F W', label: 'CR', bbox: [1420, 4024, 1652, 4334], tint: 'bluegrey' },
+    // Canteen's north annex strip (Canteen4/Canteen5 fragments).
+    { id: 'canteen-north', label: 'Canteen', bbox: [4377, 2139, 5656, 2468], tint: 'bluegrey' },
+    // Second fragments of split rooms (M131 south, M124 west+south, M125 east).
+    { id: 'M131S', label: 'M131', bbox: [1259, 3278, 2039, 3730], tint: 'pink' },
+    { id: 'M124W', label: 'M124', bbox: [5749, 2785, 6313, 3694], tint: 'pink' },
+    { id: 'M124S', label: 'M124', bbox: [6400, 3541, 6783, 3726], tint: 'pink' },
+    { id: 'M125E', label: 'M125', bbox: [5272, 4871, 5691, 5453], tint: 'pink' },
   ],
   '2f': [
     { id: 'multipurpose', label: 'NEU Multi-purpose Hall', bbox: [350, 2450, 1400, 3900], tint: 'grey' },
     { id: 'clinic', label: 'Clinic M235', bbox: [4443, 2397, 4878, 3058], tint: 'pink' },
-    { id: 'registrar', label: 'Registrar’s Office', bbox: [5125, 2820, 5570, 3371], tint: 'pink' },
-    { id: 'nursing', label: 'College of Nursing Faculty', bbox: [8201, 2561, 9104, 3652], tint: 'mint' },
+    // Admission/ASFAO block directly below the Clinic (plan label).
+    { id: 'admission-2f', label: 'Admission/ASFAO', bbox: [4440, 3058, 4879, 3371], tint: 'pink' },
+    // Registrar's Office: top + bottom fragments form one tall block.
+    { id: 'registrar', label: 'Registrar’s Office', bbox: [5122, 2559, 5570, 3371], tint: 'pink' },
+    { id: 'nursing', label: 'College of Nursing Faculty', bbox: [8201, 2561, 9629, 3652], tint: 'mint' },
     // Unlabeled inner-court wing blocks on the plan (east court): the
     // staff FAQ places the science/academic laboratory rooms "along the
     // inner court wings" on the 2nd Floor, so this estimates that area.
     { id: 'science-labs', label: 'Science & Academic Laboratories', bbox: [6296, 2549, 7386, 3665], tint: 'mint' },
+    { id: 'M221SW', label: 'M221', bbox: [1079, 3998, 1310, 4343], tint: 'grey' },
   ],
   '3f': [
-    { id: 'multimedia', label: 'Multimedia Office', bbox: [6500, 2750, 7300, 3350], tint: 'mint' },
-    { id: 'president', label: 'University President’s Office', bbox: [5050, 3050, 5450, 3550], tint: 'grey' },
-    { id: 'hr', label: 'Human Resources', bbox: [4400, 2700, 4850, 3200], tint: 'grey' },
+    { id: 'multimedia', label: 'Multimedia Office', bbox: [6281, 2854, 7315, 3398], tint: 'mint' },
+    { id: 'east-inner-3f', label: 'M230', bbox: [6307, 3398, 7371, 3966], tint: 'grey' },
+    { id: 'president', label: 'University President’s Office', bbox: [5108, 2863, 5557, 3674], tint: 'grey' },
+    { id: 'hr', label: 'Human Resources Department', bbox: [4431, 2701, 4866, 3361], tint: 'grey' },
+    { id: 'center-south-3f', label: 'M230', bbox: [4428, 3361, 4867, 3674], tint: 'grey' },
+    { id: 'east-far-3f', label: 'M226', bbox: [8183, 2701, 9634, 4116], tint: 'grey' },
+    { id: 'west-hall-3f', label: 'M207B', bbox: [367, 2567, 1520, 4115], tint: 'grey' },
+    { id: 'pe-dept-3f', label: 'PE Department', bbox: [763, 2567, 1302, 2722], tint: 'pink' },
+    { id: 'M221SW3', label: 'M221', bbox: [1071, 4300, 1304, 4640], tint: 'grey' },
   ],
   '4f': [
-    { id: 'gymnasium', label: 'NEU Gymnasium', bbox: [300, 2400, 1400, 4000], tint: 'grey' },
-    { id: 'osas', label: 'OSAS/CSC 434', bbox: [4400, 3200, 4850, 3650], tint: 'pink' },
+    { id: 'gymnasium', label: 'NEU Gymnasium', bbox: [364, 2593, 1518, 4143], tint: 'grey' },
+    // VP Student Affairs and Services block (plan label) — OSAS/CSC home.
+    { id: 'osas', label: 'OSAS/CSC 434', bbox: [4431, 2728, 4866, 3388], tint: 'pink' },
+    { id: 'vpaa', label: 'VP Academic Affairs', bbox: [4426, 3388, 4868, 3921], tint: 'grey' },
+    { id: 'center-east-4f', label: 'M230', bbox: [5109, 2890, 5563, 3921], tint: 'grey' },
+    { id: 'east-inner-4f', label: 'M230', bbox: [6282, 2880, 7373, 3994], tint: 'grey' },
+    { id: 'east-far-4f', label: 'M226', bbox: [8186, 2728, 9639, 4160], tint: 'grey' },
+    { id: 'M221SW4', label: 'M221', bbox: [1069, 4328, 1301, 4671], tint: 'grey' },
   ],
 }
 
@@ -265,14 +299,16 @@ const NAMED: NamedDest[] = [
   { keys: ['record section'], floor: '2f', label: 'College Registrar Record Section', pathId: 'M216', code: 'M216' },
   { keys: ['accounting'], floor: '2f', label: 'Accounting Office', pathId: 'M228', code: 'M228' },
   { keys: ['registrar'], floor: '2f', label: 'Registrar’s Office', pin: [5200, 2980] },
-  { keys: ['auditing', 'internal audit'], floor: '2f', label: 'Auditing Office', pathId: 'M230', code: 'M230' },
+  // The plan labels "Auditing Office" over the M231 block (the FAQ's
+  // Rooms M230–M231 pair); route to the labeled block.
+  { keys: ['auditing', 'internal audit'], floor: '2f', label: 'Auditing Office', pathId: 'M231', code: 'M231' },
   { keys: ['cashier'], floor: '2f', label: 'Cashier', pathId: 'M202', code: '202' },
   { keys: ['nstp', 'national service training'], floor: '2f', label: 'NSTP Office', pathId: 'M201', code: '201' },
   { keys: ['guidance', 'counseling', 'gcc'], floor: '2f', label: 'Guidance and Counseling Center', pathId: 'M214', code: 'M214' },
   { keys: ['multi-purpose', 'multipurpose'], floor: '2f', label: 'NEU Multi-purpose Hall', pin: [1050, 3200] },
   { keys: ['nursing'], floor: '2f', label: 'College of Nursing Faculty', pin: [8400, 3300] },
   // 3rd floor
-  { keys: ['multimedia'], floor: '3f', label: 'Multimedia Office', code: '335', pin: [6900, 3050] },
+  { keys: ['multimedia'], floor: '3f', label: 'Multimedia Office', code: '335', pin: [6600, 3125] },
   { keys: ['college of arts and sciences', 'cas dean'], floor: '3f', label: 'CAS Dean’s Office', pathId: 'M226', code: 'M325' },
   { keys: ['academic inquiries'], floor: '3f', label: 'Academic Inquiries', pathId: 'M203', code: 'M303' },
   { keys: ['president'], floor: '3f', label: 'University President’s Office', pin: [5265, 3300] },
@@ -287,8 +323,8 @@ const NAMED: NamedDest[] = [
   // block (the 'gymnasium' extra covering that footprint).
   { keys: ['university hall'], floor: '4f', label: 'University Hall', pin: [950, 3350] },
   { keys: ['osd', 'student discipline'], floor: '4f', label: 'OSD Office', pathId: 'M230', code: '430' },
-  { keys: ['osas', 'student affairs'], floor: '4f', label: 'OSAS Office', code: '434', pin: [4620, 3420] },
-  { keys: ['central student council', 'csc'], floor: '4f', label: 'Central Student Council', code: 'M434', pin: [4620, 3420] },
+  { keys: ['osas', 'student affairs'], floor: '4f', label: 'OSAS Office', code: '434', pin: [4648, 3058] },
+  { keys: ['central student council', 'csc'], floor: '4f', label: 'Central Student Council', code: 'M434', pin: [4648, 3058] },
   { keys: ['informatics and computing', 'cics'], floor: '4f', label: 'CICS Dean’s Office', pathId: 'M213', code: 'M415' },
   { keys: ['criminology', 'ccr'], floor: '4f', label: 'CCR Dean’s Office', pathId: 'M216', code: 'M418' },
   // Restrooms are handled floor-generically in findMapDestination below

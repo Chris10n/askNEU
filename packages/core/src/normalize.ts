@@ -123,9 +123,9 @@ export const CAMPUS_DIRECTORY: Record<string, DirectoryEntry> = {
   GCC: office('Guidance and Counseling Center'),
   OSAS: office('Office of Student Affairs and Services'),
   CSC: office('Central Student Council'),
-  // Expansion from the map alias table ('student discipline'); the FAQ
-  // office record itself only spells out "OSD Office".
-  OSD: office('Office of Student Discipline', 'medium'),
+  // Verified against the 4F plan label "Office of the Student
+  // Discipline Office" over the M230 block (displayed as M430).
+  OSD: office('Office of Student Discipline'),
   DISD: office('Digital Infrastructure & Service Department'),
   NSTP: office('National Service Training Program'),
   HR: {

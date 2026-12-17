@@ -750,8 +750,8 @@ const FLOOR_BOXES = {"grd":{"M134":[806,3276,385,604],"M133":[420,3276,450,604],
 const NAMED_PINS = [
   { keys: ["clinic"], floor: "2f", label: "University Clinic", code: "M235", pin: [4750, 2880] },
   { keys: ["registrar"], floor: "2f", label: "Registrar’s Office", pin: [5200, 2980] },
-  { keys: ["multimedia"], floor: "3f", label: "Multimedia Office", code: "335", pin: [6900, 3050] },
-  { keys: ["auditing", "internal audit"], floor: "2f", label: "Auditing Office", code: "M230", box: ["2f", "M230"] },
+  { keys: ["multimedia"], floor: "3f", label: "Multimedia Office", code: "335", pin: [6600, 3125] },
+  { keys: ["auditing", "internal audit"], floor: "2f", label: "Auditing Office", code: "M231", box: ["2f", "M231"] },
   { keys: ["computer laboratories", "computer labs"], floor: "4f", label: "Computer Laboratories", box: ["4f", "M213"] },
   { keys: ["science & academic laboratories", "laboratory rooms", "physics lab", "232a"], floor: "2f", label: "Science & Academic Laboratories", pin: [6841, 3107] },
   { keys: ["gymnasium", "badminton", "basketball", "sports facilities"], floor: "4f", label: "NEU Gymnasium", pin: [950, 3350] },
@@ -805,25 +805,43 @@ function doorRoute(meta, door) {
 }
 const FLOOR_EXTRAS = {
   grd: [
-    { id: "quadrangle", label: "Quadrangle", bbox: [1850, 2820, 4380, 3720], tint: "grey" },
+    { id: "quadrangle", label: "Quadrangle", bbox: [2150, 2820, 4380, 3720], tint: "grey" },
     { id: "CR M NW", label: "CR", bbox: [1606, 2044, 1826, 2333], tint: "bluegrey" },
-    { id: "CR F W", label: "CR", bbox: [1420, 4024, 1652, 4334], tint: "bluegrey" }
+    { id: "CR F W", label: "CR", bbox: [1420, 4024, 1652, 4334], tint: "bluegrey" },
+    { id: "canteen-north", label: "Canteen", bbox: [4377, 2139, 5656, 2468], tint: "bluegrey" },
+    { id: "M131S", label: "M131", bbox: [1259, 3278, 2039, 3730], tint: "pink" },
+    { id: "M124W", label: "M124", bbox: [5749, 2785, 6313, 3694], tint: "pink" },
+    { id: "M124S", label: "M124", bbox: [6400, 3541, 6783, 3726], tint: "pink" },
+    { id: "M125E", label: "M125", bbox: [5272, 4871, 5691, 5453], tint: "pink" }
   ],
   "2f": [
     { id: "multipurpose", label: "NEU Multi-purpose Hall", bbox: [350, 2450, 1400, 3900], tint: "grey" },
     { id: "clinic", label: "Clinic M235", bbox: [4443, 2397, 4878, 3058], tint: "pink" },
-    { id: "registrar", label: "Registrar’s Office", bbox: [5125, 2820, 5570, 3371], tint: "pink" },
-    { id: "nursing", label: "College of Nursing Faculty", bbox: [8201, 2561, 9104, 3652], tint: "mint" },
-    { id: "science-labs", label: "Science & Academic Laboratories", bbox: [6296, 2549, 7386, 3665], tint: "mint" }
+    { id: "admission-2f", label: "Admission/ASFAO", bbox: [4440, 3058, 4879, 3371], tint: "pink" },
+    { id: "registrar", label: "Registrar’s Office", bbox: [5122, 2559, 5570, 3371], tint: "pink" },
+    { id: "nursing", label: "College of Nursing Faculty", bbox: [8201, 2561, 9629, 3652], tint: "mint" },
+    { id: "science-labs", label: "Science & Academic Laboratories", bbox: [6296, 2549, 7386, 3665], tint: "mint" },
+    { id: "M221SW", label: "M221", bbox: [1079, 3998, 1310, 4343], tint: "grey" }
   ],
   "3f": [
-    { id: "multimedia", label: "Multimedia Office", bbox: [6500, 2750, 7300, 3350], tint: "mint" },
-    { id: "president", label: "University President’s Office", bbox: [5050, 3050, 5450, 3550], tint: "grey" },
-    { id: "hr", label: "Human Resources", bbox: [4400, 2700, 4850, 3200], tint: "grey" }
+    { id: "multimedia", label: "Multimedia Office", bbox: [6281, 2854, 7315, 3398], tint: "mint" },
+    { id: "east-inner-3f", label: "M230", bbox: [6307, 3398, 7371, 3966], tint: "grey" },
+    { id: "president", label: "University President’s Office", bbox: [5108, 2863, 5557, 3674], tint: "grey" },
+    { id: "hr", label: "Human Resources Department", bbox: [4431, 2701, 4866, 3361], tint: "grey" },
+    { id: "center-south-3f", label: "M230", bbox: [4428, 3361, 4867, 3674], tint: "grey" },
+    { id: "east-far-3f", label: "M226", bbox: [8183, 2701, 9634, 4116], tint: "grey" },
+    { id: "west-hall-3f", label: "M207B", bbox: [367, 2567, 1520, 4115], tint: "grey" },
+    { id: "pe-dept-3f", label: "PE Department", bbox: [763, 2567, 1302, 2722], tint: "pink" },
+    { id: "M221SW3", label: "M221", bbox: [1071, 4300, 1304, 4640], tint: "grey" }
   ],
   "4f": [
-    { id: "gymnasium", label: "NEU Gymnasium", bbox: [300, 2400, 1400, 4000], tint: "grey" },
-    { id: "osas", label: "OSAS/CSC 434", bbox: [4400, 3200, 4850, 3650], tint: "pink" }
+    { id: "gymnasium", label: "NEU Gymnasium", bbox: [364, 2593, 1518, 4143], tint: "grey" },
+    { id: "osas", label: "OSAS/CSC 434", bbox: [4431, 2728, 4866, 3388], tint: "pink" },
+    { id: "vpaa", label: "VP Academic Affairs", bbox: [4426, 3388, 4868, 3921], tint: "grey" },
+    { id: "center-east-4f", label: "M230", bbox: [5109, 2890, 5563, 3921], tint: "grey" },
+    { id: "east-inner-4f", label: "M230", bbox: [6282, 2880, 7373, 3994], tint: "grey" },
+    { id: "east-far-4f", label: "M226", bbox: [8186, 2728, 9639, 4160], tint: "grey" },
+    { id: "M221SW4", label: "M221", bbox: [1069, 4328, 1301, 4671], tint: "grey" }
   ]
 };
 const DISPLAY_CODES = {
@@ -832,8 +850,8 @@ const DISPLAY_CODES = {
 };
 const ROOM_NAMES = {
   grd: { M106: "Admission Office", M112: "NEU Bookstore", M123: "CEA Dean’s Office", M128: "COC Dean’s Office", Canteen: "Canteen", DISD: "DISD", Comms: "Comms Office", M125: "Safety Officer" },
-  "2f": { M201: "NSTP Office", M202: "Cashier", M214: "Guidance Center (GCC)", M216: "Record Section", M228: "Accounting Office", M230: "Auditing Office" },
-  "3f": { M226: "CAS Dean’s Office", M203: "Academic Inquiries" },
+  "2f": { M201: "NSTP Office", M202: "Cashier", M213: "Guidance Director’s Office", M214: "Guidance Center (GCC)", M216: "Record Section", M228: "Accounting Office", M231: "Auditing Office" },
+  "3f": { M214: "University Minister’s Office", M215: "VP Administration Office", M203: "Academic Inquiries", M226: "CAS Dean’s Office", M227: "CAS Coordinator’s Office" },
   "4f": { M213: "CICS Dean’s Office", M216: "CCR Dean’s Office", M230: "OSD Office" }
 };
 const TINTS = {
