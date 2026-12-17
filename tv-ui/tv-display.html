@@ -406,19 +406,20 @@ h1 span { color: var(--green-deep); }
 
 /* Floor-map navigation (shown when the answer is about a room). */
 .fmap-wrap { padding: 12px clamp(24px, 3vw, 42px) clamp(24px, 3vw, 42px); }
-/* Full-width map mode: card widens to the page, caption becomes a
-   compact two-column strip (title left, text/steps right). */
-.answer-card.with-map { width: min(100%, 1600px); }
-.answer-card.with-map .answer-body { grid-template-columns: 1fr; padding-bottom: 10px; background: linear-gradient(180deg, #f4faf1, #eef6e9); border-top: 1.5px solid rgba(4,108,58,.14); }
-.answer-card.with-map .steps li { align-items: center; background: #fff; border: 1.5px solid rgba(232,93,4,.35); border-radius: 999px; padding: 6px 16px 6px 7px; width: fit-content; max-width: 100%; }
+/* Side-by-side map mode: header on top, text panel left (~35%),
+   map right (~65%) filling the width — no stacked caption strip. */
+.answer-card.with-map { width: min(100%, 1600px); display: grid !important; grid-template-columns: 35% 1fr; column-gap: 16px; padding: 0 18px 16px; }
+.answer-card.with-map .answer-head { grid-column: 1 / -1; margin: 0 -18px; }
+.answer-card.with-map .answer-body { grid-column: 1; grid-template-columns: 1fr; align-items: start; padding: 22px; background: linear-gradient(180deg, #f4faf1, #eef6e9); border: 1.5px solid rgba(4,108,58,.14); border-radius: 18px; }
+.answer-card.with-map .steps li { align-items: center; background: #fff; border: 1.5px solid rgba(232,93,4,.35); border-radius: 18px; padding: 8px 14px 8px 8px; width: 100%; }
 .answer-card.with-map .steps b { background: #e85d04; }
 .answer-card.with-map .answer-icon { display: none; }
-.answer-card.with-map .answer-content { display: grid; grid-template-columns: 36% 1fr; column-gap: 20px; align-items: start; text-align: left; }
-.answer-card.with-map #answerTitle { grid-column: 1; }
-.answer-card.with-map #answerText, .answer-card.with-map #answerSteps { grid-column: 2; }
+.answer-card.with-map .answer-content { display: block; text-align: left; }
+.answer-card.with-map .fmap-wrap { grid-column: 2; padding: 12px 0 0; min-width: 0; }
 @media (max-width: 760px) {
-  .answer-card.with-map .answer-content { grid-template-columns: 1fr; }
-  .answer-card.with-map #answerText, .answer-card.with-map #answerSteps { grid-column: 1; }
+  .answer-card.with-map { grid-template-columns: 1fr; }
+  .answer-card.with-map .answer-body { grid-column: 1; }
+  .answer-card.with-map .fmap-wrap { grid-column: 1; }
 }
 @media (max-height: 820px) {
   .answer-head { padding-top: 12px; padding-bottom: 12px; }
@@ -882,6 +883,8 @@ function renderMap(data) {
   if (destRect) zpts.push([destRect[0], destRect[1]], [destRect[2], destRect[3]]);
   let zx0 = Math.min(...zpts.map((p) => p[0])), zx1 = Math.max(...zpts.map((p) => p[0]));
   let zy0 = Math.min(...zpts.map((p) => p[1])), zy1 = Math.max(...zpts.map((p) => p[1]));
+  const routeCx = (zx0 + zx1) / 2, routeCy = (zy0 + zy1) / 2;
+  const routeSpanW = zx1 - zx0, routeSpanH = zy1 - zy0;
   const padX = Math.max(1000, (zx1 - zx0) * 0.3), padY = Math.max(800, (zy1 - zy0) * 0.32);
   zx0 -= padX; zx1 += padX; zy0 -= padY; zy1 += padY;
   if (zx1 - zx0 < 4200) { const c = (zx0 + zx1) / 2; zx0 = c - 2100; zx1 = c + 2100; }
@@ -890,13 +893,6 @@ function renderMap(data) {
   let cx = Math.max(fx, Math.min(fx + fw - zw, zx0));
   let cy = Math.max(fy, Math.min(fy + fh - zh, zy0));
   let zx1b = cx + zw, zy1b = cy + zh;
-  // Minimum 2.6 aspect BEFORE the no-slice expansion below.
-  if (zw / zh < 2.6) {
-    const nw = Math.min(zh * 2.6, fw);
-    cx = Math.max(fx, Math.min(fx + fw - nw, cx + zw / 2 - nw / 2));
-    zw = nw;
-    zx1b = cx + zw;
-  }
   // Polish: grow the frame to fully include any room it partially cuts.
   const allRects = [
     ...Object.values(FLOOR_BOXES[dest.floor] || {}).map((b) => [b[0], b[1], b[0] + b[2], b[1] + b[3]]),
@@ -913,6 +909,22 @@ function renderMap(data) {
     cx = Math.max(fx, Math.min(fx + fw - zw, cx));
     cy = Math.max(fy, Math.min(fy + fh - zh, cy));
     zx1b = cx + zw; zy1b = cy + zh;
+  }
+  // Frame to the side-by-side panel aspect AFTER the expansion above
+  // (which re-widens to the whole floor): zoom-crop to the exact
+  // aspect around the route centre (never narrower than the route
+  // span) so the plan fills the right cell instead of letterboxing.
+  const targetAspect = 1.7;
+  if (zw / zh > targetAspect) {
+    const nw = Math.min(Math.max(zh * targetAspect, routeSpanW), fw);
+    cx = Math.max(fx, Math.min(fx + fw - nw, routeCx - nw / 2));
+    zw = nw;
+    zx1b = cx + zw;
+  } else if (zw / zh < targetAspect) {
+    const nh = Math.min(Math.max(zw / targetAspect, routeSpanH), fh);
+    cy = Math.max(fy, Math.min(fy + fh - nh, routeCy - nh / 2));
+    zh = nh;
+    zy1b = cy + zh;
   }
   // Safety pad so nothing touches the frame edges.
   cx = Math.max(fx, cx - 220); cy = Math.max(fy, cy - 220);

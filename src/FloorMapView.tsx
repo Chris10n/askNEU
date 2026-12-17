@@ -68,6 +68,12 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
 
   const shortLabel = dest.roomCode ? `Room ${dest.roomCode}` : dest.label
 
+  // Aspect of the offered panel (measured by the sizer below). The crop
+  // is framed to this aspect so the plan fills the side-by-side map
+  // cell instead of letterboxing inside it. Default suits the ~35/65
+  // TV split until the first measurement lands.
+  const [boxAspect, setBoxAspect] = useState(1.7)
+
   // Zoom crop ("malapitan"): frame just the route (start → corridors →
   // destination) with padding, clamped to the plan's drawing area.
   const [cropX, cropY, cropW, cropH] = (() => {
@@ -80,6 +86,10 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     let zx1 = Math.max(...pts.map((p) => p[0]))
     let zy0 = Math.min(...pts.map((p) => p[1]))
     let zy1 = Math.max(...pts.map((p) => p[1]))
+    const routeCx = (zx0 + zx1) / 2
+    const routeCy = (zy0 + zy1) / 2
+    const routeSpanW = zx1 - zx0
+    const routeSpanH = zy1 - zy0
     const padX = Math.max(1000, (zx1 - zx0) * 0.3)
     const padY = Math.max(800, (zy1 - zy0) * 0.32)
     zx0 -= padX
@@ -104,16 +114,6 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     zy0 = clamp(zy0, fy, fy + fh - h)
     zx1 = zx0 + w
     zy1 = zy0 + h
-    // Enforce a minimum 2.6 aspect BEFORE the no-slice expansion below,
-    // otherwise widening would shift the frame and slice rooms again.
-    // A wide frame fills a TV's width instead of letterboxing tall
-    // route crops into a narrow strip with empty sides.
-    if (w / h < 2.6) {
-      const nw = Math.min(h * 2.6, fw)
-      zx0 = clamp(zx0 + w / 2 - nw / 2, fx, fx + fw - nw)
-      w = nw
-      zx1 = zx0 + w
-    }
     // Polish: never slice through a room block at the crop edge — grow
     // the frame to fully include any rect it partially cuts (bounded
     // passes to avoid cascading across the whole floor, then re-clamp).
@@ -137,6 +137,26 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       zx1 = zx0 + w
       zy1 = zy0 + h
     }
+    // Frame the crop to the panel's aspect AFTER the no-slice
+    // expansion (which otherwise re-widens the frame to the whole
+    // floor). The plan area itself is much wider than tall, so
+    // growing the frame can never fill a taller side-by-side cell —
+    // instead zoom-crop to the exact panel aspect around the route
+    // centre (never narrower than the route span itself). Rooms
+    // outside the tighter frame are simply not drawn (the visibility
+    // filter only renders fully-inside blocks), so nothing is sliced.
+    const targetAspect = clamp(boxAspect || 1.7, 1.25, 3.2)
+    if (w / h > targetAspect) {
+      const nw = Math.min(Math.max(h * targetAspect, routeSpanW), fw)
+      zx0 = clamp(routeCx - nw / 2, fx, fx + fw - nw)
+      w = nw
+      zx1 = zx0 + w
+    } else if (w / h < targetAspect) {
+      const nh = Math.min(Math.max(w / targetAspect, routeSpanH), fh)
+      zy0 = clamp(routeCy - nh / 2, fy, fy + fh - nh)
+      h = nh
+      zy1 = zy0 + h
+    }
     // Safety pad so nothing (markers, pill, labels) touches the frame.
     zx0 = Math.max(fx, zx0 - 220)
     zy0 = Math.max(fy, zy0 - 220)
@@ -156,6 +176,8 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const fit = () => {
       const r = el.getBoundingClientRect()
       if (r.width < 10 || r.height < 10) return
+      const offered = r.width / r.height
+      setBoxAspect((prev) => (Math.abs(prev - offered) > 0.02 ? offered : prev))
       const ar = cropW / cropH
       let w = r.width
       let h = w / ar

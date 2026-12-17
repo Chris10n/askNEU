@@ -678,48 +678,45 @@
   background: linear-gradient(180deg, #eef6e9 0%, #f7fbf2 55%, #edf5e7 100%);
 }
 
-/* Map-first layout: header, then the map filling all remaining stage
-   height, then a compact caption (title/text/steps) at the bottom.
-   DOM order is head/body/map; flex order puts the map in the middle. */
+/* Side-by-side map layout: header spans the top, then the question /
+   answer / steps panel on the left (~35%) and the navigation map on
+   the right (~65%), both filling the remaining card height so the
+   plan is as large as the screen allows with no dead whitespace.
+   DOM order is head/body/map; grid placement puts body left, map right. */
 .tv-card--with-map {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(300px, 35%) 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: clamp(14px, 1.8vw, 24px);
   height: 100%;
   max-height: 100%;
-  /* Full-screen map mode: the card takes the whole stage so the plan
-     is as large as the TV allows; the answer becomes a compact caption
-     strip at the bottom (see .tv-card-content grid below). */
   width: 100%;
+  padding: 0 clamp(14px, 2vw, 28px) clamp(12px, 1.6vw, 24px);
 }
 
 .tv-card--with-map .tv-card-content {
-  display: grid;
-  grid-template-columns: minmax(230px, 36%) 1fr;
-  column-gap: 20px;
-  align-items: start;
+  display: block;
+  width: 100%;
+  /* Center the text block in the tall left panel when it is short;
+     auto margins collapse to top-aligned when content overflows. */
+  margin: auto 0;
 }
 
-.tv-card--with-map .tv-card-content h3 {
-  grid-column: 1;
-}
-
-.tv-card--with-map .tv-card-content .tv-card-text,
-.tv-card--with-map .tv-card-content .tv-steps {
-  grid-column: 2;
-}
-
+/* Narrow/portrait panels: stack the text panel above the map again. */
 @media (max-width: 900px) {
-  .tv-card--with-map .tv-card-content {
+  .tv-card--with-map {
     grid-template-columns: 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr);
   }
 
-  .tv-card--with-map .tv-card-content::before {
-    display: none;
-  }
-
-  .tv-card--with-map .tv-card-content .tv-card-text,
-  .tv-card--with-map .tv-card-content .tv-steps {
+  .tv-card--with-map .tv-card-body {
     grid-column: 1;
+    grid-row: 2;
+  }
+
+  .tv-card--with-map .tv-map-wrap {
+    grid-column: 1;
+    grid-row: 3;
   }
 }
 
@@ -735,51 +732,45 @@
 }
 
 .tv-card--with-map .tv-card-head {
-  order: 1;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  /* Bleed the green header edge-to-edge over the card padding. */
+  margin-left: calc(-1 * clamp(14px, 2vw, 28px));
+  margin-right: calc(-1 * clamp(14px, 2vw, 28px));
 }
 
 .tv-card--with-map .tv-map-wrap {
-  order: 2;
-  flex: 1 1 auto;
+  grid-column: 2;
+  grid-row: 2;
   min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  /* Clear separation from the green header above (no overlap), and the
-     map sits close to the caption strip below (no dead white gap). */
+  /* Map fills the right cell right up to the header and card edges. */
   padding-top: clamp(10px, 1.2vw, 16px);
-  padding-bottom: clamp(8px, 1vw, 12px);
 }
 
 .tv-card--with-map .tv-card-body {
-  order: 3;
-  grid-template-columns: 1fr;
-  gap: 0;
-  padding: clamp(12px, 1.4vw, 18px) clamp(20px, 2.6vw, 40px);
-  /* Caption strip: tinted footer bar bound to the card bottom. */
+  grid-column: 1;
+  grid-row: 2;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: clamp(18px, 2vw, 30px);
+  /* Left text panel: tinted card matching the map panel beside it. */
   background: linear-gradient(180deg, #f4faf1, #eef6e9);
-  border-top: 1.5px solid rgba(4, 108, 58, 0.14);
+  border: 1.5px solid rgba(4, 108, 58, 0.14);
+  border-radius: clamp(14px, 1.6vw, 22px);
+}
+
+.tv-card--with-map .tv-card-body::-webkit-scrollbar {
+  display: none;
 }
 
 .tv-card--with-map .tv-card-content {
-  align-items: center;
   position: relative;
-}
-
-/* Vertical divider between the question (left) and answer (right). */
-.tv-card--with-map .tv-card-content::before {
-  content: "";
-  position: absolute;
-  left: calc(36% + 10px);
-  top: 6px;
-  bottom: 6px;
-  width: 1.5px;
-  background: rgba(4, 108, 58, 0.16);
-}
-
-.tv-card--with-map .tv-card-content h3 {
-  font-size: clamp(21px, 1.9vw, 30px);
-  line-height: 1.15;
-  margin: 0;
 }
 
 /* Route step as an orange-outlined pill (directions, not a plain list). */
@@ -787,10 +778,11 @@
   align-items: center;
   background: #fff;
   border: 1.5px solid rgba(232, 93, 4, 0.35);
-  border-radius: 999px;
-  padding: 6px 16px 6px 7px;
-  width: fit-content;
-  max-width: 100%;
+  /* Full-width pills in the narrow left panel (text may wrap to a
+     second line, so a rounded rectangle reads better than a capsule). */
+  border-radius: clamp(12px, 1.2vw, 18px);
+  padding: 8px 14px 8px 8px;
+  width: 100%;
 }
 
 .tv-card--with-map .tv-steps b {
@@ -808,11 +800,7 @@
 
 .tv-card--with-map .tv-card-text {
   font-size: clamp(16px, 1.35vw, 21px);
-  line-height: 1.4;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  line-height: 1.45;
 }
 
 .tv-card--with-map .tv-steps {
@@ -1104,8 +1092,7 @@
   }
 
   .tv-card--with-map .tv-card-body {
-    padding-top: 8px;
-    padding-bottom: 12px;
+    padding: 14px 18px;
   }
 
   .tv-card--with-map .tv-card-content h3 {
@@ -1114,7 +1101,6 @@
 
   .tv-card--with-map .tv-card-text {
     font-size: 15px;
-    -webkit-line-clamp: 2;
   }
 
   .tv-card--with-map .tv-steps {
