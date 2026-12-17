@@ -162,7 +162,6 @@ export const ROOM_NAMES: Record<FloorKey, Record<string, string>> = {
     Canteen: 'Canteen',
     DISD: 'DISD',
     Comms: 'Comms Office',
-    M125: 'Safety Officer',
   },
   '2f': {
     M201: 'NSTP Office',
@@ -323,7 +322,6 @@ const NAMED: NamedDest[] = [
   { keys: ['canteen'], floor: 'grd', label: 'Canteen', pathId: 'Canteen' },
   { keys: ['digital infrastructure', 'disd'], floor: 'grd', label: 'DISD', pathId: 'DISD' },
   { keys: ['comms', 'communication office'], floor: 'grd', label: 'Comms Office', pathId: 'Comms' },
-  { keys: ['safety officer'], floor: 'grd', label: 'Safety Officer', pathId: 'M125' },
   { keys: ['quadrangle'], floor: 'grd', label: 'Quadrangle', pin: [3300, 3250] },
   // 2nd floor
   { keys: ['clinic'], floor: '2f', label: 'University Clinic', code: 'M235', pin: [4750, 2880] },
