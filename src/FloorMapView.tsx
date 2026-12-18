@@ -119,8 +119,8 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     zx1 += padX
     zy0 -= padY
     zy1 += padY
-    const minW = 4200
-    const minH = 2600
+    const minW = 3400
+    const minH = 2150
     if (zx1 - zx0 < minW) {
       const c = (zx0 + zx1) / 2
       zx0 = c - minW / 2
@@ -409,8 +409,8 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     // plan-unit margin (capped for tiny rooms) so every neighbouring
     // pair shows the same even gap — pantay rows instead of gaps that
     // grow/shrink with each room's size.
-    const insetX = Math.min(58, w * 0.2)
-    const insetY = Math.min(68, h * 0.2)
+    const insetX = Math.min(36, w * 0.2)
+    const insetY = Math.min(44, h * 0.2)
     const ix0 = x0 + insetX
     const iy0 = y0 + insetY
     const ix1 = x1 - insetX
@@ -713,11 +713,6 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     : [linkTo[0] + pillH * 0.5, linkTo[1]]
   const tailPoints = `${tailBase1[0]},${tailBase1[1]} ${linkFrom[0]},${linkFrom[1]} ${tailBase2[0]},${tailBase2[1]}`
 
-  const elevEntry = Object.entries(ROOMS[dest.floor]).find(([id]) => /elevator/i.test(id))
-  const elevFont = Math.round(clamp((13 * cropW) / boxW, 58, 150))
-  const elevIconW = Math.round(clamp((16 * cropW) / boxW, 90, 190))
-  const elevIconH = Math.round(elevIconW * 1.28)
-
   return (
     <div className="tv-map-sizer" ref={sizerRef}>
       <div
@@ -761,32 +756,9 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
             renderBlock(`x-${destExtraVisible.id}`, destExtraVisible.id, destExtraVisible.bbox, destExtraLabel ?? destExtraVisible.label, undefined, 'dest', 'faces', true)}
           {destRoomEntry &&
             renderBlock(destRoomEntry[0], destRoomEntry[0], destRoomEntry[1].bbox, destRoomEntry[0], subFor(destRoomEntry[0]), 'dest', 'faces')}
-          {/* Elevator pictogram + label next to the elevator block. */}
-          {elevEntry &&
-            (() => {
-              const bb = schematicBBox(dest.floor, elevEntry[0], false, elevEntry[1].bbox)
-              const ix = bb[0] + ((bb[2] - bb[0]) - elevIconW) / 2
-              const iy = bb[3] + elevIconW * 0.35
-              if (ix < cropX || ix + elevIconW + elevFont * 4.4 > cropX + cropW) return null
-              if (iy + elevIconH > cropY + cropH) return null
-              if (bb[0] < cropX - 40 || bb[2] > cropX + cropW + 40) return null
-              return (
-                <g>
-                  <rect x={ix} y={iy} width={elevIconW} height={elevIconH} rx={elevIconW * 0.16} fill="#ffffff" stroke="#7fa88f" strokeWidth={Math.max(8, elevIconW * 0.07)} />
-                  <polygon
-                    points={`${ix + elevIconW * 0.5},${iy + elevIconH * 0.16} ${ix + elevIconW * 0.78},${iy + elevIconH * 0.42} ${ix + elevIconW * 0.22},${iy + elevIconH * 0.42}`}
-                    fill="#4a6741"
-                  />
-                  <polygon
-                    points={`${ix + elevIconW * 0.5},${iy + elevIconH * 0.84} ${ix + elevIconW * 0.78},${iy + elevIconH * 0.58} ${ix + elevIconW * 0.22},${iy + elevIconH * 0.58}`}
-                    fill="#4a6741"
-                  />
-                  <text x={ix + elevIconW + elevFont * 0.45} y={iy + elevIconH * 0.62} className="tv-map-elev-label" style={{ fontSize: elevFont }}>
-                    ELEVATOR
-                  </text>
-                </g>
-              )
-            })()}
+          {/* No separate elevator pictogram: it kept landing on the
+              neighbouring room's label. The elevator box's own label
+              (rendered inside the block) identifies it cleanly. */}
           {/* Labels whose anchor falls outside the zoomed frame are
               skipped rather than clamped into visibly wrong spots. */}
           {corridorLabels

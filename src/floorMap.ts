@@ -128,7 +128,7 @@ export const DISPLAY_CODES: Partial<Record<FloorKey, Record<string, string>>> = 
 
 /**
  * Schematic display layout: EVERY room/extra block renders as the same
- * 500x290 box, snapped to a regular floor-wide grid (equal column pitch,
+ * 520x400 box, snapped to a regular floor-wide grid (equal column pitch,
  * equal row pitch, equal gaps). Each block keeps its real plan position
  * (nearest grid cell to its true centre, collisions pushed to the
  * nearest free cell), so rows and columns line up perfectly, nothing
@@ -139,9 +139,9 @@ export const DISPLAY_CODES: Partial<Record<FloorKey, Record<string, string>>> = 
  * FLOOR_EXTRAS (audits, pins); rendering + routing targets use this
  * layout so they always agree.
  */
-export const CELL_W = 500
-export const CELL_H = 290
-const PITCH_X = 556
+export const CELL_W = 520
+export const CELL_H = 400
+const PITCH_X = 560
 
 const layoutCache = new Map<FloorKey, Map<string, BBox>>()
 
@@ -150,10 +150,10 @@ export function floorLayout(floor: FloorKey): Map<string, BBox> {
   if (cached) return cached
   const meta = FLOOR_META[floor]
   const [fx, fy, fw, fh] = meta.crop
-  const k = Math.max(2, Math.round((meta.southY - meta.northY) / 360))
+  const k = Math.max(2, Math.round((meta.southY - meta.northY) / 560))
   const pitchY = (meta.southY - meta.northY) / k
   const row0 = meta.northY - pitchY / 2
-  const col0 = fx + 500
+  const col0 = fx + 430
   const minCx = fx + CELL_W / 2 + 8
   const maxCx = fx + fw - CELL_W / 2 - 8
   const minCy = fy + CELL_H / 2 + 8

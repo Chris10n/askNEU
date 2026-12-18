@@ -914,19 +914,19 @@ function fitFont(text, w, h) {
   return Math.max(20, Math.round(f));
 }
 /* Uniform schematic grid layout (mirror of src/floorMap.ts floorLayout):
-   every block is the same 500x290 cell snapped to the nearest grid cell
+   every block is the same 520x400 cell snapped to the nearest grid cell
    of its true centre; row pitch derives from the corridor skeleton so
    gaps between rows sit on the corridor lines. */
-const CELL_W = 500, CELL_H = 290, PITCH_X = 556;
+const CELL_W = 520, CELL_H = 400, PITCH_X = 560;
 const _layoutCache = {};
 function floorLayout(fl) {
   if (_layoutCache[fl]) return _layoutCache[fl];
   const meta = FLOOR_META[fl];
   const [fx, fy, fw, fh] = meta.crop;
-  const k = Math.max(2, Math.round((meta.southY - meta.northY) / 360));
+  const k = Math.max(2, Math.round((meta.southY - meta.northY) / 560));
   const pitchY = (meta.southY - meta.northY) / k;
   const row0 = meta.northY - pitchY / 2;
-  const col0 = fx + 500;
+  const col0 = fx + 430;
   const minCx = fx + CELL_W / 2 + 8, maxCx = fx + fw - CELL_W / 2 - 8;
   const minCy = fy + CELL_H / 2 + 8, maxCy = fy + fh - CELL_H / 2 - 8;
   const maxCol = Math.max(0, Math.floor((maxCx - col0) / PITCH_X));
@@ -996,8 +996,8 @@ function renderMap(data) {
   const routeSpanW = zx1 - zx0, routeSpanH = zy1 - zy0;
   const padX = Math.max(1000, (zx1 - zx0) * 0.3), padY = Math.max(800, (zy1 - zy0) * 0.32);
   zx0 -= padX; zx1 += padX; zy0 -= padY; zy1 += padY;
-  if (zx1 - zx0 < 4200) { const c = (zx0 + zx1) / 2; zx0 = c - 2100; zx1 = c + 2100; }
-  if (zy1 - zy0 < 2600) { const c = (zy0 + zy1) / 2; zy0 = c - 1300; zy1 = c + 1300; }
+  if (zx1 - zx0 < 3400) { const c = (zx0 + zx1) / 2; zx0 = c - 1700; zx1 = c + 1700; }
+  if (zy1 - zy0 < 2150) { const c = (zy0 + zy1) / 2; zy0 = c - 1075; zy1 = c + 1075; }
   let zw = Math.min(zx1 - zx0, fw), zh = Math.min(zy1 - zy0, fh);
   let cx = Math.max(fx, Math.min(fx + fw - zw, zx0));
   let cy = Math.max(fy, Math.min(fy + fh - zh, zy0));
@@ -1159,7 +1159,7 @@ function renderMap(data) {
   const destKey = dest.box ? dest.box[1] : null;
   const blockGeom = (bb) => {
     const w0 = bb[2] - bb[0], h0 = bb[3] - bb[1];
-    const insetX = Math.min(58, w0 * 0.2), insetY = Math.min(68, h0 * 0.2);
+    const insetX = Math.min(36, w0 * 0.2), insetY = Math.min(44, h0 * 0.2);
     const ix0 = bb[0] + insetX, iy0 = bb[1] + insetY;
     const ix1 = bb[2] - insetX, iy1 = bb[3] - insetY;
     return { ix0, iy0, ix1, iy1, w: ix1 - ix0, h: iy1 - iy0, ccx: (ix0 + ix1) / 2, ccy: (iy0 + iy1) / 2 };
@@ -1241,24 +1241,8 @@ function renderMap(data) {
     labelParts.push(blockLabels(bb, (DISPLAY_CODES[dest.floor] || {})[id] || (id === "M208 ?" ? "M208 N" : id.replace(/\s*\?$/, "")), sub && sub.toLowerCase() !== id.toLowerCase() ? sub : null, isDestR ? "dest" : roomTint(id)));
   }
   roomsSvg += faceParts.join("") + destFaceParts.join("");
-  // Elevator pictogram + label beside the elevator block.
-  const elevEntryS = Object.entries(FLOOR_BOXES[dest.floor] || {}).find(([id]) => /elevator/i.test(id));
-  if (elevEntryS) {
-    const eb = elevEntryS[1];
-    const ebb = schematicBBox(dest.floor, elevEntryS[0], false, [eb[0], eb[1], eb[0] + eb[2], eb[1] + eb[3]]);
-    const elevFontS = Math.round(Math.max(58, Math.min(150, (13 * cw) / scrW)));
-    const elevIconW = Math.round(Math.max(90, Math.min(190, (16 * cw) / scrW)));
-    const elevIconH = Math.round(elevIconW * 1.28);
-    const eix = ebb[0] + ((ebb[2] - ebb[0]) - elevIconW) / 2;
-    const eiy = ebb[3] + elevIconW * 0.35;
-    if (fullyInside(ebb) && eix >= cx && eix + elevIconW + elevFontS * 4.4 <= cx + cw && eiy + elevIconH <= cy + ch) {
-      roomsSvg +=
-        `<rect x="${eix}" y="${eiy}" width="${elevIconW}" height="${elevIconH}" rx="${elevIconW * 0.16}" fill="#ffffff" stroke="#7fa88f" stroke-width="${Math.max(8, elevIconW * 0.07)}"/>` +
-        `<polygon points="${eix + elevIconW * 0.5},${eiy + elevIconH * 0.16} ${eix + elevIconW * 0.78},${eiy + elevIconH * 0.42} ${eix + elevIconW * 0.22},${eiy + elevIconH * 0.42}" fill="#4a6741"/>` +
-        `<polygon points="${eix + elevIconW * 0.5},${eiy + elevIconH * 0.84} ${eix + elevIconW * 0.78},${eiy + elevIconH * 0.58} ${eix + elevIconW * 0.22},${eiy + elevIconH * 0.58}" fill="#4a6741"/>` +
-        `<text x="${eix + elevIconW + elevFontS * 0.45}" y="${eiy + elevIconH * 0.62}" class="fmap-elev-label" style="font-size:${elevFontS}px">ELEVATOR</text>`;
-    }
-  }
+  // No separate elevator pictogram (it landed on neighbouring room
+  // labels); the elevator block's own label identifies it.
   const corrFont = Math.round(Math.max(60, Math.min(170, (15 * cw) / scrW)));
   const corrSvg = [["SOUTH WING CORRIDOR", 2900, meta.southY], ["NORTH WING CORRIDOR", 3500, meta.northY], ["FAR EAST END", meta.eastX, meta.southY + 640]]
     .filter(([t, x, y]) => x >= cx && x <= cx + cw && y >= cy && y <= cy + ch)
