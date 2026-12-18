@@ -238,9 +238,11 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
 
   const startText = meta.startLabel
   const corridorFont = Math.round(clamp((15 * cropW) / boxW, 60, 170))
+  // Captions sit offset from the corridor centreline so the route line
+  // (which travels along the centreline) never strikes through the text.
   const corridorLabels: { text: string; x: number; y: number }[] = [
-    { text: 'SOUTH WING CORRIDOR', x: 2900, y: meta.southY },
-    { text: 'NORTH WING CORRIDOR', x: 3500, y: meta.northY },
+    { text: 'SOUTH WING CORRIDOR', x: 2900, y: meta.southY + corridorFont },
+    { text: 'NORTH WING CORRIDOR', x: 3500, y: meta.northY - corridorFont },
     { text: 'FAR EAST END', x: meta.eastX, y: meta.southY + 640 },
   ]
   const pillRects: BBox[] = [...floorLayout(dest.floor).values()]
@@ -249,6 +251,11 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const pinHeadR = Math.round(startDotR * 2)
   const pinHeadCy = startPt[1] - pinHeadR * 1.7
   const pinCenter: [number, number] = [startPt[0], pinHeadCy]
+  // The start pin (head + tip + base disc) is also off-limits for the
+  // pill: the badge must never cover the pin icon itself.
+  const pinBlockers: BBox[] = [
+    [pinCenter[0] - pinHeadR, pinCenter[1] - pinHeadR, pinCenter[0] + pinHeadR, startPt[1] + startDotR],
+  ]
   // Corridor caption rects (approximate) so the pill does not bury the
   // SOUTH/NORTH WING CORRIDOR labels either.
   const corridorRects: BBox[] = corridorLabels
@@ -288,7 +295,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     let roomOv = 0
     let corridorOv = 0
     let destOv = 0
-    for (const [rx0, ry0, rx1, ry1] of pillRects) {
+    for (const [rx0, ry0, rx1, ry1] of [...pillRects, ...pinBlockers]) {
       const ox = Math.min(x + wS, rx1) - Math.max(x, rx0)
       const oy = Math.min(y + hS, ry1) - Math.max(y, ry0)
       if (ox > 0 && oy > 0) roomOv += ox * oy
@@ -657,30 +664,28 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   // Turns are marked only by the small waypoint ring dots (rendered
   // with the markers below) — no arrowheads, matching the reference.
 
-  // Destination map-pin icon: teardrop head floating just off the door
-  // (behind it along the approach direction, with a small gap from the
-  // block border — never stuck onto the box edge), tip pointing at the
-  // door. Matches the green start pin style, in orange.
+  // Destination map-pin icon: ALWAYS upright (vertical, tip pointing
+  // down like the reference), floating in the corridor gap just above
+  // the destination box's top edge — never sideways/tilted, and never
+  // covering the room's label. Matches the green start pin, in orange.
   const destPinHeadR = Math.round(markerR * 1.4)
-  const destPinDir = (() => {
-    const a = points[points.length - 2] ?? doorTop
-    const dx = doorTop[0] - a[0]
-    const dy = doorTop[1] - a[1]
-    const len = Math.hypot(dx, dy) || 1
-    return { cos: dx / len, sin: dy / len }
+  // Shrink the pin to fit the clear gap above the destination box so it
+  // never covers the neighbouring room's label above.
+  const destPinSpaceAbove = (() => {
+    if (!destBBox) return Infinity
+    const [dx0, dy0, dx1] = destBBox
+    let topLimit = cropY
+    for (const b of floorLayout(dest.floor).values()) {
+      if (b[3] <= dy0 + 10 && b[2] > dx0 && b[0] < dx1) topLimit = Math.max(topLimit, b[3])
+    }
+    return dy0 - topLimit
   })()
-  const destPinHead: Pt = [
-    doorTop[0] - destPinDir.cos * destPinHeadR * 1.9,
-    doorTop[1] - destPinDir.sin * destPinHeadR * 1.9,
-  ]
-  const destPinTip: Pt = [
-    doorTop[0] - destPinDir.cos * destPinHeadR * 0.12,
-    doorTop[1] - destPinDir.sin * destPinHeadR * 0.12,
-  ]
-  // Teardrop pin (reference style) rotated so its tip points at the
-  // door along the approach direction; ellipse grounds the tip.
-  const destPinAngle = (Math.atan2(destPinDir.sin, destPinDir.cos) * 180) / Math.PI - 90
-  const destPinPath = pinPathD(0, 0, destPinHeadR)
+  const destPinR = Math.max(36, Math.min(destPinHeadR, Math.floor(destPinSpaceAbove / 2.2)))
+  const destPinTip: Pt = destBBox
+    ? [(destBBox[0] + destBBox[2]) / 2, destBBox[1] - destPinR * 0.45]
+    : [doorTop[0], doorTop[1] - destPinR * 0.45]
+  const destPinHead: Pt = [destPinTip[0], destPinTip[1] - destPinR * 1.55]
+  const destPinPath = pinPathD(destPinHead[0], destPinHead[1], destPinR)
 
   // Pointer line from the pin head to the nearest edge of the pill.
   const pillCx = startPillX + startPillW / 2
@@ -705,6 +710,10 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     ? [linkTo[0], linkTo[1] + pillH * 0.28]
     : [linkTo[0] + pillH * 0.5, linkTo[1]]
   const tailPoints = `${tailBase1[0]},${tailBase1[1]} ${linkFrom[0]},${linkFrom[1]} ${tailBase2[0]},${tailBase2[1]}`
+  // A far-away pill (frame-edge fallback pocket) gets no tail: a long
+  // pointer line across the map would cross rooms and corridors.
+  const pillFarFromPin =
+    Math.hypot(pillCx - pinCenter[0], pillCy - pinCenter[1]) > pillH * 4 + pinHeadR * 3
 
   return (
     <div className="tv-map-sizer" ref={sizerRef}>
@@ -803,14 +812,12 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               strokeWidth={Math.round(markerR * 0.22)}
             />
           ))}
-          {/* Destination teardrop pin icon (head floating off the door
-              with a gap from the block border) + soft pulse at the tip. */}
+          {/* Destination teardrop pin icon — always upright above the
+              destination box, tip down at its top edge + pulse at tip. */}
           <circle cx={doorTop[0]} cy={doorTop[1]} r={Math.round(markerR * 0.65)} className="tv-map-pulse" />
-          <ellipse cx={destPinTip[0]} cy={destPinTip[1] + destPinHeadR * 0.22} rx={destPinHeadR * 0.82} ry={destPinHeadR * 0.2} fill="#6ea8fe" opacity={0.55} />
-          <g transform={`translate(${destPinHead[0]} ${destPinHead[1]}) rotate(${destPinAngle})`}>
-            <path d={destPinPath} className="tv-map-dest-pin" strokeWidth={Math.round(destPinHeadR * 0.16)} strokeLinejoin="round" />
-          </g>
-          <circle cx={destPinHead[0]} cy={destPinHead[1]} r={Math.round(destPinHeadR * 0.52)} className="tv-map-pin-dot" />
+          <ellipse cx={destPinTip[0]} cy={destPinTip[1] + destPinR * 0.22} rx={destPinR * 0.82} ry={destPinR * 0.2} fill="#6ea8fe" opacity={0.55} />
+          <path d={destPinPath} className="tv-map-dest-pin" strokeWidth={Math.round(destPinR * 0.16)} strokeLinejoin="round" />
+          <circle cx={destPinHead[0]} cy={destPinHead[1]} r={Math.round(destPinR * 0.52)} className="tv-map-pin-dot" />
           {destBBox && destCaptionFit && destCaptionY < cropY + cropH - 8 && (
             <text
               x={destCaptionX}
@@ -844,7 +851,9 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           {/* Speech-bubble tail from the pill edge to the pin head, so
               the callout reads as attached to the elevator/lobby point
               even when it sits in open space a little way off. */}
-          <polygon points={tailPoints} className="tv-map-pill-tail" strokeWidth={Math.round(pillFont * 0.14)} strokeLinejoin="round" />
+          {!pillFarFromPin && (
+            <polygon points={tailPoints} className="tv-map-pill-tail" strokeWidth={Math.round(pillFont * 0.14)} strokeLinejoin="round" />
+          )}
           <rect x={startPillX} y={startPillY} width={startPillW} height={pillH} rx={pillH * 0.32} className="tv-map-start-pill" />
           <text
             x={startPillX + startPillW / 2}

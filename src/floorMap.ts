@@ -44,6 +44,8 @@ type FloorMeta = {
 // main building entrance, GRD lobby point projected onto each floor
 // plate) — never at the elevator. On upper floors the route enters the
 // floor plate from the lobby side and follows the corridor skeleton.
+// westX/eastX sit exactly in snapped column gaps (see floorLayout), so
+// the vertical corridor runs never cross a room box.
 export const FLOOR_META: Record<FloorKey, FloorMeta> = {
   grd: {
     label: 'Ground Floor',
@@ -52,8 +54,8 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
     startLabel: 'You Are Here • Main Lobby',
     southY: 3800,
     northY: 2685,
-    westX: 1300,
-    eastX: 7800,
+    westX: 910,
+    eastX: 7630,
     idDigit: '1',
     crop: [200, 1850, 9550, 3950],
   },
@@ -66,8 +68,8 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
     northY: 2355,
     northYEast: 2455,
     jogX: 5450,
-    westX: 1280,
-    eastX: 7800,
+    westX: 910,
+    eastX: 7630,
     idDigit: '2',
     crop: [200, 1550, 9550, 3200],
   },
@@ -80,8 +82,8 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
     northY: 2646,
     northYEast: 2780,
     jogX: 5450,
-    westX: 1280,
-    eastX: 7800,
+    westX: 910,
+    eastX: 7630,
     idDigit: '2',
     crop: [200, 1850, 9550, 3200],
   },
@@ -94,8 +96,8 @@ export const FLOOR_META: Record<FloorKey, FloorMeta> = {
     northY: 2674,
     northYEast: 2800,
     jogX: 5450,
-    westX: 1280,
-    eastX: 7800,
+    westX: 910,
+    eastX: 7630,
     idDigit: '2',
     crop: [200, 1880, 9550, 3200],
   },
@@ -128,7 +130,7 @@ export const DISPLAY_CODES: Partial<Record<FloorKey, Record<string, string>>> = 
 
 /**
  * Schematic display layout: EVERY room/extra block renders as the same
- * 520x400 box, snapped to a regular floor-wide grid (equal column pitch,
+ * 520x340 box, snapped to a regular floor-wide grid (equal column pitch,
  * equal row pitch, equal gaps). Each block keeps its real plan position
  * (nearest grid cell to its true centre, collisions pushed to the
  * nearest free cell), so rows and columns line up perfectly, nothing
@@ -140,7 +142,7 @@ export const DISPLAY_CODES: Partial<Record<FloorKey, Record<string, string>>> = 
  * layout so they always agree.
  */
 export const CELL_W = 520
-export const CELL_H = 400
+export const CELL_H = 340
 const PITCH_X = 560
 
 const layoutCache = new Map<FloorKey, Map<string, BBox>>()
@@ -666,17 +668,17 @@ export function computeRoute(
     edges.push({ a: 'NW', b: 'NE', pa: nodes.NW, pb: nodes.NE })
   }
 
-  // Door point: for a room rect, the side midpoint closest to a corridor.
+  // Door point: TOP or BOTTOM midpoint only, whichever is closer to a
+  // corridor. Side doors made the route approach along a row and cross
+  // neighbouring boxes; top/bottom doors keep the final stub inside the
+  // corridor gap next to the destination (route never crosses a room).
   let doorCandidates: Pt[]
   if ('bbox' in target) {
     const [x0, y0, x1, y1] = target.bbox
     const cx = (x0 + x1) / 2
-    const cy = (y0 + y1) / 2
     doorCandidates = [
       [cx, y0],
       [cx, y1],
-      [x0, cy],
-      [x1, cy],
     ]
   } else {
     doorCandidates = [target.pin]
