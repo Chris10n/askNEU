@@ -5,6 +5,10 @@ import { db } from './db/index.js'
 import * as authSchema from './db/tables/auth.js'
 import { sendStaffMail, staffLink, staffMailReady } from './mail.js'
 
+const configuredOrigin = process.env.BETTER_AUTH_URL
+  ? new URL(process.env.BETTER_AUTH_URL).origin
+  : undefined
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: 'pg',
@@ -13,7 +17,13 @@ export const auth = betterAuth({
   }),
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
-  trustedOrigins: ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5173', 'http://127.0.0.1:5173'],
+  trustedOrigins: [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    ...(configuredOrigin ? [configuredOrigin] : []),
+  ],
   user: {
     additionalFields: {
       role: { type: ['staff', 'admin'], defaultValue: 'staff', required: false, input: false },

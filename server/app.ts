@@ -11,9 +11,18 @@ import { staffAccountsRoutes } from './routes/staffAccounts.js'
 import { tvRoutes } from './routes/tv.js'
 
 const app = new Hono()
+const configuredOrigin = process.env.BETTER_AUTH_URL
+  ? new URL(process.env.BETTER_AUTH_URL).origin
+  : undefined
 
 app.use('/api/*', cors({
-  origin: ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5173', 'http://127.0.0.1:5173'],
+  origin: [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    ...(configuredOrigin ? [configuredOrigin] : []),
+  ],
   credentials: true,
 }))
 
