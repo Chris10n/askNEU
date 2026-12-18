@@ -1192,7 +1192,6 @@ function renderMap(data) {
     corridorPaths.map((pp) => `<polyline points="${shiftPts(pp, 10, 14)}" class="fmap-corridor-shadow"/>`).join("") +
     corridorPaths.map((pp) => `<polyline points="${pp}" class="fmap-corridor"/>`).join("") +
     corridorPaths.map((pp) => `<polyline points="${pp}" class="fmap-corridor-center"/>`).join("") +
-    `<polyline points="${shiftPts(pts, 8, 10)}" class="fmap-route-shadow"/>` +
     `<polyline points="${pts}" class="fmap-route"/>` +
     `<polyline points="${pts}" class="fmap-route-core"/>` +
     `<polyline points="${pts}" class="fmap-route-flow" pathLength="100"/>`;
@@ -1264,6 +1263,7 @@ function renderMap(data) {
       ? `<text x="${Math.max(cx + destFont * 2.4, Math.min(cx + cw - destFont * 2.4, (destRect[0] + destRect[2]) / 2))}" y="${destRect[3] + destFont * 1.05}" text-anchor="middle" class="fmap-dest-caption" stroke-width="${Math.round(destFont * 0.18)}" style="font-size:${Math.round(destFont * 0.62)}px;letter-spacing:0.18em">DESTINATION</text>`
       : "") +
     (destRect ? "" : `<text x="${labelX}" y="${labelY}" text-anchor="middle" class="fmap-label-dest" style="font-size:${destFont}px">${esc(label)}</text>`) +
+    `<circle cx="${startPt[0]}" cy="${startPt[1]}" r="${startDotR}" fill="#ffffff" stroke="#0a8a44" stroke-width="${Math.round(startDotR * 0.22)}"/>` +
     `<circle cx="${startPt[0]}" cy="${startPt[1]}" r="${Math.round(startDotR * 1.55)}" class="fmap-pulse-start" stroke-width="${Math.round(startDotR * 0.22)}"/>` +
     `<polygon points="${startPt[0] - pinHeadR * 0.72},${pinHeadCy + pinHeadR * 0.55} ${startPt[0] + pinHeadR * 0.72},${pinHeadCy + pinHeadR * 0.55} ${startPt[0]},${startPt[1]}" class="fmap-pin" stroke-width="${Math.round(pinHeadR * 0.16)}" stroke-linejoin="round"/>` +
     `<circle cx="${startPt[0]}" cy="${pinHeadCy}" r="${pinHeadR}" class="fmap-pin" stroke-width="${Math.round(pinHeadR * 0.16)}"/>` +

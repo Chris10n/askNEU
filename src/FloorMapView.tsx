@@ -567,13 +567,12 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       .join(' ')
   // Route stroke widths are screen-based (units per displayed px) so the
   // walking line looks the same thin, consistent weight at any zoom —
-  // plain orange line with a soft shadow, like the reference design.
+  // plain orange line like the reference design. (No offset shadow copy:
+  // its shifted start left a stray tick below the start pin.)
   const routeScale = cropW / boxW
   const routeCoreW = clamp(5 * routeScale, 16, 90)
   const routeGlowW = clamp(9 * routeScale, 26, 140)
-  const routeShadowW = clamp(6 * routeScale, 18, 100)
   const routeFlowW = clamp(2 * routeScale, 6, 30)
-  const routeShadowPolyline = shiftPts(polyline, Math.round(1.5 * routeScale), Math.round(2 * routeScale))
 
   // Direction is shown by ONE moving cue only: a bright segment that
   // continuously travels along the route from start to destination
@@ -696,11 +695,10 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
 
           {/* Walking route on the ground plane, drawn before the raised
               blocks so it realistically passes behind them at corners:
-              drop shadow, soft glow, solid core, and ONE bright segment
+              soft glow, solid core, and ONE bright segment
               continuously travelling from start to destination — the
               moving cue that shows which way to walk. The plain line
               ends at the destination marker (no static arrowhead). */}
-          <polyline points={routeShadowPolyline} className="tv-map-route-shadow" style={{ strokeWidth: routeShadowW }} />
           <polyline points={polyline} className="tv-map-route" style={{ strokeWidth: routeGlowW }} />
           <polyline points={polyline} className="tv-map-route-core" style={{ strokeWidth: routeCoreW }} />
           <polyline points={polyline} className="tv-map-route-flow" pathLength={100} style={{ strokeWidth: routeFlowW }} />
@@ -821,7 +819,10 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               {shortLabel}
             </text>
           )}
-          {/* You-Are-Here location pin + pill */}
+          {/* You-Are-Here location pin + pill. The solid disc under the
+              pin covers the route line's round start cap so no stray
+              orange tick peeks out below the marker. */}
+          <circle cx={startPt[0]} cy={startPt[1]} r={startDotR} fill="#ffffff" stroke="#0a8a44" strokeWidth={Math.round(startDotR * 0.22)} />
           <circle cx={startPt[0]} cy={startPt[1]} r={Math.round(startDotR * 1.55)} className="tv-map-pulse-start" strokeWidth={Math.round(startDotR * 0.22)} />
           <polygon
             points={`${startPt[0] - pinHeadR * 0.72},${pinHeadCy + pinHeadR * 0.55} ${startPt[0] + pinHeadR * 0.72},${pinHeadCy + pinHeadR * 0.55} ${startPt[0]},${startPt[1]}`}
