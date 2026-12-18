@@ -9,6 +9,7 @@ import {
   VIEW_W,
   computeRoute,
   floorLayout,
+  pinPathD,
   roomTint,
   schematicBBox,
   type BBox,
@@ -245,7 +246,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const pillRects: BBox[] = [...floorLayout(dest.floor).values()]
   const startPt: [number, number] = meta.start
   // Location pin for "You Are Here": teardrop head above the ground point.
-  const pinHeadR = Math.round(startDotR * 1.5)
+  const pinHeadR = Math.round(startDotR * 2)
   const pinHeadCy = startPt[1] - pinHeadR * 1.7
   const pinCenter: [number, number] = [startPt[0], pinHeadCy]
   // Corridor caption rects (approximate) so the pill does not bury the
@@ -660,7 +661,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   // (behind it along the approach direction, with a small gap from the
   // block border — never stuck onto the box edge), tip pointing at the
   // door. Matches the green start pin style, in orange.
-  const destPinHeadR = Math.round(markerR * 1.05)
+  const destPinHeadR = Math.round(markerR * 1.4)
   const destPinDir = (() => {
     const a = points[points.length - 2] ?? doorTop
     const dx = doorTop[0] - a[0]
@@ -676,18 +677,10 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     doorTop[0] - destPinDir.cos * destPinHeadR * 0.12,
     doorTop[1] - destPinDir.sin * destPinHeadR * 0.12,
   ]
-  const destPinBaseC: Pt = [
-    destPinHead[0] + destPinDir.cos * destPinHeadR * 0.55,
-    destPinHead[1] + destPinDir.sin * destPinHeadR * 0.55,
-  ]
-  const destPinPerp = { cos: -destPinDir.sin, sin: destPinDir.cos }
-  const destPinPoints = [
-    [destPinBaseC[0] + destPinPerp.cos * destPinHeadR * 0.72, destPinBaseC[1] + destPinPerp.sin * destPinHeadR * 0.72],
-    destPinTip,
-    [destPinBaseC[0] - destPinPerp.cos * destPinHeadR * 0.72, destPinBaseC[1] - destPinPerp.sin * destPinHeadR * 0.72],
-  ]
-    .map(([x, y]) => `${Math.round(x)},${Math.round(y)}`)
-    .join(' ')
+  // Teardrop pin (reference style) rotated so its tip points at the
+  // door along the approach direction; ellipse grounds the tip.
+  const destPinAngle = (Math.atan2(destPinDir.sin, destPinDir.cos) * 180) / Math.PI - 90
+  const destPinPath = pinPathD(0, 0, destPinHeadR)
 
   // Pointer line from the pin head to the nearest edge of the pill.
   const pillCx = startPillX + startPillW / 2
@@ -813,14 +806,11 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           {/* Destination teardrop pin icon (head floating off the door
               with a gap from the block border) + soft pulse at the tip. */}
           <circle cx={doorTop[0]} cy={doorTop[1]} r={Math.round(markerR * 0.65)} className="tv-map-pulse" />
-          <polygon
-            points={destPinPoints}
-            className="tv-map-dest-pin"
-            strokeWidth={Math.round(destPinHeadR * 0.16)}
-            strokeLinejoin="round"
-          />
-          <circle cx={destPinHead[0]} cy={destPinHead[1]} r={destPinHeadR} className="tv-map-dest-pin" strokeWidth={Math.round(destPinHeadR * 0.16)} />
-          <circle cx={destPinHead[0]} cy={destPinHead[1]} r={Math.round(destPinHeadR * 0.42)} className="tv-map-pin-dot" />
+          <ellipse cx={destPinTip[0]} cy={destPinTip[1] + destPinHeadR * 0.22} rx={destPinHeadR * 0.82} ry={destPinHeadR * 0.2} fill="#6ea8fe" opacity={0.55} />
+          <g transform={`translate(${destPinHead[0]} ${destPinHead[1]}) rotate(${destPinAngle})`}>
+            <path d={destPinPath} className="tv-map-dest-pin" strokeWidth={Math.round(destPinHeadR * 0.16)} strokeLinejoin="round" />
+          </g>
+          <circle cx={destPinHead[0]} cy={destPinHead[1]} r={Math.round(destPinHeadR * 0.52)} className="tv-map-pin-dot" />
           {destBBox && destCaptionFit && destCaptionY < cropY + cropH - 8 && (
             <text
               x={destCaptionX}
@@ -841,16 +831,16 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           {/* You-Are-Here location pin + pill. The solid disc under the
               pin covers the route line's round start cap so no stray
               orange tick peeks out below the marker. */}
+          <ellipse cx={startPt[0]} cy={startPt[1] + pinHeadR * 0.16} rx={pinHeadR * 0.92} ry={pinHeadR * 0.27} fill="#6ea8fe" opacity={0.55} />
           <circle cx={startPt[0]} cy={startPt[1]} r={startDotR} fill="#ffffff" stroke="#0a8a44" strokeWidth={Math.round(startDotR * 0.22)} />
           <circle cx={startPt[0]} cy={startPt[1]} r={Math.round(startDotR * 1.55)} className="tv-map-pulse-start" strokeWidth={Math.round(startDotR * 0.22)} />
-          <polygon
-            points={`${startPt[0] - pinHeadR * 0.72},${pinHeadCy + pinHeadR * 0.55} ${startPt[0] + pinHeadR * 0.72},${pinHeadCy + pinHeadR * 0.55} ${startPt[0]},${startPt[1]}`}
+          <path
+            d={pinPathD(startPt[0], pinHeadCy, pinHeadR)}
             className="tv-map-pin"
             strokeWidth={Math.round(pinHeadR * 0.16)}
             strokeLinejoin="round"
           />
-          <circle cx={startPt[0]} cy={pinHeadCy} r={pinHeadR} className="tv-map-pin" strokeWidth={Math.round(pinHeadR * 0.16)} />
-          <circle cx={startPt[0]} cy={pinHeadCy} r={Math.round(pinHeadR * 0.42)} className="tv-map-pin-dot" />
+          <circle cx={startPt[0]} cy={pinHeadCy} r={Math.round(pinHeadR * 0.52)} className="tv-map-pin-dot" />
           {/* Speech-bubble tail from the pill edge to the pin head, so
               the callout reads as attached to the elevator/lobby point
               even when it sits in open space a little way off. */}

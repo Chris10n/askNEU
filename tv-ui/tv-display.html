@@ -477,7 +477,7 @@ h1 span { color: var(--green-deep); }
 .fmap-pill-link { stroke: var(--green-deep); stroke-linecap: round; opacity: .85; }
 .fmap-pill-tail { fill: var(--green-deep); stroke: var(--green-deep); }
 .fmap-dest-caption { font-family: "Segoe UI", Arial, sans-serif; font-weight: 800; fill: #b34700; stroke: #fff; paint-order: stroke; }
-.fmap-pin { fill: #0a8a44; stroke: #fff; }
+.fmap-pin { fill: #17b26a; stroke: #fff; }
 .fmap-pin-dot { fill: #fff; }
 .fmap-elev-label { font-family: "Segoe UI", Arial, sans-serif; font-weight: 700; fill: #4a6741; letter-spacing: 0.18em; }
 .fmap-waypoint { fill: #fff; stroke: #f97316; }
@@ -961,6 +961,15 @@ function floorLayout(fl) {
 function schematicBBox(fl, id, isExtra, fallback) {
   return floorLayout(fl).get((isExtra ? "extra:" : "room:") + id) || fallback;
 }
+function pinPathD(cx, cy, r) {
+  return [
+    `M ${cx - r} ${cy}`,
+    `A ${r} ${r} 0 1 1 ${cx + r} ${cy}`,
+    `C ${cx + r} ${cy + r * 0.85} ${cx + r * 0.45} ${cy + r * 1.25} ${cx} ${cy + r * 1.55}`,
+    `C ${cx - r * 0.45} ${cy + r * 1.25} ${cx - r} ${cy + r * 0.85} ${cx - r} ${cy}`,
+    "Z",
+  ].join(" ");
+}
 function renderMap(data) {
   const wrap = document.getElementById("answerMap");
   const dest = resolveMapDest(data);
@@ -1047,7 +1056,7 @@ function renderMap(data) {
   const ey = Math.round(ex * 1.3);
   const doorTop = door;
   const startPt = meta.start;
-  const pinHeadR = Math.round(startDotR * 1.5);
+  const pinHeadR = Math.round(startDotR * 2);
   const pinHeadCy = startPt[1] - pinHeadR * 1.7;
   const pinCenter = [startPt[0], pinHeadCy];
   const shiftedRects = allRects;
@@ -1135,7 +1144,7 @@ function renderMap(data) {
       if (bestPillKey[0] === 0) break;
     }
   }
-  const destPinHeadR = Math.round(markerR * 1.05);
+  const destPinHeadR = Math.round(markerR * 1.4);
   const destPinDir = (() => {
     const a = routePts[routePts.length - 2] || doorTop;
     const dx = doorTop[0] - a[0], dy = doorTop[1] - a[1];
@@ -1144,12 +1153,8 @@ function renderMap(data) {
   })();
   const destPinHead = [doorTop[0] - destPinDir.cos * destPinHeadR * 1.9, doorTop[1] - destPinDir.sin * destPinHeadR * 1.9];
   const destPinTip = [doorTop[0] - destPinDir.cos * destPinHeadR * 0.12, doorTop[1] - destPinDir.sin * destPinHeadR * 0.12];
-  const destPinBaseC = [destPinHead[0] + destPinDir.cos * destPinHeadR * 0.55, destPinHead[1] + destPinDir.sin * destPinHeadR * 0.55];
-  const destPinPoints = [
-    [destPinBaseC[0] - destPinDir.sin * destPinHeadR * 0.72, destPinBaseC[1] + destPinDir.cos * destPinHeadR * 0.72],
-    destPinTip,
-    [destPinBaseC[0] + destPinDir.sin * destPinHeadR * 0.72, destPinBaseC[1] - destPinDir.cos * destPinHeadR * 0.72],
-  ].map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(" ");
+  const destPinAngle = (Math.atan2(destPinDir.sin, destPinDir.cos) * 180) / Math.PI - 90;
+  const destPinPath = pinPathD(0, 0, destPinHeadR);
   const labelHalf = label.length * destFont * 0.37;
   const labelX = Math.max(cx + labelHalf, Math.min(cx + cw - labelHalf, doorTop[0]));
   const labelY = Math.max(cy + destFont * 1.25, Math.min(cy + ch - destFont * 0.45, doorTop[1] > 1400 ? doorTop[1] - destFont * 0.85 : doorTop[1] + destFont * 1.3));
@@ -1252,9 +1257,9 @@ function renderMap(data) {
     roomsSvg + corrSvg + labelParts.join("") +
     routePts.slice(1, -1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${Math.round(markerR * 0.42)}" class="fmap-waypoint" stroke-width="${Math.round(markerR * 0.22)}"/>`).join("") +
     `<circle cx="${doorTop[0]}" cy="${doorTop[1]}" r="${Math.round(markerR * 0.65)}" class="fmap-pulse"/>` +
-    `<polygon points="${destPinPoints}" class="fmap-dest-pin" stroke-width="${Math.round(destPinHeadR * 0.16)}" stroke-linejoin="round"/>` +
-    `<circle cx="${destPinHead[0]}" cy="${destPinHead[1]}" r="${destPinHeadR}" class="fmap-dest-pin" stroke-width="${Math.round(destPinHeadR * 0.16)}"/>` +
-    `<circle cx="${destPinHead[0]}" cy="${destPinHead[1]}" r="${Math.round(destPinHeadR * 0.42)}" class="fmap-pin-dot"/>` +
+    `<ellipse cx="${destPinTip[0]}" cy="${destPinTip[1] + destPinHeadR * 0.22}" rx="${destPinHeadR * 0.82}" ry="${destPinHeadR * 0.2}" fill="#6ea8fe" opacity="0.55"/>` +
+    `<g transform="translate(${destPinHead[0]} ${destPinHead[1]}) rotate(${destPinAngle})"><path d="${destPinPath}" class="fmap-dest-pin" stroke-width="${Math.round(destPinHeadR * 0.16)}" stroke-linejoin="round"/></g>` +
+    `<circle cx="${destPinHead[0]}" cy="${destPinHead[1]}" r="${Math.round(destPinHeadR * 0.52)}" class="fmap-pin-dot"/>` +
     (destRect && destRect[3] + destFont * 1.05 < cy + ch - 8 && (() => {
         const capFont = destFont * 0.62, capW = 11 * capFont * 0.8;
         const capX = Math.max(cx + destFont * 2.4, Math.min(cx + cw - destFont * 2.4, (destRect[0] + destRect[2]) / 2));
@@ -1272,11 +1277,11 @@ function renderMap(data) {
       ? `<text x="${Math.max(cx + destFont * 2.4, Math.min(cx + cw - destFont * 2.4, (destRect[0] + destRect[2]) / 2))}" y="${destRect[3] + destFont * 1.05}" text-anchor="middle" class="fmap-dest-caption" stroke-width="${Math.round(destFont * 0.18)}" style="font-size:${Math.round(destFont * 0.62)}px;letter-spacing:0.18em">DESTINATION</text>`
       : "") +
     (destRect ? "" : `<text x="${labelX}" y="${labelY}" text-anchor="middle" class="fmap-label-dest" style="font-size:${destFont}px">${esc(label)}</text>`) +
+    `<ellipse cx="${startPt[0]}" cy="${startPt[1] + pinHeadR * 0.16}" rx="${pinHeadR * 0.92}" ry="${pinHeadR * 0.27}" fill="#6ea8fe" opacity="0.55"/>` +
     `<circle cx="${startPt[0]}" cy="${startPt[1]}" r="${startDotR}" fill="#ffffff" stroke="#0a8a44" stroke-width="${Math.round(startDotR * 0.22)}"/>` +
     `<circle cx="${startPt[0]}" cy="${startPt[1]}" r="${Math.round(startDotR * 1.55)}" class="fmap-pulse-start" stroke-width="${Math.round(startDotR * 0.22)}"/>` +
-    `<polygon points="${startPt[0] - pinHeadR * 0.72},${pinHeadCy + pinHeadR * 0.55} ${startPt[0] + pinHeadR * 0.72},${pinHeadCy + pinHeadR * 0.55} ${startPt[0]},${startPt[1]}" class="fmap-pin" stroke-width="${Math.round(pinHeadR * 0.16)}" stroke-linejoin="round"/>` +
-    `<circle cx="${startPt[0]}" cy="${pinHeadCy}" r="${pinHeadR}" class="fmap-pin" stroke-width="${Math.round(pinHeadR * 0.16)}"/>` +
-    `<circle cx="${startPt[0]}" cy="${pinHeadCy}" r="${Math.round(pinHeadR * 0.42)}" class="fmap-pin-dot"/>` +
+    `<path d="${pinPathD(startPt[0], pinHeadCy, pinHeadR)}" class="fmap-pin" stroke-width="${Math.round(pinHeadR * 0.16)}" stroke-linejoin="round"/>` +
+    `<circle cx="${startPt[0]}" cy="${pinHeadCy}" r="${Math.round(pinHeadR * 0.52)}" class="fmap-pin-dot"/>` +
     (() => { const pcx = pillX + pillW / 2, pcy = pillY + pillH / 2; const ang = Math.atan2(pcy - pinCenter[1], pcx - pinCenter[0]); const fx = pinCenter[0] + Math.cos(ang) * pinHeadR * 1.02, fy = pinCenter[1] + Math.sin(ang) * pinHeadR * 1.02; const tx = Math.max(pillX, Math.min(pillX + pillW, pinCenter[0])), ty = Math.max(pillY, Math.min(pillY + pillH, pinCenter[1])); const side = tx <= pillX || tx >= pillX + pillW; const b1 = side ? `${tx},${ty - pillH * 0.28}` : `${tx - pillH * 0.5},${ty}`; const b2 = side ? `${tx},${ty + pillH * 0.28}` : `${tx + pillH * 0.5},${ty}`; return `<polygon points="${b1} ${fx},${fy} ${b2}" class="fmap-pill-tail" stroke-width="${Math.round(startFont * 0.14)}" stroke-linejoin="round"/>`; })() +
     `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="${pillH * 0.32}" class="fmap-start-pill"/>` +
     `<text x="${pillX + pillW / 2}" y="${pillY + pillH * 0.72}" text-anchor="middle" class="fmap-start-text" style="font-size:${pillFont}px">${esc(meta.startLabel)}</text>` +

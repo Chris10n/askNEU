@@ -220,6 +220,22 @@ export function schematicBBox(floor: FloorKey, id: string, isExtra: boolean, fal
   return floorLayout(floor).get(`${isExtra ? 'extra' : 'room'}:${id}`) ?? fallback
 }
 
+/**
+ * Teardrop location-pin path (reference style): round head centred at
+ * (cx, cy) with radius r, sides sweeping down to a point at cy+1.55r.
+ * Draw with a white centre circle (r*0.52) and a soft ground ellipse
+ * under the tip for the classic navigation-pin look.
+ */
+export function pinPathD(cx: number, cy: number, r: number): string {
+  return [
+    `M ${cx - r} ${cy}`,
+    `A ${r} ${r} 0 1 1 ${cx + r} ${cy}`,
+    `C ${cx + r} ${cy + r * 0.85} ${cx + r * 0.45} ${cy + r * 1.25} ${cx} ${cy + r * 1.55}`,
+    `C ${cx - r * 0.45} ${cy + r * 1.25} ${cx - r} ${cy + r * 0.85} ${cx - r} ${cy}`,
+    'Z',
+  ].join(' ')
+}
+
 /** Short occupant names shown under the room code in the schematic map. */
 export const ROOM_NAMES: Record<FloorKey, Record<string, string>> = {
   grd: {
