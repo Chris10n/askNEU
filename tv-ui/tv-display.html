@@ -1003,10 +1003,7 @@ function renderMap(data) {
   let cy = Math.max(fy, Math.min(fy + fh - zh, zy0));
   let zx1b = cx + zw, zy1b = cy + zh;
   // Polish: grow the frame to fully include any room it partially cuts.
-  const allRects = [
-    ...Object.values(FLOOR_BOXES[dest.floor] || {}).map((b) => [b[0], b[1], b[0] + b[2], b[1] + b[3]]),
-    ...(FLOOR_EXTRAS[dest.floor] || []).map((e) => e.bbox)
-  ];
+  const allRects = [...floorLayout(dest.floor).values()];
   for (let pass = 0; pass < 2; pass++) {
     for (const [rx0, ry0, rx1, ry1] of allRects) {
       if (rx0 < zx1b && rx1 > cx && ry0 < zy1b && ry1 > cy) {
@@ -1064,10 +1061,43 @@ function renderMap(data) {
       return [cxr - w / 2, cyr - h / 2, cxr + w / 2, cyr + h / 2];
     });
   let pillX = 0, pillY = 0, pillW = 0, pillH = 0, pillFont = startFont, bestPillKey = null;
+  const pillSizeFor = (scale) => {
+    let fontS = Math.round(startFont * scale);
+    let wS = Math.round(meta.startLabel.length * fontS * 0.58 + fontS * 1.1);
+    let hS = Math.round(fontS * 1.45);
+    const maxW = cw * 0.45;
+    if (wS > maxW) {
+      fontS = Math.max(36, Math.round((fontS * maxW) / wS));
+      wS = Math.round(meta.startLabel.length * fontS * 0.58 + fontS * 1.1);
+      hS = Math.round(fontS * 1.45);
+    }
+    return { fontS, wS, hS };
+  };
+  const pillKeyAt = (x, y, wS, hS, scale) => {
+    let roomOv = 0, corridorOv = 0, destOv = 0;
+    for (const [rx0, ry0, rx1, ry1] of shiftedRects) {
+      const ox = Math.min(x + wS, rx1) - Math.max(x, rx0);
+      const oy = Math.min(y + hS, ry1) - Math.max(y, ry0);
+      if (ox > 0 && oy > 0) roomOv += ox * oy;
+    }
+    for (const [rx0, ry0, rx1, ry1] of corridorRects) {
+      const ox = Math.min(x + wS, rx1) - Math.max(x, rx0);
+      const oy = Math.min(y + hS, ry1) - Math.max(y, ry0);
+      if (ox > 0 && oy > 0) corridorOv += ox * oy;
+    }
+    if (destRect) {
+      const [rx0, ry0, rx1, ry1] = destRect;
+      const ox = Math.min(x + wS, rx1) - Math.max(x, rx0);
+      const oy = Math.min(y + hS, ry1) - Math.max(y, ry0);
+      if (ox > 0 && oy > 0) destOv = ox * oy;
+    }
+    const dist = Math.hypot(x + wS / 2 - pinCenter[0], y + hS / 2 - pinCenter[1]);
+    return [roomOv + destOv * 10, corridorOv, -scale, dist];
+  };
+  const pillKeyBetter = (a, b) => !b || a[0] < b[0] ||
+    (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && (a[2] < b[2] || (a[2] === b[2] && a[3] < b[3])))));
   for (const scale of [1, 0.85, 0.7, 0.58]) {
-    const fontS = Math.round(startFont * scale);
-    const wS = Math.round(meta.startLabel.length * fontS * 0.58 + fontS * 1.1);
-    const hS = Math.round(fontS * 1.45);
+    const { fontS, wS, hS } = pillSizeFor(scale);
     const aboveY = pinCenter[1] - pinHeadR - hS - 120 * u - 40;
     const belowY = startPt[1] + startDotR + 180 * u + 40;
     const midY = pinCenter[1] - hS / 2;
@@ -1087,29 +1117,22 @@ function renderMap(data) {
     for (const [candX, candY] of cands) {
       const x = Math.max(cx + 60, Math.min(cx + cw - wS - 60, candX));
       const y = Math.max(cy + 60, Math.min(cy + ch - hS - 60, candY));
-      let roomOv = 0, corridorOv = 0, destOv = 0;
-      for (const [rx0, ry0, rx1, ry1] of shiftedRects) {
-        const ox = Math.min(x + wS, rx1) - Math.max(x, rx0);
-        const oy = Math.min(y + hS, ry1) - Math.max(y, ry0);
-        if (ox > 0 && oy > 0) roomOv += ox * oy;
+      const key = pillKeyAt(x, y, wS, hS, scale);
+      if (pillKeyBetter(key, bestPillKey)) { bestPillKey = key; pillX = x; pillY = y; pillW = wS; pillH = hS; pillFont = fontS; }
+    }
+  }
+  if (bestPillKey && bestPillKey[0] > 0) {
+    for (const scale of [0.58, 0.7, 0.85]) {
+      const { fontS, wS, hS } = pillSizeFor(scale);
+      const stepX = Math.max(80, Math.round(wS / 8));
+      const stepY = Math.max(60, Math.round(hS / 4));
+      for (let gy = cy + 60; gy + hS <= cy + ch - 60; gy += stepY) {
+        for (let gx = cx + 60; gx + wS <= cx + cw - 60; gx += stepX) {
+          const key = pillKeyAt(gx, gy, wS, hS, scale);
+          if (pillKeyBetter(key, bestPillKey)) { bestPillKey = key; pillX = gx; pillY = gy; pillW = wS; pillH = hS; pillFont = fontS; }
+        }
       }
-      for (const [rx0, ry0, rx1, ry1] of corridorRects) {
-        const ox = Math.min(x + wS, rx1) - Math.max(x, rx0);
-        const oy = Math.min(y + hS, ry1) - Math.max(y, ry0);
-        if (ox > 0 && oy > 0) corridorOv += ox * oy;
-      }
-      if (destRect) {
-        const [rx0, ry0, rx1, ry1] = destRect;
-        const ox = Math.min(x + wS, rx1) - Math.max(x, rx0);
-        const oy = Math.min(y + hS, ry1) - Math.max(y, ry0);
-        if (ox > 0 && oy > 0) destOv = ox * oy;
-      }
-      const dist = Math.hypot(x + wS / 2 - pinCenter[0], y + hS / 2 - pinCenter[1]);
-      const key = [roomOv + destOv * 10, corridorOv, -scale, dist];
-      const better = !bestPillKey || key[0] < bestPillKey[0] ||
-        (key[0] === bestPillKey[0] && (key[1] < bestPillKey[1] ||
-          (key[1] === bestPillKey[1] && (key[2] < bestPillKey[2] || (key[2] === bestPillKey[2] && key[3] < bestPillKey[3])))));
-      if (better) { bestPillKey = key; pillX = x; pillY = y; pillW = wS; pillH = hS; pillFont = fontS; }
+      if (bestPillKey[0] === 0) break;
     }
   }
   const destPinHeadR = Math.round(markerR * 1.05);
@@ -1253,7 +1276,9 @@ function renderMap(data) {
         const capX = Math.max(cx + destFont * 2.4, Math.min(cx + cw - destFont * 2.4, (destRect[0] + destRect[2]) / 2));
         const capY = destRect[3] + destFont * 1.05;
         const rect = [capX - capW / 2, capY - capFont * 1.3, capX + capW / 2, capY];
-        const blocks = [...Object.values(FLOOR_BOXES[dest.floor] || {}).map((b) => [b[0], b[1], b[0] + b[2], b[1] + b[3]]), ...(FLOOR_EXTRAS[dest.floor] || []).map((e) => e.bbox),
+        const blocks = [...floorLayout(dest.floor).values(),
+          [pillX, pillY, pillX + pillW, pillY + pillH],
+          [pinCenter[0] - pinHeadR, pinCenter[1] - pinHeadR, pinCenter[0] + pinHeadR, pinCenter[1] + pinHeadR],
           [meta.westX, meta.southY - 110, meta.eastX, meta.southY + 110],
           [meta.westX, meta.northY - 110, meta.eastX, (meta.northYEast ?? meta.northY) + 110],
           [meta.westX - 110, meta.northY, meta.westX + 110, meta.southY],

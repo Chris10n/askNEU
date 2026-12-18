@@ -265,8 +265,55 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   // + far-offset spots, and keep the first size/spot with ZERO overlap
   // against rooms, corridor captions and the destination (lexicographic:
   // room/destination overlap, then corridor overlap, then larger size,
-  // then nearest the pin). The wide full-size pill often cannot fit any
-  // empty spot near the 4F/2F elevator — a modest shrink usually can.
+  // then nearest the pin). The badge must NEVER sit on a room box: if
+  // no near-pin spot is clean, a frame-wide sweep finds the nearest
+  // empty pocket anywhere in view.
+  const pillSizeFor = (scale: number) => {
+    let fontS = Math.round(startFont * scale)
+    let wS = Math.round(startText.length * fontS * 0.58 + fontS * 1.1)
+    let hS = Math.round(fontS * 1.45)
+    // Cap width at 45% of the frame: at full-floor zoom the screen-based
+    // font would otherwise make the badge half the floor wide and force
+    // it into the room rows.
+    const maxW = cropW * 0.45
+    if (wS > maxW) {
+      fontS = Math.max(36, Math.round((fontS * maxW) / wS))
+      wS = Math.round(startText.length * fontS * 0.58 + fontS * 1.1)
+      hS = Math.round(fontS * 1.45)
+    }
+    return { fontS, wS, hS }
+  }
+  const pillKeyAt = (x: number, y: number, wS: number, hS: number, scale: number): [number, number, number, number] => {
+    let roomOv = 0
+    let corridorOv = 0
+    let destOv = 0
+    for (const [rx0, ry0, rx1, ry1] of pillRects) {
+      const ox = Math.min(x + wS, rx1) - Math.max(x, rx0)
+      const oy = Math.min(y + hS, ry1) - Math.max(y, ry0)
+      if (ox > 0 && oy > 0) roomOv += ox * oy
+    }
+    for (const [rx0, ry0, rx1, ry1] of corridorRects) {
+      const ox = Math.min(x + wS, rx1) - Math.max(x, rx0)
+      const oy = Math.min(y + hS, ry1) - Math.max(y, ry0)
+      if (ox > 0 && oy > 0) corridorOv += ox * oy
+    }
+    if (destBBox) {
+      const [rx0, ry0, rx1, ry1] = destBBox
+      const ox = Math.min(x + wS, rx1) - Math.max(x, rx0)
+      const oy = Math.min(y + hS, ry1) - Math.max(y, ry0)
+      if (ox > 0 && oy > 0) destOv = ox * oy
+    }
+    const dist = Math.hypot(x + wS / 2 - pinCenter[0], y + hS / 2 - pinCenter[1])
+    return [roomOv + destOv * 10, corridorOv, -scale, dist]
+  }
+  const pillKeyBetter = (
+    a: [number, number, number, number],
+    b: [number, number, number, number] | null,
+  ) =>
+    !b ||
+    a[0] < b[0] ||
+    (a[0] === b[0] &&
+      (a[1] < b[1] || (a[1] === b[1] && (a[2] < b[2] || (a[2] === b[2] && a[3] < b[3])))))
   let startPillX = 0
   let startPillY = 0
   let startPillW = 0
@@ -274,9 +321,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   let pillFont = startFont
   let bestPillKey: [number, number, number, number] | null = null
   for (const scale of [1, 0.85, 0.7, 0.58]) {
-    const fontS = Math.round(startFont * scale)
-    const wS = Math.round(startText.length * fontS * 0.58 + fontS * 1.1)
-    const hS = Math.round(fontS * 1.45)
+    const { fontS, wS, hS } = pillSizeFor(scale)
     const aboveY = pinCenter[1] - pinHeadR - hS - 120 * u - 40
     const belowY = startPt[1] + startDotR + 180 * u + 40
     const midY = pinCenter[1] - hS / 2
@@ -306,35 +351,8 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     for (const [candX, candY] of candidates) {
       const x = clamp(candX, cropX + 60, cropX + cropW - wS - 60)
       const y = clamp(candY, cropY + 60, cropY + cropH - hS - 60)
-      let roomOv = 0
-      let corridorOv = 0
-      let destOv = 0
-      for (const [rx0, ry0, rx1, ry1] of pillRects) {
-        const ox = Math.min(x + wS, rx1) - Math.max(x, rx0)
-        const oy = Math.min(y + hS, ry1) - Math.max(y, ry0)
-        if (ox > 0 && oy > 0) roomOv += ox * oy
-      }
-      for (const [rx0, ry0, rx1, ry1] of corridorRects) {
-        const ox = Math.min(x + wS, rx1) - Math.max(x, rx0)
-        const oy = Math.min(y + hS, ry1) - Math.max(y, ry0)
-        if (ox > 0 && oy > 0) corridorOv += ox * oy
-      }
-      if (destBBox) {
-        const [rx0, ry0, rx1, ry1] = destBBox
-        const ox = Math.min(x + wS, rx1) - Math.max(x, rx0)
-        const oy = Math.min(y + hS, ry1) - Math.max(y, ry0)
-        if (ox > 0 && oy > 0) destOv = ox * oy
-      }
-      const dist = Math.hypot(x + wS / 2 - pinCenter[0], y + hS / 2 - pinCenter[1])
-      const key: [number, number, number, number] = [roomOv + destOv * 10, corridorOv, -scale, dist]
-      const better =
-        !bestPillKey ||
-        key[0] < bestPillKey[0] ||
-        (key[0] === bestPillKey[0] &&
-          (key[1] < bestPillKey[1] ||
-            (key[1] === bestPillKey[1] &&
-              (key[2] < bestPillKey[2] || (key[2] === bestPillKey[2] && key[3] < bestPillKey[3])))))
-      if (better) {
+      const key = pillKeyAt(x, y, wS, hS, scale)
+      if (pillKeyBetter(key, bestPillKey)) {
         bestPillKey = key
         startPillX = x
         startPillY = y
@@ -342,6 +360,31 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
         pillH = hS
         pillFont = fontS
       }
+    }
+  }
+
+  // Spacing guarantee: if every near-pin spot still touches a room or
+  // the destination box, sweep the whole frame for the nearest
+  // zero-overlap pocket so the badge never covers a room.
+  if (bestPillKey && bestPillKey[0] > 0) {
+    for (const scale of [0.58, 0.7, 0.85]) {
+      const { fontS, wS, hS } = pillSizeFor(scale)
+      const stepX = Math.max(80, Math.round(wS / 8))
+      const stepY = Math.max(60, Math.round(hS / 4))
+      for (let gy = cropY + 60; gy + hS <= cropY + cropH - 60; gy += stepY) {
+        for (let gx = cropX + 60; gx + wS <= cropX + cropW - 60; gx += stepX) {
+          const key = pillKeyAt(gx, gy, wS, hS, scale)
+          if (pillKeyBetter(key, bestPillKey)) {
+            bestPillKey = key
+            startPillX = gx
+            startPillY = gy
+            startPillW = wS
+            pillH = hS
+            pillFont = fontS
+          }
+        }
+      }
+      if (bestPillKey[0] === 0) break
     }
   }
 
@@ -598,7 +641,11 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       [meta.westX - 110, meta.northY, meta.westX + 110, meta.southY],
       [meta.eastX - 110, meta.northY, meta.eastX + 110, meta.southY],
     ]
-    const blocked = [...allBlocks, ...corridors].some(([rx0, ry0, rx1, ry1]) => {
+    const pillBlocker: BBox[] = [
+      [startPillX, startPillY, startPillX + startPillW, startPillY + pillH],
+      [pinCenter[0] - pinHeadR, pinCenter[1] - pinHeadR, pinCenter[0] + pinHeadR, pinCenter[1] + pinHeadR],
+    ]
+    const blocked = [...allBlocks, ...corridors, ...pillBlocker].some(([rx0, ry0, rx1, ry1]) => {
       const ox = Math.min(rect[2], rx1) - Math.max(rect[0], rx0)
       const oy = Math.min(rect[3], ry1) - Math.max(rect[1], ry0)
       return ox > 0 && oy > 0
