@@ -8,8 +8,9 @@ import {
   VIEW_H,
   VIEW_W,
   computeRoute,
+  floorLayout,
   roomTint,
-  standardRoomBBox,
+  schematicBBox,
   type BBox,
   type ExtraBlock,
   type MapDestination,
@@ -82,7 +83,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     : undefined
   const rawDestBBox: BBox | undefined = dest.bbox ?? extraHit?.bbox
   const destBBox: BBox | undefined = rawDestBBox
-    ? standardRoomBBox(dest.pathId ?? extraHit?.id ?? '', rawDestBBox)
+    ? schematicBBox(dest.floor, dest.pathId ?? extraHit?.id ?? '', !dest.pathId && !!extraHit, rawDestBBox)
     : rawDestBBox
   const target = destBBox ? { bbox: destBBox } : { pin: dest.pin ?? meta.start }
   const { points, door } = computeRoute(dest.floor, target)
@@ -139,10 +140,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     // Polish: never slice through a room block at the crop edge — grow
     // the frame to fully include any rect it partially cuts (bounded
     // passes to avoid cascading across the whole floor, then re-clamp).
-    const allRects: BBox[] = [
-      ...Object.values(ROOMS[dest.floor]).map((r) => r.bbox),
-      ...FLOOR_EXTRAS[dest.floor].map((e) => e.bbox),
-    ]
+    const allRects: BBox[] = [...floorLayout(dest.floor).values()]
     for (let pass = 0; pass < 2; pass++) {
       for (const [rx0, ry0, rx1, ry1] of allRects) {
         if (rx0 < zx1 && rx1 > zx0 && ry0 < zy1 && ry1 > zy0) {
@@ -244,10 +242,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     { text: 'NORTH WING CORRIDOR', x: 3500, y: meta.northY },
     { text: 'FAR EAST END', x: meta.eastX, y: meta.southY + 640 },
   ]
-  const pillRects: BBox[] = [
-    ...Object.values(ROOMS[dest.floor]).map((r) => r.bbox),
-    ...FLOOR_EXTRAS[dest.floor].map((e) => e.bbox),
-  ]
+  const pillRects: BBox[] = [...floorLayout(dest.floor).values()]
   const startPt: [number, number] = meta.start
   // Location pin for "You Are Here": teardrop head above the ground point.
   const pinHeadR = Math.round(startDotR * 1.5)
@@ -362,8 +357,9 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     subtitle: string | undefined,
     tint: RoomTint | 'dest',
     mode: 'faces' | 'labels' | 'both' = 'both',
+    isExtra = false,
   ) => {
-    const [x0, y0, x1, y1] = standardRoomBBox(id, bbox)
+    const [x0, y0, x1, y1] = schematicBBox(dest.floor, id, isExtra, bbox)
     const w = x1 - x0
     const h = y1 - y0
     // Inset the schematic block inside its bounding box by a FIXED
@@ -399,7 +395,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       ? Math.min(font * 0.55, (iw * 0.84) / (displaySub.length * 0.68))
       : 0
     const showSub =
-      !!displaySub && iw >= 420 && subFont >= 52 && subFont * ((size?.w ?? 1000) / cropW) >= 10
+      !!displaySub && iw >= 330 && subFont >= 34 && subFont * ((size?.w ?? 1000) / cropW) >= 10
     const tinyFont = Math.round(clamp((11 * cropW) / boxW, 72, 210))
     const rotFont = fitFont(displayLabel, ih, iw)
     const sw = tint === 'dest' ? 26 : 14
@@ -531,10 +527,10 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     return (ox * oy) / ((sb[2] - sb[0]) * (sb[3] - sb[1])) >= 0.7
   }
   const visibleExtras = FLOOR_EXTRAS[dest.floor].filter((e) =>
-    mostlyInside(standardRoomBBox(e.id, e.bbox)),
+    mostlyInside(schematicBBox(dest.floor, e.id, true, e.bbox)),
   )
   const visibleRooms = Object.entries(ROOMS[dest.floor]).filter(([id, room]) =>
-    mostlyInside(standardRoomBBox(id, room.bbox)),
+    mostlyInside(schematicBBox(dest.floor, id, false, room.bbox)),
   )
   const isDestRoom = (id: string) =>
     !!dest.pathId && id.toUpperCase() === dest.pathId.toUpperCase()
@@ -596,10 +592,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const capFont = destFont * 0.62
     const capW = 11 * capFont * 0.8
     const rect: BBox = [destCaptionX - capW / 2, destCaptionY - capFont * 1.3, destCaptionX + capW / 2, destCaptionY]
-    const allBlocks: BBox[] = [
-      ...Object.values(ROOMS[dest.floor]).map((r) => r.bbox),
-      ...FLOOR_EXTRAS[dest.floor].map((e) => e.bbox),
-    ]
+    const allBlocks: BBox[] = [...floorLayout(dest.floor).values()]
     const corridors: BBox[] = [
       [meta.westX, meta.southY - 110, meta.eastX, meta.southY + 110],
       [meta.westX, meta.northY - 110, meta.eastX, (meta.northYEast ?? meta.northY) + 110],
@@ -715,18 +708,18 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               can draw over it. Labels are a separate pass on top. */}
           {visibleExtras
             .filter((e) => extraHit?.id !== e.id)
-            .map((e) => renderBlock(`x-${e.id}`, e.id, e.bbox, e.label, undefined, e.tint, 'faces'))}
+            .map((e) => renderBlock(`x-${e.id}`, e.id, e.bbox, e.label, undefined, e.tint, 'faces', true))}
           {visibleRooms
             .filter(([id]) => !isDestRoom(id))
             .map(([id, room]) => renderBlock(id, id, room.bbox, id, subFor(id), roomTint(id), 'faces'))}
           {destExtraVisible &&
-            renderBlock(`x-${destExtraVisible.id}`, destExtraVisible.id, destExtraVisible.bbox, destExtraLabel ?? destExtraVisible.label, undefined, 'dest', 'faces')}
+            renderBlock(`x-${destExtraVisible.id}`, destExtraVisible.id, destExtraVisible.bbox, destExtraLabel ?? destExtraVisible.label, undefined, 'dest', 'faces', true)}
           {destRoomEntry &&
             renderBlock(destRoomEntry[0], destRoomEntry[0], destRoomEntry[1].bbox, destRoomEntry[0], subFor(destRoomEntry[0]), 'dest', 'faces')}
           {/* Elevator pictogram + label next to the elevator block. */}
           {elevEntry &&
             (() => {
-              const bb = elevEntry[1].bbox
+              const bb = schematicBBox(dest.floor, elevEntry[0], false, elevEntry[1].bbox)
               const ix = bb[0] + ((bb[2] - bb[0]) - elevIconW) / 2
               const iy = bb[3] + elevIconW * 0.35
               if (ix < cropX || ix + elevIconW + elevFont * 4.4 > cropX + cropW) return null
@@ -772,7 +765,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           ))}
           {/* Labels pass: every label/door dot on top of all faces. */}
           {visibleExtras.map((e) =>
-            renderBlock(`lx-${e.id}`, e.id, e.bbox, extraHit?.id === e.id ? (destExtraLabel ?? e.label) : e.label, undefined, extraHit?.id === e.id ? 'dest' : e.tint, 'labels'),
+            renderBlock(`lx-${e.id}`, e.id, e.bbox, extraHit?.id === e.id ? (destExtraLabel ?? e.label) : e.label, undefined, extraHit?.id === e.id ? 'dest' : e.tint, 'labels', true),
           )}
           {visibleRooms.map(([id, room]) =>
             // The source plan has one room keyed "M208 ?" (uncertain

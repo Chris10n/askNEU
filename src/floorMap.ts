@@ -127,29 +127,97 @@ export const DISPLAY_CODES: Partial<Record<FloorKey, Record<string, string>>> = 
 }
 
 /**
- * Display box for a room block: the REAL plan size and position.
- * Important named spaces are genuinely large rooms on the plan
- * (Multimedia Office, gymnasium/hall, canteen, nursing/science-lab
- * complexes) and render big and prominent; ordinary numbered rooms
- * (M230, M226, M201, ...) keep their compact true sizes. Sizes are
- * deliberately NOT uniform — the original floor plan proportions are
- * preserved. (Kept as a named hook so routing targets and rendering
- * always agree on the same box.)
+ * Schematic display layout: EVERY room/extra block renders as the same
+ * 500x290 box, snapped to a regular floor-wide grid (equal column pitch,
+ * equal row pitch, equal gaps). Each block keeps its real plan position
+ * (nearest grid cell to its true centre, collisions pushed to the
+ * nearest free cell), so rows and columns line up perfectly, nothing
+ * overlaps, and nothing sticks out of the plan crop. Row pitch is
+ * derived from the corridor skeleton so the gaps between grid rows fall
+ * exactly on the north/south corridor lines — routes then travel in the
+ * gaps and never cross a block. True plan geometry stays in ROOMS /
+ * FLOOR_EXTRAS (audits, pins); rendering + routing targets use this
+ * layout so they always agree.
  */
-const WIDE_NAMED_BLOCKS = new Set(['clinic', 'registrar', 'osas', 'vpaa', 'president', 'hr'])
-export function standardRoomBBox(id: string, bbox: BBox): BBox {
-  // Tall narrow named offices (HR, President, Clinic, Registrar, OSAS,
-  // VPAA) are widened to a readable 740-unit width centred on their
-  // real position — wide enough for horizontal labels with clear
-  // padding from the border, narrow enough that neighbouring widened
-  // blocks keep a clear gap (centres of the HR/President and
-  // Clinic/Registrar pairs are ~685 units apart). Everything else
-  // keeps its true plan size.
-  if (WIDE_NAMED_BLOCKS.has(id)) {
-    const cx = (bbox[0] + bbox[2]) / 2
-    return [cx - 370, bbox[1], cx + 370, bbox[3]]
+export const CELL_W = 500
+export const CELL_H = 290
+const PITCH_X = 556
+
+const layoutCache = new Map<FloorKey, Map<string, BBox>>()
+
+export function floorLayout(floor: FloorKey): Map<string, BBox> {
+  const cached = layoutCache.get(floor)
+  if (cached) return cached
+  const meta = FLOOR_META[floor]
+  const [fx, fy, fw, fh] = meta.crop
+  const k = Math.max(2, Math.round((meta.southY - meta.northY) / 360))
+  const pitchY = (meta.southY - meta.northY) / k
+  const row0 = meta.northY - pitchY / 2
+  const col0 = fx + 500
+  const minCx = fx + CELL_W / 2 + 8
+  const maxCx = fx + fw - CELL_W / 2 - 8
+  const minCy = fy + CELL_H / 2 + 8
+  const maxCy = fy + fh - CELL_H / 2 - 8
+  const maxCol = Math.max(0, Math.floor((maxCx - col0) / PITCH_X))
+  const minRow = Math.ceil((minCy - row0) / pitchY)
+  const maxRow = Math.floor((maxCy - row0) / pitchY)
+  const clampNum = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+
+  type Item = { key: string; cx: number; cy: number }
+  const items: Item[] = []
+  for (const [id, r] of Object.entries(ROOMS[floor])) {
+    items.push({ key: `room:${id}`, cx: (r.bbox[0] + r.bbox[2]) / 2, cy: (r.bbox[1] + r.bbox[3]) / 2 })
   }
-  return bbox
+  for (const e of FLOOR_EXTRAS[floor]) {
+    items.push({ key: `extra:${e.id}`, cx: (e.bbox[0] + e.bbox[2]) / 2, cy: (e.bbox[1] + e.bbox[3]) / 2 })
+  }
+  const targetOf = (it: Item) => ({
+    col: clampNum(Math.round((it.cx - col0) / PITCH_X), 0, maxCol),
+    row: clampNum(Math.round((it.cy - row0) / pitchY), minRow, maxRow),
+  })
+  items.sort((a, b) => {
+    const ca = targetOf(a)
+    const cb = targetOf(b)
+    return ca.row - cb.row || ca.col - cb.col || a.cy - b.cy || a.cx - b.cx || (a.key < b.key ? -1 : 1)
+  })
+
+  const occupied = new Set<string>()
+  const cellKey = (c: number, r: number) => `${c},${r}`
+  const out = new Map<string, BBox>()
+  for (const it of items) {
+    const t = targetOf(it)
+    let placed: { col: number; row: number } | undefined
+    for (let rad = 0; rad < 80 && !placed; rad++) {
+      const cands: { col: number; row: number }[] = []
+      for (let r = t.row - rad; r <= t.row + rad; r++) {
+        for (let c = t.col - rad; c <= t.col + rad; c++) {
+          if (Math.max(Math.abs(r - t.row), Math.abs(c - t.col)) !== rad) continue
+          if (c < 0 || c > maxCol || r < minRow || r > maxRow) continue
+          if (occupied.has(cellKey(c, r))) continue
+          cands.push({ col: c, row: r })
+        }
+      }
+      cands.sort(
+        (x, y) =>
+          Math.abs(x.row - t.row) * 2 + Math.abs(x.col - t.col) - (Math.abs(y.row - t.row) * 2 + Math.abs(y.col - t.col)) ||
+          x.row - y.row ||
+          x.col - y.col,
+      )
+      if (cands.length) placed = cands[0]
+    }
+    if (!placed) placed = t
+    occupied.add(cellKey(placed.col, placed.row))
+    const cx = col0 + placed.col * PITCH_X
+    const cy = row0 + placed.row * pitchY
+    out.set(it.key, [cx - CELL_W / 2, cy - CELL_H / 2, cx + CELL_W / 2, cy + CELL_H / 2])
+  }
+  layoutCache.set(floor, out)
+  return out
+}
+
+/** Snapped schematic box for a room (`room:<pathId>`) or extra block. */
+export function schematicBBox(floor: FloorKey, id: string, isExtra: boolean, fallback: BBox): BBox {
+  return floorLayout(floor).get(`${isExtra ? 'extra' : 'room'}:${id}`) ?? fallback
 }
 
 /** Short occupant names shown under the room code in the schematic map. */
@@ -660,10 +728,8 @@ export function computeRoute(
   const stubA: Pt[] = [proj, [door[0], proj[1]], door]
   const stubB: Pt[] = [proj, [proj[0], door[1]], door]
   const destBox: BBox | undefined = 'bbox' in target ? target.bbox : undefined
-  const rects: BBox[] = [
-    ...Object.values(ROOMS[floor]).map((r) => r.bbox),
-    ...FLOOR_EXTRAS[floor].map((e) => e.bbox),
-  ].filter((b) => b !== destBox)
+  // Obstacles are the snapped schematic boxes the route is drawn over.
+  const rects: BBox[] = [...floorLayout(floor).values()].filter((b) => b !== destBox)
   const stubScore = (pts: Pt[]) => {
     let score = 0
     for (let i = 1; i < pts.length; i++) {

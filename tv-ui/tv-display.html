@@ -913,30 +913,71 @@ function fitFont(text, w, h) {
   if (f > m) f = m;
   return Math.max(20, Math.round(f));
 }
+/* Uniform schematic grid layout (mirror of src/floorMap.ts floorLayout):
+   every block is the same 500x290 cell snapped to the nearest grid cell
+   of its true centre; row pitch derives from the corridor skeleton so
+   gaps between rows sit on the corridor lines. */
+const CELL_W = 500, CELL_H = 290, PITCH_X = 556;
+const _layoutCache = {};
+function floorLayout(fl) {
+  if (_layoutCache[fl]) return _layoutCache[fl];
+  const meta = FLOOR_META[fl];
+  const [fx, fy, fw, fh] = meta.crop;
+  const k = Math.max(2, Math.round((meta.southY - meta.northY) / 360));
+  const pitchY = (meta.southY - meta.northY) / k;
+  const row0 = meta.northY - pitchY / 2;
+  const col0 = fx + 500;
+  const minCx = fx + CELL_W / 2 + 8, maxCx = fx + fw - CELL_W / 2 - 8;
+  const minCy = fy + CELL_H / 2 + 8, maxCy = fy + fh - CELL_H / 2 - 8;
+  const maxCol = Math.max(0, Math.floor((maxCx - col0) / PITCH_X));
+  const minRow = Math.ceil((minCy - row0) / pitchY), maxRow = Math.floor((maxCy - row0) / pitchY);
+  const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const items = [];
+  for (const [id, b] of Object.entries(FLOOR_BOXES[fl] || {})) items.push({ key: "room:" + id, cx: b[0] + b[2] / 2, cy: b[1] + b[3] / 2 });
+  for (const e of FLOOR_EXTRAS[fl] || []) items.push({ key: "extra:" + e.id, cx: (e.bbox[0] + e.bbox[2]) / 2, cy: (e.bbox[1] + e.bbox[3]) / 2 });
+  const targetOf = (it) => ({ col: clampN(Math.round((it.cx - col0) / PITCH_X), 0, maxCol), row: clampN(Math.round((it.cy - row0) / pitchY), minRow, maxRow) });
+  items.sort((a, b) => { const ca = targetOf(a), cb = targetOf(b); return ca.row - cb.row || ca.col - cb.col || a.cy - b.cy || a.cx - b.cx || (a.key < b.key ? -1 : 1); });
+  const occupied = new Set(); const out = new Map();
+  for (const it of items) {
+    const t = targetOf(it); let placed = null;
+    for (let rad = 0; rad < 80 && !placed; rad++) {
+      const cands = [];
+      for (let r = t.row - rad; r <= t.row + rad; r++) for (let c = t.col - rad; c <= t.col + rad; c++) {
+        if (Math.max(Math.abs(r - t.row), Math.abs(c - t.col)) !== rad) continue;
+        if (c < 0 || c > maxCol || r < minRow || r > maxRow || occupied.has(c + "," + r)) continue;
+        cands.push({ col: c, row: r });
+      }
+      cands.sort((x, y) => Math.abs(x.row - t.row) * 2 + Math.abs(x.col - t.col) - (Math.abs(y.row - t.row) * 2 + Math.abs(y.col - t.col)) || x.row - y.row || x.col - y.col);
+      if (cands.length) placed = cands[0];
+    }
+    if (!placed) placed = t;
+    occupied.add(placed.col + "," + placed.row);
+    const ccx = col0 + placed.col * PITCH_X, ccy = row0 + placed.row * pitchY;
+    out.set(it.key, [ccx - CELL_W / 2, ccy - CELL_H / 2, ccx + CELL_W / 2, ccy + CELL_H / 2]);
+  }
+  _layoutCache[fl] = out;
+  return out;
+}
+function schematicBBox(fl, id, isExtra, fallback) {
+  return floorLayout(fl).get((isExtra ? "extra:" : "room:") + id) || fallback;
+}
 function renderMap(data) {
   const wrap = document.getElementById("answerMap");
   const dest = resolveMapDest(data);
   if (!dest) { wrap.style.display = "none"; document.getElementById("answerMapFloor").style.display = "none"; answerView.classList.remove("with-map"); return; }
   const meta = FLOOR_META[dest.floor];
-  // Real plan sizes preserved, except tall narrow named offices
-  // (HR/President/Clinic/Registrar/OSAS/VPAA) widened to 740 units so
-  // their long names label horizontally at a readable size, with
-  // padding from the border and a clear gap to neighbours.
-  const WIDE_NAMED_BLOCKS = new Set(["clinic", "registrar", "osas", "vpaa", "president", "hr"]);
-  const stdRoomBBox = (id, bb) => {
-    if (WIDE_NAMED_BLOCKS.has(id)) { const cx = (bb[0] + bb[2]) / 2; return [cx - 370, bb[1], cx + 370, bb[3]]; }
-    return bb;
-  };
+  // Uniform schematic grid: every block is the same snapped cell.
+  const stdRoomBBox = (id, bb, isExtra) => schematicBBox(dest.floor, id, !!isExtra, bb);
   let door, destRect = null, destExtraId = null;
   if (dest.box) {
     const b = FLOOR_BOXES[dest.box[0]][dest.box[1]];
-    destRect = stdRoomBBox(dest.box[1], [b[0], b[1], b[0] + b[2], b[1] + b[3]]);
+    destRect = stdRoomBBox(dest.box[1], [b[0], b[1], b[0] + b[2], b[1] + b[3]], false);
     door = (destRect[1] + destRect[3]) / 2 < meta.northY + 350 ? [(destRect[0] + destRect[2]) / 2, destRect[3]] : [(destRect[0] + destRect[2]) / 2, destRect[1]];
   } else if (dest.pin) {
     const ex = (FLOOR_EXTRAS[dest.floor] || [])
       .filter((e) => dest.pin[0] >= e.bbox[0] && dest.pin[0] <= e.bbox[2] && dest.pin[1] >= e.bbox[1] && dest.pin[1] <= e.bbox[3])
       .sort((a, b) => (a.bbox[2]-a.bbox[0])*(a.bbox[3]-a.bbox[1]) - (b.bbox[2]-b.bbox[0])*(b.bbox[3]-b.bbox[1]))[0];
-    if (ex) { destRect = stdRoomBBox(ex.id, ex.bbox); destExtraId = ex.id; door = [(destRect[0] + destRect[2]) / 2, destRect[3]]; }
+    if (ex) { destRect = stdRoomBBox(ex.id, ex.bbox, true); destExtraId = ex.id; door = [(destRect[0] + destRect[2]) / 2, destRect[3]]; }
     else door = dest.pin;
   } else {
     door = meta.start;
@@ -1119,7 +1160,7 @@ function renderMap(data) {
       : sub;
     const subFont = dispSub ? Math.min(f * 0.55, (w * 0.84) / (dispSub.length * 0.68)) : 0;
     const boxW = (document.getElementById("fmapBox")?.clientWidth || 1000);
-    const showSub = !!dispSub && w >= 420 && subFont >= 52 && subFont * (boxW / cw) >= 10;
+    const showSub = !!dispSub && w >= 330 && subFont >= 34 && subFont * (boxW / cw) >= 10;
     const tinyFont = Math.round(Math.max(72, Math.min(210, (11 * cw) / boxW)));
     const lcX = ccx, lcY = ccy;
     const rotFont = fitFont(dispLabel, h, w);
@@ -1162,7 +1203,7 @@ function renderMap(data) {
   };
   const faceParts = [], destFaceParts = [], labelParts = [];
   for (const e of FLOOR_EXTRAS[dest.floor] || []) {
-    const ebb = stdRoomBBox(e.id, e.bbox);
+    const ebb = stdRoomBBox(e.id, e.bbox, true);
     if (!fullyInside(ebb)) continue;
     const isDestE = destExtraId === e.id;
     (isDestE ? destFaceParts : faceParts).push(blockFaces(ebb, isDestE ? "dest" : e.tint));
@@ -1170,7 +1211,7 @@ function renderMap(data) {
     labelParts.push(blockLabels(ebb, e.id.startsWith("CR") ? e.id : extraLabel, null, isDestE ? "dest" : e.tint));
   }
   for (const [id, b] of Object.entries(FLOOR_BOXES[dest.floor] || {})) {
-    const bb = stdRoomBBox(id, [b[0], b[1], b[0] + b[2], b[1] + b[3]]);
+    const bb = stdRoomBBox(id, [b[0], b[1], b[0] + b[2], b[1] + b[3]], false);
     if (!fullyInside(bb)) continue;
     const sub = (ROOM_NAMES[dest.floor] || {})[id];
     const isDestR = destKey === id;
@@ -1182,7 +1223,7 @@ function renderMap(data) {
   const elevEntryS = Object.entries(FLOOR_BOXES[dest.floor] || {}).find(([id]) => /elevator/i.test(id));
   if (elevEntryS) {
     const eb = elevEntryS[1];
-    const ebb = [eb[0], eb[1], eb[0] + eb[2], eb[1] + eb[3]];
+    const ebb = schematicBBox(dest.floor, elevEntryS[0], false, [eb[0], eb[1], eb[0] + eb[2], eb[1] + eb[3]]);
     const elevFontS = Math.round(Math.max(58, Math.min(150, (13 * cw) / scrW)));
     const elevIconW = Math.round(Math.max(90, Math.min(190, (16 * cw) / scrW)));
     const elevIconH = Math.round(elevIconW * 1.28);
