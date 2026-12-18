@@ -18,9 +18,6 @@ export type FloorKey = 'grd' | '2f' | '3f' | '4f'
 export type Pt = [number, number]
 export type BBox = [number, number, number, number]
 
-export const VIEW_W = 9934
-export const VIEW_H = 7017
-
 type FloorMeta = {
   label: string
   file: string
@@ -317,8 +314,9 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
     // Bookstore) — they have no room IDs of their own in the plan file.
     { id: 'CR M NW', label: 'CR', bbox: [1606, 2044, 1826, 2333], tint: 'bluegrey' },
     { id: 'CR F W', label: 'CR', bbox: [1420, 4024, 1652, 4334], tint: 'bluegrey' },
-    // Canteen's north annex strip (Canteen4/Canteen5 fragments).
-    { id: 'canteen-north', label: 'Canteen N', bbox: [4377, 2139, 5656, 2468], tint: 'bluegrey' },
+    // NOTE: Canteen's north annex strip (Canteen4 fragment) is NOT drawn
+    // as a separate block — it read as a duplicate "CANTEEN" box. The
+    // single main Canteen room block represents the whole canteen.
     // Second fragments of split rooms (M131 south, M124 west+south, M125 east).
     // Labels carry a position suffix so no room code repeats on a floor.
     { id: 'M131S', label: 'M131 S', bbox: [1259, 3278, 2039, 3730], tint: 'pink' },
@@ -348,8 +346,8 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
     { id: 'president', label: 'University\nPresident’s Office', bbox: [5108, 2863, 5557, 3674], tint: 'grey' },
     { id: 'hr', label: 'Human Resources\nDepartment', bbox: [4431, 2701, 4866, 3361], tint: 'grey' },
     { id: 'center-south-3f', label: 'M230 C', bbox: [4428, 3361, 4867, 3674], tint: 'grey' },
-    { id: 'east-far-3f', label: 'M226', bbox: [8183, 2701, 9634, 4116], tint: 'grey' },
-    { id: 'west-hall-3f', label: 'M207B W', bbox: [367, 2567, 1520, 4115], tint: 'grey' },
+    { id: 'east-far-3f', label: 'M226 E', bbox: [8183, 2701, 9634, 4116], tint: 'grey' },
+    { id: 'west-hall-3f', label: 'West Hall', bbox: [367, 2567, 1520, 4115], tint: 'grey' },
     { id: 'pe-dept-3f', label: 'PE Department', bbox: [763, 2567, 1302, 2722], tint: 'pink' },
     // Sports Department strip: bottom fragment of the same west hall
     // complex (plan glyphs verified).

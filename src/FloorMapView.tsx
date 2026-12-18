@@ -5,8 +5,6 @@ import {
   FLOOR_META,
   ROOMS,
   ROOM_NAMES,
-  VIEW_H,
-  VIEW_W,
   computeRoute,
   floorLayout,
   pinPathD,

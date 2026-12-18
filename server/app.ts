@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { adminFaqsRoutes } from './routes/admin/faqs.js'
 import { adminOfficeRoutes } from './routes/admin/offices.js'
@@ -10,6 +11,11 @@ import { staffAccountsRoutes } from './routes/staffAccounts.js'
 import { tvRoutes } from './routes/tv.js'
 
 const app = new Hono()
+
+app.use('/api/*', cors({
+  origin: ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5173', 'http://127.0.0.1:5173'],
+  credentials: true,
+}))
 
 app.onError((err, c) => {
   if (err instanceof HTTPException) {
