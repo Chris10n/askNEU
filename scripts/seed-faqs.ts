@@ -353,6 +353,13 @@ const FAQS: SeedFaq[] = [
     office: 'Campus Sports Facilities',
   },
   {
+    question: 'Where is the CR/restroom next to the Basketball Court?',
+    answer:
+      'The CR/restroom next to the Basketball Court is on the 4th Floor of the Main Building, beside the NEU Gymnasium court area.',
+    category: STUDENTS,
+    office: 'Campus Sports Facilities',
+  },
+  {
     question: 'Where is the Badminton Court located?',
     answer:
       'The Badminton Court is located at the NEU Gymnasium / Multi-Purpose Sports Complex within the campus grounds. Check with the Physical Education (PE) department or OSD Office (Room M430, 4th Floor) for court schedules and reservations.',
@@ -412,7 +419,7 @@ const FAQS: SeedFaq[] = [
     category: BOTH,
   },
   {
-    question: 'Where is the Elevator located?',
+    question: 'Where is the Elevator located in the Main Building?',
     answer: 'The Elevator is located on every floor of the Main Building, near the center lobby area.',
     category: BOTH,
   },
@@ -443,7 +450,7 @@ const FAQS: SeedFaq[] = [
     office: 'College of Nursing Faculty',
   },
   {
-    question: 'Where is the Physical Education (PE) Department located?',
+    question: 'Where is the Physical Education Department located?',
     answer: 'The Physical Education (PE) Department is located on the 3rd Floor, far-left upper corner of the Main Building.',
     category: STUDENTS,
     office: 'Physical Education Department',
@@ -461,13 +468,13 @@ const FAQS: SeedFaq[] = [
     office: 'Photo Studio',
   },
   {
-    question: 'Where is the University Secretary located?',
+    question: "Where is the University Secretary's Office located?",
     answer: "The University Secretary's Office is located on the 3rd Floor, lower-right hallway of the Main Building.",
     category: STUDENTS,
     office: 'University Secretary',
   },
   {
-    question: "Where is the CAS Coordinator's Office located?",
+    question: "Where is the College of Arts and Sciences (CAS) Coordinator's Office located?",
     answer: "The CAS Coordinator's Office is located on the 3rd Floor, lower-right hallway of the Main Building, next to the CAS Dean's Office.",
     category: STUDENTS,
     office: "CAS Coordinator's Office",
@@ -479,7 +486,7 @@ const FAQS: SeedFaq[] = [
     office: 'Campus Sports Facilities',
   },
   {
-    question: 'Where is the Center for Community Extension and Linkages (CCEL) Office located?',
+    question: 'Where is the Center for Community Extension and Linkages Office located?',
     answer: 'The Center for Community Extension and Linkages (CCEL) Office is located on the 4th Floor, upper-left hallway of the Main Building.',
     category: STUDENTS,
     office: 'Center for Community Extension and Linkages Office',

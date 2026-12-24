@@ -91,6 +91,13 @@ const CORRECTIONS: Correction[] = [
     onlyIfIncludes: '335',
   },
   {
+    question: 'Where is the Basketball Court located?',
+    answer:
+      'The Basketball Court is located on the 4th Floor of the Main Building in the NEU Gymnasium area. The adjacent 4th-floor CR/restroom is also available nearby.',
+    officeName: 'Campus Sports Facilities',
+    officeRoom: '4th Floor, Basketball Court / NEU Gymnasium',
+  },
+  {
     question: "Where is the College of Education (CED) Dean's Office located?",
     answer:
       "The CED Dean's Office is located at Room B421 on the 4th Floor of the Integrated School Building B.",
@@ -160,23 +167,25 @@ const CANONICAL: { question: string; answer: string }[] = [
   { question: 'Where is the School of Graduate Studies (SGS) Office located?', answer: 'The School of Graduate Studies Office is located at Room B449 (and Room B410 for Graduate Studies inquiries) on the 4th Floor of the Integrated School Building B. (graduatestudies@neu.edu.ph).' },
   { question: 'What services are offered at the Guidance and Counseling Center (GCC), and how can I schedule a session?', answer: 'Located at Room M214 on the 2nd Floor of the Main Building, the Guidance and Counseling Center provides academic counseling, career guidance, personal counseling, and student testing services. You can walk in or reach them at guidance@neu.edu.ph / +63 977 614 3676.' },
   { question: 'Where is the University Hall located?', answer: 'The University Hall is located within the New Era University Main Campus complex, accessible from the Main Building grounds. For event venues inside the Main Building itself, the Stage and Multi-Purpose Areas are located on the 4th Floor.' },
+  { question: 'Where is the Basketball Court located?', answer: 'The Basketball Court is located on the 4th Floor of the Main Building in the NEU Gymnasium area. The adjacent 4th-floor CR/restroom is also available nearby.' },
+  { question: 'Where is the CR/restroom next to the Basketball Court?', answer: 'The CR/restroom next to the Basketball Court is on the 4th Floor of the Main Building, beside the NEU Gymnasium court area.' },
   // Expanded staff list items 34-50 (hour-free wording, synced to seed).
   { question: "Where is the Safety Officers' Office located?", answer: "The Safety Officers' Office is located on the Ground Floor, main entrance corridor of the Main Building." },
   { question: 'Where is the Building Admin Office located?', answer: 'The Building Admin Office is located on the Ground Floor, left wing of the Main Building.' },
   { question: 'Where is the Property Office located?', answer: 'The Property Office is located on the Ground Floor, left wing of the Main Building.' },
   { question: 'Where is the Quadrangle located?', answer: 'The Quadrangle is located on the Ground Floor of the Main Building.' },
-  { question: 'Where is the Elevator located?', answer: 'The Elevator is located on every floor of the Main Building, near the center lobby area.' },
+  { question: 'Where is the Elevator located in the Main Building?', answer: 'The Elevator is located on every floor of the Main Building, near the center lobby area.' },
   { question: 'Where is the College of Engineering Faculty Office located?', answer: 'The College of Engineering Faculty Office is located on the Ground Floor, upper-right section of the Main Building.' },
   { question: "Where is the College of Engineering Coordinators' Room located?", answer: "The College of Engineering Coordinators' Room is located on the Ground Floor, inner wing of the Main Building." },
   { question: 'Where is the NEU Multi-purpose Hall located?', answer: 'The NEU Multi-purpose Hall is located on the 2nd Floor, far-left end of the Main Building.' },
   { question: 'Where is the College of Nursing Faculty located?', answer: 'The College of Nursing Faculty is located on the 2nd Floor, right wing (inner section) of the Main Building.' },
-  { question: 'Where is the Physical Education (PE) Department located?', answer: 'The Physical Education (PE) Department is located on the 3rd Floor, far-left upper corner of the Main Building.' },
+  { question: 'Where is the Physical Education Department located?', answer: 'The Physical Education Department is located on the 3rd Floor, far-left upper corner of the Main Building.' },
   { question: 'Where is the Sports Department located?', answer: 'The Sports Department is located on the 3rd Floor, far-left lower corner of the Main Building.' },
   { question: 'Where is the Photo Studio located?', answer: 'The Photo Studio is located on the 3rd Floor, upper-right hallway of the Main Building.' },
-  { question: 'Where is the University Secretary located?', answer: "The University Secretary's Office is located on the 3rd Floor, lower-right hallway of the Main Building." },
-  { question: "Where is the CAS Coordinator's Office located?", answer: "The CAS Coordinator's Office is located on the 3rd Floor, lower-right hallway of the Main Building, next to the CAS Dean's Office." },
+  { question: "Where is the University Secretary's Office located?", answer: "The University Secretary's Office is located on the 3rd Floor, lower-right hallway of the Main Building." },
+  { question: "Where is the College of Arts and Sciences (CAS) Coordinator's Office located?", answer: "The CAS Coordinator's Office is located on the 3rd Floor, lower-right hallway of the Main Building, next to the CAS Dean's Office." },
   { question: 'Where is the NEU Gymnasium located?', answer: 'The NEU Gymnasium is located on the 4th Floor, far-left end of the Main Building.' },
-  { question: 'Where is the Center for Community Extension and Linkages (CCEL) Office located?', answer: 'The Center for Community Extension and Linkages (CCEL) Office is located on the 4th Floor, upper-left hallway of the Main Building.' },
+  { question: 'Where is the Center for Community Extension and Linkages Office located?', answer: 'The Center for Community Extension and Linkages Office is located on the 4th Floor, upper-left hallway of the Main Building.' },
   { question: 'Where is the College of Criminology Office located?', answer: "The College of Criminology Office is located on the 4th Floor, upper-right hallway of the Main Building, beside the CCR Dean's Office." },
 ]
 
@@ -244,6 +253,42 @@ async function ensureOffice(c: Correction) {
 
 const allFaqs = await db.select().from(faqEntries)
 const byQuestion = new Map(allFaqs.map((f) => [normalizeQuestion(f.question), f]))
+
+// Keep existing Staff FAQ rows aligned with the exact question wording in
+// the approved Main Building FAQ list instead of inserting duplicates when
+// seed-faqs.ts is run after the wording was standardized.
+const QUESTION_RENAMES = [
+  {
+    from: 'Where is the Elevator located?',
+    to: 'Where is the Elevator located in the Main Building?',
+  },
+  {
+    from: 'Where is the Physical Education (PE) Department located?',
+    to: 'Where is the Physical Education Department located?',
+  },
+  {
+    from: 'Where is the University Secretary located?',
+    to: "Where is the University Secretary's Office located?",
+  },
+  {
+    from: "Where is the CAS Coordinator's Office located?",
+    to: "Where is the College of Arts and Sciences (CAS) Coordinator's Office located?",
+  },
+  {
+    from: 'Where is the Center for Community Extension and Linkages (CCEL) Office located?',
+    to: 'Where is the Center for Community Extension and Linkages Office located?',
+  },
+] as const
+
+for (const rename of QUESTION_RENAMES) {
+  const row = byQuestion.get(normalizeQuestion(rename.from))
+  if (!row || byQuestion.has(normalizeQuestion(rename.to))) continue
+  await db.update(faqEntries).set({ question: rename.to }).where(eq(faqEntries.id, row.id))
+  row.question = rename.to
+  byQuestion.delete(normalizeQuestion(rename.from))
+  byQuestion.set(normalizeQuestion(rename.to), row)
+  console.log(`Renamed #${row.id}: ${rename.from} -> ${rename.to}`)
+}
 
 for (const c of CORRECTIONS) {
   const row = byQuestion.get(normalizeQuestion(c.question))
