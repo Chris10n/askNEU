@@ -638,10 +638,12 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   )
   const isDestRoom = (id: string) =>
     !!dest.pathId && id.toUpperCase() === dest.pathId.toUpperCase()
-  const subFor = (id: string) =>
-    ROOM_NAMES[dest.floor][id]?.toLowerCase() === id.toLowerCase()
+  const subFor = (id: string) => {
+    if (isDestRoom(id)) return dest.label
+    return ROOM_NAMES[dest.floor][id]?.toLowerCase() === id.toLowerCase()
       ? undefined
       : ROOM_NAMES[dest.floor][id]
+  }
   const destRoomEntry = visibleRooms.find(([id]) => isDestRoom(id))
   const destExtraVisible = extraHit && visibleExtras.includes(extraHit) ? extraHit : undefined
   // When the destination is a named-space block without a room code

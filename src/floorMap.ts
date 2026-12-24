@@ -321,9 +321,10 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
     // Labels carry a position suffix so no room code repeats on a floor.
     { id: 'M131S', label: 'M131 S', bbox: [1259, 3278, 2039, 3730], tint: 'pink' },
     { id: 'M124W', label: 'M124 W', bbox: [5749, 2785, 6313, 3694], tint: 'pink' },
-    // The CE Dean's Office plan glyphs sit in this bottom fragment of
-    // the M124 stack (Coordinators' Room text is in M123 above it).
-    { id: 'M124S', label: 'CE Dean’s\nOffice', bbox: [6400, 3541, 6783, 3726], tint: 'pink' },
+    // Bottom fragment of the M124 stack. CEA is M123 above this block;
+    // keeping the fragment as M124 S prevents a duplicate/misleading CEA
+    // destination label on the schematic.
+    { id: 'M124S', label: 'M124 S', bbox: [6400, 3541, 6783, 3726], tint: 'pink' },
     { id: 'M125E', label: 'M125 E', bbox: [5272, 4871, 5691, 5453], tint: 'pink' },
   ],
   '2f': [
@@ -426,7 +427,7 @@ const NAMED: NamedDest[] = [
   // Dean's Office in the M124S fragment below the unlabeled M124 block.
   { keys: ['engineering faculty', 'ce faculty', 'college of engineering faculty'], floor: 'grd', label: 'CE Faculty Office', pathId: 'M118', code: 'M118' },
   { keys: ['coordinators', 'engineering coordinators'], floor: 'grd', label: 'CE Coordinators’ Room', pathId: 'M123', code: 'M123' },
-  { keys: ['college of engineering', 'cea dean', 'engineering and architecture'], floor: 'grd', label: 'CEA Dean’s Office', pin: [6591, 3634] },
+  { keys: ['college of engineering', 'cea dean', 'engineering and architecture'], floor: 'grd', label: 'CEA Dean’s Office', pathId: 'M123', code: 'M123' },
   { keys: ['college of communication', 'coc dean'], floor: 'grd', label: 'COC Dean’s Office', pathId: 'M128', code: 'M128' },
   { keys: ['bookstore'], floor: 'grd', label: 'NEU Bookstore', pathId: 'M112', code: '112' },
   { keys: ['canteen'], floor: 'grd', label: 'Canteen', pathId: 'Canteen' },
