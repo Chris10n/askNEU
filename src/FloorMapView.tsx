@@ -59,13 +59,13 @@ const TINTS: Record<RoomTint | 'dest', { top: string; south: string; east: strin
 function fitFont(text: string, w: number, h: number) {
   const lines = text.split('\n')
   const longest = lines.reduce((m, l) => Math.max(m, l.length), 1)
-  let font = clamp(Math.min(w * 0.34, (h / lines.length) * 0.38), 14, 260)
+  let font = clamp(Math.min(w * 0.34, (h / lines.length) * 0.46), 16, 280)
   // Keep a generous inset so labels do not touch neighbouring room edges.
-  const maxByLen = (w * 0.74) / (longest * 0.68)
+  const maxByLen = (w * 0.9) / (longest * 0.68)
   if (font > maxByLen) font = maxByLen
   // Never force a minimum that is wider than the room. A smaller label is
   // preferable to spilling into the next room or corridor.
-  return Math.max(12, Math.round(font))
+  return Math.max(14, Math.round(font))
 }
 
 /**
@@ -510,7 +510,10 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     // Keep the complete room/office wording inside the enlarged block. This
     // makes every floor consistent: room code first, then its known occupant
     // or facility name, instead of putting long labels outside the box.
-    const labelLines = wrapLabel(displayLabel, isExtra ? 16 : 14)
+    // Shorter lines create a clean two-line name instead of a compressed
+    // paragraph. The full official name remains available in the answer and
+    // the room title tooltip; the map is an at-a-glance wayfinding surface.
+    const labelLines = wrapLabel(displayLabel, isExtra ? 14 : 10)
     const fittedLabel = labelLines.join('\n')
     const font = fitFont(fittedLabel, iw, ih)
     // Room codes and occupant names have different jobs: the code should be
@@ -519,7 +522,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const labelCode = !isExtra && labelLines.length > 1 ? labelLines[0] : undefined
     const nameLines = labelCode ? labelLines.slice(1) : labelLines
     const nameFont = labelCode
-      ? fitFont(nameLines.join('\n'), iw * 0.88, ih * 0.52)
+      ? fitFont(nameLines.join('\n'), iw * 0.94, ih * 0.72)
       : font
     const codeFont = labelCode ? fitFont(labelCode, iw * 0.82, ih * 0.34) : 0
     const tinyFont = Math.round(clamp((11 * cropW) / boxW, 72, 210))
