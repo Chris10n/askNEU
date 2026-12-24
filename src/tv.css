@@ -1166,35 +1166,81 @@
 /* Short screens (e.g. 1366x768 lobby monitors): compact the caption and
    header so the map keeps as much height as possible. */
 @media (max-height: 820px) {
+  .tv {
+    padding-top: 10px;
+    padding-bottom: 8px;
+  }
+
+  .tv-head {
+    min-height: 54px;
+  }
+
+  .tv-head-right {
+    margin-top: 2px;
+  }
+
+  .tv-stage {
+    padding-top: 4px;
+    padding-bottom: 5px;
+  }
+
   .tv-card--with-map .tv-card-head {
-    padding-top: 12px;
-    padding-bottom: 12px;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
 
   .tv-card--with-map .tv-card-body {
-    padding: 14px 18px;
+    padding: 8px 12px;
+    overflow: hidden;
   }
 
   .tv-card--with-map .tv-card-content h3 {
-    font-size: 20px;
+    font-size: 17px;
+    line-height: 1.05;
+    margin-bottom: 4px;
   }
 
   .tv-card--with-map .tv-card-text {
-    font-size: 15px;
+    font-size: 13px;
+    line-height: 1.15;
   }
 
   .tv-card--with-map .tv-steps {
-    margin-top: 8px;
-    gap: 6px;
+    margin-top: 5px;
+    gap: 3px;
   }
 
   .tv-card--with-map .tv-steps li {
-    font-size: 13px;
+    font-size: 11px;
+    line-height: 1.1;
+    gap: 7px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  .tv-card--with-map .tv-steps b {
+    flex-basis: 22px;
+    height: 22px;
+    font-size: 11px;
   }
 
   .tv-map-head {
-    font-size: 14px;
-    margin-bottom: 6px;
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+
+  .tv-card--with-map .tv-map-wrap {
+    padding-top: 6px;
+    padding-bottom: 0;
+  }
+
+  .tv-foot {
+    gap: 6px;
+    padding-top: 7px;
+  }
+
+  .tv-foot-row {
+    padding-top: 8px;
   }
 }
 
