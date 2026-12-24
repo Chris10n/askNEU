@@ -471,20 +471,6 @@ export default function TvScreen() {
                     ? 'OFFICE INFORMATION'
                     : 'READY'
 
-  const officePlaceholders = (value: string) =>
-    !value.trim() || value.trim() === '—' || /not specified/i.test(value)
-  const officeSteps = message?.office
-    ? [
-        `Go to the ${message.office.name}.`,
-        ...(!officePlaceholders(message.office.room)
-          ? [`Room: ${message.office.room}.`]
-          : []),
-        ...(!officePlaceholders(message.office.hours)
-          ? [`Open hours: ${message.office.hours}.`]
-          : []),
-      ]
-    : []
-
   const answerIcon = override?.icon
   const answerType = override
     ? override.type || 'AskNEU Response'
@@ -515,6 +501,23 @@ export default function TvScreen() {
   const routeStep = mapDest
     ? `Follow the orange route from “You Are Here” to ${mapDest.label}.`
     : ''
+  const officePlaceholders = (value: string) =>
+    !value.trim() || value.trim() === '—' || /not specified/i.test(value)
+  const officeRoom = message?.office
+    ? mapDest?.roomCode || message.office.room
+    : ''
+  const officeRoomStep = officeRoom.replace(/^room\s*/i, '').trim()
+  const officeSteps = message?.office
+    ? [
+        `Go to the ${message.office.name}.`,
+        ...(!officePlaceholders(officeRoom)
+          ? [`Room: ${officeRoomStep}.`]
+          : []),
+        ...(!officePlaceholders(message.office.hours)
+          ? [`Open hours: ${message.office.hours}.`]
+          : []),
+      ]
+    : []
   const answerSteps = override
     ? override.steps || (mapDest ? [routeStep] : [])
     : mapDest
