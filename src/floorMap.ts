@@ -127,7 +127,7 @@ export const DISPLAY_CODES: Partial<Record<FloorKey, Record<string, string>>> = 
 
 /**
  * Schematic display layout: EVERY room/extra block renders as the same
- * 620x400 box, snapped to a regular floor-wide grid (equal column pitch,
+ * 760x480 box, snapped to a regular floor-wide grid (equal column pitch,
  * equal row pitch, equal gaps). Each block keeps its real plan position
  * (nearest grid cell to its true centre, collisions pushed to the
  * nearest free cell), so rows and columns line up perfectly, nothing
@@ -138,9 +138,12 @@ export const DISPLAY_CODES: Partial<Record<FloorKey, Record<string, string>>> = 
  * FLOOR_EXTRAS (audits, pins); rendering + routing targets use this
  * layout so they always agree.
  */
-export const CELL_W = 620
-export const CELL_H = 400
-const PITCH_X = 680
+// The source plans contain long office/facility names. Keep the schematic
+// blocks deliberately generous so those names can remain inside the room and
+// stay readable on the TV instead of collapsing into tiny text.
+export const CELL_W = 760
+export const CELL_H = 480
+const PITCH_X = 820
 
 const layoutCache = new Map<FloorKey, Map<string, BBox>>()
 
