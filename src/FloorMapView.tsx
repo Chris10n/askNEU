@@ -283,7 +283,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const pillRects: BBox[] = [...floorLayout(dest.floor).values()]
   const startPt: [number, number] = meta.start
   // Location pin for "You Are Here": teardrop head above the ground point.
-  const pinHeadR = Math.round(startDotR * 2)
+  const pinHeadR = Math.round(startDotR * 1.3)
   const markerRoomOverlap = (box: BBox) =>
     pillRects.reduce((area, [x0, y0, x1, y1]) => {
       const ox = Math.min(box[2], x1) - Math.max(box[0], x0)
@@ -749,7 +749,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   // pocket rather than assuming the space above the destination is clear.
   // This matters at floor edges (e.g. DISD), where the adjacent room can sit
   // directly beside the destination.
-  const destPinHeadR = Math.round(markerR * 1.4)
+  const destPinHeadR = Math.round(markerR * 1.1)
   const destinationPin = (() => {
     const defaultR = Math.max(24, Math.min(destPinHeadR, 72))
     if (!destBBox) {
@@ -790,34 +790,6 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const destPinTip = destinationPin.tip
   const destPinHead = destinationPin.head
   const destPinPath = pinPathD(destPinHead[0], destPinHead[1], destPinR)
-
-  // Pointer line from the pin head to the nearest edge of the pill.
-  const pillCx = startPillX + startPillW / 2
-  const pillCy = startPillY + pillH / 2
-  const linkAngle = Math.atan2(pillCy - pinCenter[1], pillCx - pinCenter[0])
-  const linkFrom: Pt = [
-    pinCenter[0] + Math.cos(linkAngle) * pinHeadR * 1.02,
-    pinCenter[1] + Math.sin(linkAngle) * pinHeadR * 1.02,
-  ]
-  const linkTo: Pt = [
-    clamp(pinCenter[0], startPillX, startPillX + startPillW),
-    clamp(pinCenter[1], startPillY, startPillY + pillH),
-  ]
-  // Speech-bubble tail: triangle from the pill edge nearest the pin,
-  // apex on the pin head — the badge reads as attached to the pin even
-  // when it sits in open space a little way off.
-  const onSideEdge = linkTo[0] <= startPillX || linkTo[0] >= startPillX + startPillW
-  const tailBase1: Pt = onSideEdge
-    ? [linkTo[0], linkTo[1] - pillH * 0.28]
-    : [linkTo[0] - pillH * 0.5, linkTo[1]]
-  const tailBase2: Pt = onSideEdge
-    ? [linkTo[0], linkTo[1] + pillH * 0.28]
-    : [linkTo[0] + pillH * 0.5, linkTo[1]]
-  const tailPoints = `${tailBase1[0]},${tailBase1[1]} ${linkFrom[0]},${linkFrom[1]} ${tailBase2[0]},${tailBase2[1]}`
-  // A far-away pill (frame-edge fallback pocket) gets no tail: a long
-  // pointer line across the map would cross rooms and corridors.
-  const pillFarFromPin =
-    Math.hypot(pillCx - pinCenter[0], pillCy - pinCenter[1]) > pillH * 4 + pinHeadR * 3
 
   return (
     <div className="tv-map-sizer" ref={sizerRef}>
@@ -952,12 +924,6 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
             strokeLinejoin="round"
           />
           <circle cx={startVisualPt[0]} cy={pinHeadCy} r={Math.round(pinHeadR * 0.52)} className="tv-map-pin-dot" />
-          {/* Speech-bubble tail from the pill edge to the pin head, so
-              the callout reads as attached to the elevator/lobby point
-              even when it sits in open space a little way off. */}
-          {!pillFarFromPin && (
-            <polygon points={tailPoints} className="tv-map-pill-tail" strokeWidth={Math.round(pillFont * 0.14)} strokeLinejoin="round" />
-          )}
           <rect x={startPillX} y={startPillY} width={startPillW} height={pillH} rx={pillH * 0.32} className="tv-map-start-pill" />
           <text
             x={startPillX + startPillW / 2}

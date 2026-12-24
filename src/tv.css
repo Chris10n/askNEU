@@ -720,9 +720,10 @@
 .tv-card--with-map .tv-card-content {
   display: block;
   width: 100%;
-  /* Center the text block in the tall left panel when it is short;
-     auto margins collapse to top-aligned when content overflows. */
-  margin: auto 0;
+  /* Keep the question at the top of the panel so the map and answer start
+     on the same visual line; vertical centering created a large dead band
+     above short answers. */
+  margin: 0;
 }
 
 /* Narrow/portrait panels: stack the text panel above the map again. */
