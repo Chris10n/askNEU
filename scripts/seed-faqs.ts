@@ -58,9 +58,9 @@ const OFFICES: SeedOffice[] = [
   { name: 'College Registrar Record Section', room: 'M216, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Science & Academic Laboratories', room: '2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Computer Laboratories', room: '2nd and 4th Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'Internal Audit / Auditing Office', room: 'M230–M231, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'University Hall / Auditorium', room: '4th Floor (Stage and Multi-Purpose Areas)', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'Campus Sports Facilities', room: '4th Floor, Basketball Court / NEU Gymnasium', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Auditing Office', room: 'M230–M231, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'University Hall', room: '4th Floor (Stage and Multi-Purpose Areas)', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Campus Sports Facilities', room: '4th Floor, NEU Gymnasium', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: "Safety Officers' Office", room: 'Ground Floor, main entrance corridor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Building Admin Office', room: 'Ground Floor, left wing', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Property Office', room: 'Ground Floor, left wing', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
@@ -160,12 +160,12 @@ const FAQS: SeedFaq[] = [
       '  - Accomplished Photo Release Form',
       '  - Proof of Identification (Birth Certificate, any Government-issued ID, 2x2 picture with white background)',
       '  - For Freshmen: Senior High School Report Card (F-138) & Good Moral Certificate',
-      '  - For Transferees & Graduate School: Transcript of Records & Transfer Credential Certificate / Honorable Dismissal',
+      '  - For Transferees & Graduate School: Transcript of Records and Transfer Credential Certificate or Honorable Dismissal',
       '',
       'STEP 2: ADMISSION OFFICE - 2nd Floor Lobby',
       '• Submission of Documents (Hardcopy)',
       '• Validation of Submitted Documents',
-      '• Filling up and submission of the Photo Consent Form / Data Privacy Form',
+      '• Filling up and submission of the Photo Consent Form and Data Privacy Form',
       '• Generation of General Student Personal Information Sheet (GSPIS)',
     ].join('\n'),
     category: VISITORS,
@@ -256,7 +256,7 @@ const FAQS: SeedFaq[] = [
   {
     question: 'Where can I inquire about Juris Doctor (Law) or general academic matters in the Main Building?',
     answer:
-      'You can visit Room M303 on the 3rd Floor of the Main Building for academic inquiries, including Juris Doctor (Law) (inquiries@neu.edu.ph / (02) 8981-4221).',
+      'You can visit Room M303 on the 3rd Floor of the Main Building for academic inquiries, including Juris Doctor (Law). You may email inquiries@neu.edu.ph or call (02) 8981-4221.',
     category: BOTH,
     office: 'Academic Inquiries',
   },
@@ -327,42 +327,42 @@ const FAQS: SeedFaq[] = [
     question:
       'What services are offered at the Guidance and Counseling Center (GCC), and how can I schedule a session?',
     answer:
-      'Located at Room M214 on the 2nd Floor of the Main Building, the Guidance and Counseling Center provides academic counseling, career guidance, personal counseling, and student testing services. You can walk in or reach them at guidance@neu.edu.ph / +63 977 614 3676.',
+      'Located at Room M214 on the 2nd Floor of the Main Building, the Guidance and Counseling Center provides academic counseling, career guidance, personal counseling, and student testing services. You can walk in, email guidance@neu.edu.ph, or call +63 977 614 3676.',
     category: STUDENTS,
     office: 'Guidance and Counseling Center (GCC)',
   },
   {
     question: 'Where is the Auditing Office located?',
     answer:
-      'The Internal Audit / Auditing Office is located in the administrative section of the Main Building (near the Cashier and Accounting offices on the 2nd Floor, Rooms M230–M231). You may inquire at the Main Building Lobby or Accounting Staff desk for assistance.',
+      'The Auditing Office is located in the administrative section of the Main Building near the Cashier and Accounting offices on the 2nd Floor, Rooms M230–M231. You may inquire at the Main Building Lobby or Accounting Staff desk for assistance.',
     category: STUDENTS,
-    office: 'Internal Audit / Auditing Office',
+    office: 'Auditing Office',
   },
   {
     question: 'Where is the University Hall located?',
     answer:
       'The University Hall is located within the New Era University Main Campus complex, accessible from the Main Building grounds. For event venues inside the Main Building itself, the Stage and Multi-Purpose Areas are located on the 4th Floor.',
     category: BOTH,
-    office: 'University Hall / Auditorium',
+    office: 'University Hall',
   },
   {
     question: 'Where is the Basketball Court located?',
     answer:
-      'The Basketball Court is located on the 4th Floor of the Main Building in the NEU Gymnasium area. The adjacent 4th-floor CR/restroom is also available nearby.',
+      'The Basketball Court is located on the 4th Floor of the Main Building in the NEU Gymnasium area. The adjacent 4th-floor restroom is also available nearby.',
     category: STUDENTS,
     office: 'Campus Sports Facilities',
   },
   {
-    question: 'Where is the CR/restroom next to the Basketball Court?',
+    question: 'Where is the restroom next to the Basketball Court?',
     answer:
-      'The CR/restroom next to the Basketball Court is on the 4th Floor of the Main Building, beside the NEU Gymnasium court area.',
+      'The restroom next to the Basketball Court is on the 4th Floor of the Main Building, beside the NEU Gymnasium court area.',
     category: STUDENTS,
     office: 'Campus Sports Facilities',
   },
   {
     question: 'Where is the Badminton Court located?',
     answer:
-      'The Badminton Court is located at the NEU Gymnasium / Multi-Purpose Sports Complex within the campus grounds. Check with the Physical Education (PE) department or OSD Office (Room M430, 4th Floor) for court schedules and reservations.',
+      'The Badminton Court is located at the NEU Gymnasium within the campus grounds. Check with the Physical Education (PE) department or OSD Office (Room M430, 4th Floor) for court schedules and reservations.',
     category: STUDENTS,
     office: 'Campus Sports Facilities',
   },

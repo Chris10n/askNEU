@@ -91,11 +91,32 @@ const CORRECTIONS: Correction[] = [
     onlyIfIncludes: '335',
   },
   {
+    question: 'Where is the Auditing Office located?',
+    answer:
+      'The Auditing Office is located in the administrative section of the Main Building near the Cashier and Accounting offices on the 2nd Floor, Rooms M230–M231. You may inquire at the Main Building Lobby or Accounting Staff desk for assistance.',
+    officeName: 'Auditing Office',
+    officeRoom: 'M230–M231, 2nd Floor',
+  },
+  {
+    question: 'Where is the University Hall located?',
+    answer:
+      'The University Hall is located within the New Era University Main Campus complex, accessible from the Main Building grounds. For event venues inside the Main Building itself, the Stage and Multi-Purpose Areas are located on the 4th Floor.',
+    officeName: 'University Hall',
+    officeRoom: '4th Floor (Stage and Multi-Purpose Areas)',
+  },
+  {
     question: 'Where is the Basketball Court located?',
     answer:
-      'The Basketball Court is located on the 4th Floor of the Main Building in the NEU Gymnasium area. The adjacent 4th-floor CR/restroom is also available nearby.',
+      'The Basketball Court is located on the 4th Floor of the Main Building in the NEU Gymnasium area. The adjacent 4th-floor restroom is also available nearby.',
     officeName: 'Campus Sports Facilities',
-    officeRoom: '4th Floor, Basketball Court / NEU Gymnasium',
+    officeRoom: '4th Floor, NEU Gymnasium',
+  },
+  {
+    question: 'Where is the Badminton Court located?',
+    answer:
+      'The Badminton Court is located at the NEU Gymnasium within the campus grounds. Check with the Physical Education (PE) department or OSD Office (Room M430, 4th Floor) for court schedules and reservations.',
+    officeName: 'Campus Sports Facilities',
+    officeRoom: '4th Floor, NEU Gymnasium',
   },
   {
     question: "Where is the College of Education (CED) Dean's Office located?",
@@ -165,10 +186,10 @@ const CANONICAL: { question: string; answer: string }[] = [
   { question: "Where is the College of Education (CED) Dean's Office located?", answer: "The CED Dean's Office is located at Room B421 on the 4th Floor of the Integrated School Building B." },
   { question: "Where is the College of Music (COM) Dean's Office located?", answer: "The COM Dean's Office is located at Room B437 on the 4th Floor of the Integrated School Building B." },
   { question: 'Where is the School of Graduate Studies (SGS) Office located?', answer: 'The School of Graduate Studies Office is located at Room B449 (and Room B410 for Graduate Studies inquiries) on the 4th Floor of the Integrated School Building B. (graduatestudies@neu.edu.ph).' },
-  { question: 'What services are offered at the Guidance and Counseling Center (GCC), and how can I schedule a session?', answer: 'Located at Room M214 on the 2nd Floor of the Main Building, the Guidance and Counseling Center provides academic counseling, career guidance, personal counseling, and student testing services. You can walk in or reach them at guidance@neu.edu.ph / +63 977 614 3676.' },
+  { question: 'What services are offered at the Guidance and Counseling Center (GCC), and how can I schedule a session?', answer: 'Located at Room M214 on the 2nd Floor of the Main Building, the Guidance and Counseling Center provides academic counseling, career guidance, personal counseling, and student testing services. You can walk in, email guidance@neu.edu.ph, or call +63 977 614 3676.' },
   { question: 'Where is the University Hall located?', answer: 'The University Hall is located within the New Era University Main Campus complex, accessible from the Main Building grounds. For event venues inside the Main Building itself, the Stage and Multi-Purpose Areas are located on the 4th Floor.' },
-  { question: 'Where is the Basketball Court located?', answer: 'The Basketball Court is located on the 4th Floor of the Main Building in the NEU Gymnasium area. The adjacent 4th-floor CR/restroom is also available nearby.' },
-  { question: 'Where is the CR/restroom next to the Basketball Court?', answer: 'The CR/restroom next to the Basketball Court is on the 4th Floor of the Main Building, beside the NEU Gymnasium court area.' },
+  { question: 'Where is the Basketball Court located?', answer: 'The Basketball Court is located on the 4th Floor of the Main Building in the NEU Gymnasium area. The adjacent 4th-floor restroom is also available nearby.' },
+  { question: 'Where is the restroom next to the Basketball Court?', answer: 'The restroom next to the Basketball Court is on the 4th Floor of the Main Building, beside the NEU Gymnasium court area.' },
   // Expanded staff list items 34-50 (hour-free wording, synced to seed).
   { question: "Where is the Safety Officers' Office located?", answer: "The Safety Officers' Office is located on the Ground Floor, main entrance corridor of the Main Building." },
   { question: 'Where is the Building Admin Office located?', answer: 'The Building Admin Office is located on the Ground Floor, left wing of the Main Building.' },
@@ -277,6 +298,10 @@ const QUESTION_RENAMES = [
   {
     from: 'Where is the Center for Community Extension and Linkages (CCEL) Office located?',
     to: 'Where is the Center for Community Extension and Linkages Office located?',
+  },
+  {
+    from: 'Where is the CR/restroom next to the Basketball Court?',
+    to: 'Where is the restroom next to the Basketball Court?',
   },
 ] as const
 
