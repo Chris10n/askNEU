@@ -503,13 +503,14 @@ export default function TvScreen() {
     : ''
   const officePlaceholders = (value: string) =>
     !value.trim() || value.trim() === '—' || /not specified/i.test(value)
+  const stepOfficeName = mapDest?.label || message?.office?.name || ''
   const officeRoom = message?.office
     ? mapDest?.roomCode || message.office.room
     : ''
   const officeRoomStep = officeRoom.replace(/^room\s*/i, '').trim()
   const officeSteps = message?.office
     ? [
-        `Go to the ${message.office.name}.`,
+        `Go to the ${stepOfficeName}.`,
         ...(!officePlaceholders(officeRoom)
           ? [`Room: ${officeRoomStep}.`]
           : []),

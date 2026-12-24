@@ -445,7 +445,7 @@ const NAMED: NamedDest[] = [
   { keys: ['registrar'], floor: '2f', label: 'Registrar’s Office', pin: [5200, 2980] },
   // The plan labels "Auditing Office" over the M231 block (the FAQ's
   // Rooms M230–M231 pair); route to the labeled block.
-  { keys: ['auditing', 'internal audit'], floor: '2f', label: 'Auditing Office', pathId: 'M231', code: 'M231' },
+  { keys: ['auditing', 'internal audit'], floor: '2f', label: 'Auditing Office', pathId: 'M231', code: 'M230–M231' },
   { keys: ['cashier'], floor: '2f', label: 'Cashier', pathId: 'M202', code: '202' },
   { keys: ['nstp', 'national service training'], floor: '2f', label: 'NSTP Office', pathId: 'M201', code: '201' },
   { keys: ['guidance', 'counseling', 'gcc'], floor: '2f', label: 'Guidance and Counseling Center', pathId: 'M214', code: 'M214' },
@@ -536,10 +536,18 @@ export function findMapDestination(q: MapQuery): MapDestination | undefined {
     .filter(Boolean)
     .map((s) => (s as string).toLowerCase())
 
+  // Referral metadata can be stale and point an auditing question to an
+  // unrelated office (for example Multimedia/335). The question's explicit
+  // audit intent is authoritative: route to the 2F M230–M231 block.
+  const questionText = q.question?.toLowerCase() ?? ''
+  if (/\bauditing?\b|\binternal audit\b/.test(questionText)) {
+    const auditing = NAMED.find((n) => n.keys.includes('auditing'))
+    if (auditing) return destFromNamed(auditing)
+  }
+
   // Enrollment guidance can list several offices and room codes (Clinic,
   // Dean's Office, Cashier, etc.) as steps. The destination for the overall
   // process is the Registrar, not the first room mentioned in the answer.
-  const questionText = q.question?.toLowerCase() ?? ''
   if (
     !officeName &&
     /enroll|enrollment|registration|matriculation/.test(questionText) &&
