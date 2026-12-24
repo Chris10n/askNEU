@@ -888,6 +888,16 @@
   paint-order: stroke;
 }
 
+.tv-map-extra-label text {
+  font-family: Poppins, 'Segoe UI', Arial, sans-serif;
+  font-weight: 800;
+  fill: #243b2e;
+  letter-spacing: 0.02em;
+  stroke: #fff;
+  stroke-width: 24;
+  paint-order: stroke;
+}
+
 .tv-map-door-dot {
   fill: #fff;
   stroke: #b9c8be;

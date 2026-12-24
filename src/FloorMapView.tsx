@@ -21,6 +21,26 @@ function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v))
 }
 
+function wrapLabel(text: string, maxChars: number) {
+  return text.split('\n').flatMap((line) => {
+    const words = line.trim().split(/\s+/).filter(Boolean)
+    if (!words.length) return ['']
+    const lines: string[] = []
+    let current = ''
+    for (const word of words) {
+      const next = current ? `${current} ${word}` : word
+      if (current && next.length > maxChars) {
+        lines.push(current)
+        current = word
+      } else {
+        current = next
+      }
+    }
+    if (current) lines.push(current)
+    return lines
+  })
+}
+
 // Pseudo-3D shading per tint: light top face, darker south/east sides
 // (extruded toward the viewer), like the isometric reference rendering.
 const TINTS: Record<RoomTint | 'dest', { top: string; south: string; east: string; stroke: string }> = {
@@ -433,7 +453,6 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const ih = iy1 - iy0
     const cx = (ix0 + ix1) / 2
     const cy = (iy0 + iy1) / 2
-    const font = fitFont(label, iw, ih)
     const colors = TINTS[tint]
     const doorR = Math.round(clamp(iw * 0.055, 18, 34))
     // Tiny rooms (elevator, CRs): the code cannot fit inside, so put the
@@ -444,6 +463,21 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     // "CR" big, with Female/Male + wing as the subtitle.
     const isCR = /^CR\b/i.test(id)
     const displayLabel = isCR ? 'CR' : label
+    // Extra blocks often carry long office names but are rendered on the
+    // same compact schematic grid as numbered rooms. Wrap them into short
+    // lines before fitting so the complete name remains visible instead of
+    // collapsing into an unreadable single line.
+    const labelLines = isExtra ? wrapLabel(displayLabel, 11) : displayLabel.split('\n')
+    const fittedLabel = labelLines.join('\n')
+    const font = fitFont(fittedLabel, iw, ih)
+    const tinyFont = Math.round(clamp((11 * cropW) / boxW, 72, 210))
+    const readableExtra = isExtra && displayLabel.replace(/\n/g, ' ').length > 11
+    const readableExtraFont = Math.round(clamp(tinyFont * 0.72, 72, 150))
+    const readableExtraH = labelLines.length * readableExtraFont * 1.05
+    const readableExtraAbove = iy0 - readableExtraH - readableExtraFont * 0.2 >= cropY
+    const readableExtraY = readableExtraAbove
+      ? iy0 - readableExtraH * 0.18
+      : iy1 + readableExtraFont
     const displaySub = isCR
       ? `${id.includes(' F ') ? 'Female' : 'Male'}${id.includes('NE') ? ' • NE' : id.includes('NW') ? ' • NW' : id.includes('SE') ? ' • SE' : id.includes(' W') ? ' • W' : ''}`
       : subtitle
@@ -453,7 +487,6 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       : 0
     const showSub =
       !!displaySub && iw >= 330 && subFont >= 34 && subFont * ((size?.w ?? 1000) / cropW) >= 10
-    const tinyFont = Math.round(clamp((11 * cropW) / boxW, 72, 210))
     const rotFont = fitFont(displayLabel, ih, iw)
     const sw = tint === 'dest' ? 26 : 14
     const labelCx = cx
@@ -490,7 +523,21 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
         )}
         {mode !== 'faces' && (
           <g>
-        {tiny ? (
+        {readableExtra ? (
+          <g className="tv-map-extra-label">
+            {labelLines.map((line, i) => (
+              <text
+                key={i}
+                x={clamp(cx, cropX + readableExtraFont * 4, cropX + cropW - readableExtraFont * 4)}
+                y={readableExtraY + i * readableExtraFont * 1.05}
+                textAnchor="middle"
+                style={{ fontSize: readableExtraFont }}
+              >
+                {line}
+              </text>
+            ))}
+          </g>
+        ) : tiny ? (
           <text
             x={clamp(
               cx + ex,
@@ -511,7 +558,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               // the long axis at a readable size instead of being
               // squeezed illegibly across the narrow width.
               <g transform={`rotate(-90 ${labelCx} ${labelCy})`}>
-                {displayLabel.split('\n').map((line, i, arr) => (
+                {labelLines.map((line, i, arr) => (
                   <text
                     key={i}
                     x={labelCx}
@@ -548,7 +595,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
                     {displaySub}
                   </text>
                 )}
-                {displayLabel.split('\n').map((line, i, arr) => (
+                {labelLines.map((line, i, arr) => (
                   <text
                     key={i}
                     x={labelCx}
