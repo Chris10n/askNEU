@@ -456,7 +456,9 @@ const NAMED: NamedDest[] = [
   { keys: ['sports department'], floor: '3f', label: 'Sports Department', pin: [885, 4033] },
   { keys: ['photo studio'], floor: '3f', label: 'Photo Studio', pathId: 'M220', code: 'M220' },
   { keys: ['university secretary'], floor: '3f', label: 'University Secretary', pathId: 'M230', code: 'M230' },
-  { keys: ['cas coordinator'], floor: '3f', label: 'CAS Coordinator’s Office', pathId: 'M227', code: 'M227' },
+  // The 3F plan reuses 2F path IDs: the CAS block is path M226 but its
+  // displayed/staff room number is M325, not M227.
+  { keys: ['cas coordinator'], floor: '3f', label: 'CAS Coordinator’s Office', pathId: 'M226', code: 'M325' },
   { keys: ['multimedia'], floor: '3f', label: 'Multimedia Office', code: '335', pin: [6600, 3125] },
   { keys: ['college of arts and sciences', 'cas dean'], floor: '3f', label: 'CAS Dean’s Office', pathId: 'M226', code: 'M325' },
   { keys: ['academic inquiries'], floor: '3f', label: 'Academic Inquiries', pathId: 'M203', code: 'M303' },
