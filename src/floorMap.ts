@@ -247,7 +247,7 @@ export const ROOM_NAMES: Record<FloorKey, Record<string, string>> = {
     M125: 'Safety Officers’ Office',
     M128: 'COC Dean’s Office',
     Canteen: 'Canteen',
-    DISD: 'DISD',
+    DISD: 'Digital Infrastructure & Service Department',
     Comms: 'Comms Office',
   },
   '2f': {
@@ -356,7 +356,7 @@ export const FLOOR_EXTRAS: Record<FloorKey, ExtraBlock[]> = {
     { id: 'M221SW3', label: 'M221 SW', bbox: [1071, 4300, 1304, 4640], tint: 'grey' },
   ],
   '4f': [
-    { id: 'gymnasium', label: 'NEU Gymnasium', bbox: [364, 2593, 1518, 4143], tint: 'grey' },
+    { id: 'gymnasium', label: 'Basketball Court\nNEU Gymnasium', bbox: [364, 2593, 1518, 4143], tint: 'grey' },
     // VP Student Affairs and Services block (plan label) — OSAS/CSC home.
     { id: 'osas', label: 'OSAS/CSC\n434', bbox: [4431, 2728, 4866, 3388], tint: 'pink' },
     { id: 'vpaa', label: 'VP Academic\nAffairs', bbox: [4426, 3388, 4868, 3921], tint: 'grey' },
@@ -431,7 +431,7 @@ const NAMED: NamedDest[] = [
   { keys: ['college of communication', 'coc dean'], floor: 'grd', label: 'COC Dean’s Office', pathId: 'M128', code: 'M128' },
   { keys: ['bookstore'], floor: 'grd', label: 'NEU Bookstore', pathId: 'M112', code: '112' },
   { keys: ['canteen'], floor: 'grd', label: 'Canteen', pathId: 'Canteen' },
-  { keys: ['digital infrastructure', 'disd'], floor: 'grd', label: 'DISD', pathId: 'DISD' },
+  { keys: ['digital infrastructure', 'disd'], floor: 'grd', label: 'DISD', pathId: 'DISD', code: '120' },
   { keys: ['comms', 'communication office'], floor: 'grd', label: 'Comms Office', pathId: 'Comms' },
   { keys: ['quadrangle'], floor: 'grd', label: 'Quadrangle', pin: [3300, 3250] },
   // Ground-floor north row entrances (plan-labeled glyphs verified).
@@ -467,11 +467,12 @@ const NAMED: NamedDest[] = [
   // 4th floor
   { keys: ['computer laboratories', 'computer labs'], floor: '4f', label: 'Computer Laboratories', pathId: 'M213', code: 'M415' },
   { keys: ['science & academic laboratories', 'laboratory rooms', 'physics lab', '232a'], floor: '2f', label: 'Science & Academic Laboratories', code: '232A', pin: [6841, 3107] },
-  { keys: ['gymnasium', 'badminton', 'basketball', 'sports facilities'], floor: '4f', label: 'NEU Gymnasium', pin: [950, 3350] },
+  { keys: ['basketball court', 'basketball'], floor: '4f', label: 'Basketball Court', pin: [950, 3350] },
+  { keys: ['gymnasium', 'badminton', 'sports facilities'], floor: '4f', label: 'NEU Gymnasium', pin: [950, 3350] },
   // The 4F plan itself labels the big east-far block "University Hall"
   // (verified against MB 4TH FLR.svg) — route there, not to the west
   // gymnasium block (that one is the plan's NEU Gymnasium).
-  { keys: ['university hall'], floor: '4f', label: 'University Hall', pin: [8912, 3444] },
+  { keys: ['university hall', 'uhall', 'auditorium'], floor: '4f', label: 'University Hall', pin: [8912, 3444] },
   { keys: ['osd', 'student discipline'], floor: '4f', label: 'OSD Office', pathId: 'M230', code: '430' },
   { keys: ['osas', 'student affairs'], floor: '4f', label: 'OSAS Office', code: '434', pin: [4648, 3058] },
   { keys: ['central student council', 'csc'], floor: '4f', label: 'Central Student Council', code: 'M434', pin: [4648, 3058] },
@@ -545,6 +546,21 @@ export function findMapDestination(q: MapQuery): MapDestination | undefined {
     if (auditing) return destFromNamed(auditing)
   }
 
+  // Use the canonical map labels for abbreviated or generic office metadata.
+  // The sports FAQ is stored under "Campus Sports Facilities", but its
+  // basketball question must highlight the Basketball Court block itself.
+  if (
+    /basketball/.test(questionText) &&
+    !/restroom|comfort room|\bcr\b/.test(questionText)
+  ) {
+    const basketball = NAMED.find((n) => n.keys.includes('basketball court'))
+    if (basketball) return destFromNamed(basketball)
+  }
+  if (/\buhall\b|university hall/.test(questionText)) {
+    const hall = NAMED.find((n) => n.keys.includes('uhall'))
+    if (hall) return destFromNamed(hall)
+  }
+
   // Enrollment guidance can list several offices and room codes (Clinic,
   // Dean's Office, Cashier, etc.) as steps. The destination for the overall
   // process is the Registrar, not the first room mentioned in the answer.
@@ -555,6 +571,25 @@ export function findMapDestination(q: MapQuery): MapDestination | undefined {
   ) {
     const registrar = NAMED.find((n) => n.keys.includes('registrar'))
     if (registrar) return destFromNamed(registrar)
+  }
+
+  // The gymnasium's nearby restroom is the north-west CR on the 4F plan.
+  // Prefer it when the question explicitly asks for the basketball-court
+  // restroom instead of selecting the generic east-wing CR first.
+  if (
+    /basketball|gymnasium/.test(questionText) &&
+    /restroom|comfort room|\bcr\b/.test(questionText)
+  ) {
+    const entry = roomEntry('4f', 'CR M NW')
+    if (entry) {
+      return {
+        floor: '4f',
+        label: 'Restroom near Basketball Court',
+        pathId: 'CR M NW',
+        d: entry.d,
+        bbox: entry.bbox,
+      }
+    }
   }
 
   // 1) Named places (office name first, then the question/answer text).

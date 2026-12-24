@@ -105,6 +105,7 @@ export const CAMPUS_DIRECTORY: Record<string, DirectoryEntry> = {
   SOM: office('School of Management'),
   MLB: office('Main Library Building'),
   UH: office('University Hall'),
+  UHALL: office('University Hall'),
   OP: office('Office of the President'),
   OVPA: office('Office of the Vice-President for Administration'),
   OVPAA: office('Office of the Vice-President for Academic Affairs'),

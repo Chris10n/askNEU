@@ -60,7 +60,7 @@ const OFFICES: SeedOffice[] = [
   { name: 'Computer Laboratories', room: '2nd and 4th Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Internal Audit / Auditing Office', room: 'M230–M231, 2nd Floor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'University Hall / Auditorium', room: '4th Floor (Stage and Multi-Purpose Areas)', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
-  { name: 'Campus Sports Facilities', room: 'NEU Gymnasium / Sports Complex', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
+  { name: 'Campus Sports Facilities', room: '4th Floor, Basketball Court / NEU Gymnasium', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: "Safety Officers' Office", room: 'Ground Floor, main entrance corridor', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Building Admin Office', room: 'Ground Floor, left wing', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
   { name: 'Property Office', room: 'Ground Floor, left wing', building: 'Main Building', hours: HOURS_NOT_SPECIFIED },
@@ -348,7 +348,7 @@ const FAQS: SeedFaq[] = [
   {
     question: 'Where is the Basketball Court located?',
     answer:
-      'The campus Basketball Court is located at the NEU Sports Complex / Gymnasium area adjacent to the Main Building. Inside the Main Building, open court spaces are also located on the 2nd Floor.',
+      'The Basketball Court is located on the 4th Floor of the Main Building in the NEU Gymnasium area. The adjacent 4th-floor CR/restroom is also available nearby.',
     category: STUDENTS,
     office: 'Campus Sports Facilities',
   },
