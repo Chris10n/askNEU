@@ -475,21 +475,13 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     // "CR" big, with Female/Male + wing as the subtitle.
     const isCR = /^CR\b/i.test(id)
     const displayLabel = isCR ? 'CR' : label
-    // Extra blocks often carry long office names but are rendered on the
-    // same compact schematic grid as numbered rooms. Wrap them into short
-    // lines before fitting so the complete name remains visible instead of
-    // collapsing into an unreadable single line.
-    const labelLines = isExtra ? wrapLabel(displayLabel, 11) : displayLabel.split('\n')
+    // Keep the complete room/office wording inside the enlarged block. This
+    // makes every floor consistent: room code first, then its known occupant
+    // or facility name, instead of putting long labels outside the box.
+    const labelLines = wrapLabel(displayLabel, isExtra ? 16 : 14)
     const fittedLabel = labelLines.join('\n')
     const font = fitFont(fittedLabel, iw, ih)
     const tinyFont = Math.round(clamp((11 * cropW) / boxW, 72, 210))
-    const readableExtra = isExtra && displayLabel.replace(/\n/g, ' ').length > 11
-    const readableExtraFont = Math.round(clamp(tinyFont * 0.72, 72, 150))
-    const readableExtraH = labelLines.length * readableExtraFont * 1.05
-    const readableExtraAbove = iy0 - readableExtraH - readableExtraFont * 0.2 >= cropY
-    const readableExtraY = readableExtraAbove
-      ? iy0 - readableExtraH * 0.18
-      : iy1 + readableExtraFont
     const displaySub = isCR
       ? `${id.includes(' F ') ? 'Female' : 'Male'}${id.includes('NE') ? ' • NE' : id.includes('NW') ? ' • NW' : id.includes('SE') ? ' • SE' : id.includes(' W') ? ' • W' : ''}`
       : subtitle
@@ -535,21 +527,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
         )}
         {mode !== 'faces' && (
           <g>
-        {readableExtra ? (
-          <g className="tv-map-extra-label">
-            {labelLines.map((line, i) => (
-              <text
-                key={i}
-                x={clamp(cx, cropX + readableExtraFont * 4, cropX + cropW - readableExtraFont * 4)}
-                y={readableExtraY + i * readableExtraFont * 1.05}
-                textAnchor="middle"
-                style={{ fontSize: readableExtraFont }}
-              >
-                {line}
-              </text>
-            ))}
-          </g>
-        ) : tiny ? (
+        {tiny ? (
           <text
             x={clamp(
               cx + ex,
@@ -650,11 +628,15 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   )
   const isDestRoom = (id: string) =>
     !!dest.pathId && id.toUpperCase() === dest.pathId.toUpperCase()
-  const subFor = (id: string) => {
-    if (isDestRoom(id)) return dest.label
-    return ROOM_NAMES[dest.floor][id]?.toLowerCase() === id.toLowerCase()
-      ? undefined
-      : ROOM_NAMES[dest.floor][id]
+  const subFor = (id: string) =>
+    /^CR\b/i.test(id)
+      ? `${id.includes(' F ') ? 'Female' : 'Male'}${id.includes('NE') ? ' • NE' : id.includes('NW') ? ' • NW' : id.includes('SE') ? ' • SE' : id.includes(' W') ? ' • W' : ''}`
+      : undefined
+  const roomLabelFor = (id: string) => {
+    const code = DISPLAY_CODES[dest.floor]?.[id] ?? (id === 'M208 ?' ? 'M208 N' : id.replace(/\s*\?$/, ''))
+    const name = ROOM_NAMES[dest.floor][id] || (isDestRoom(id) ? dest.label : undefined)
+    if (/^CR\b/i.test(id) || !name || name.toLowerCase() === code.toLowerCase()) return code
+    return `${code}\n${name}`
   }
   const destRoomEntry = visibleRooms.find(([id]) => isDestRoom(id))
   const destExtraVisible = extraHit && visibleExtras.includes(extraHit) ? extraHit : undefined
@@ -862,7 +844,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               `l-${id}`,
               id,
               room.bbox,
-              DISPLAY_CODES[dest.floor]?.[id] ?? (id === 'M208 ?' ? 'M208 N' : id.replace(/\s*\?$/, '')),
+              roomLabelFor(id),
               subFor(id),
               isDestRoom(id) ? 'dest' : roomTint(id),
               'labels',
