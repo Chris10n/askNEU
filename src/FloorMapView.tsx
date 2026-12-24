@@ -284,12 +284,44 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const startPt: [number, number] = meta.start
   // Location pin for "You Are Here": teardrop head above the ground point.
   const pinHeadR = Math.round(startDotR * 2)
-  const pinHeadCy = startPt[1] - pinHeadR * 1.7
-  const pinCenter: [number, number] = [startPt[0], pinHeadCy]
+  const markerRoomOverlap = (box: BBox) =>
+    pillRects.reduce((area, [x0, y0, x1, y1]) => {
+      const ox = Math.min(box[2], x1) - Math.max(box[0], x0)
+      const oy = Math.min(box[3], y1) - Math.max(box[1], y0)
+      return area + (ox > 0 && oy > 0 ? ox * oy : 0)
+    }, 0)
+  const startMarkerBox = (base: Pt): BBox => [
+    base[0] - pinHeadR * 1.1,
+    base[1] - pinHeadR * 2.8,
+    base[0] + pinHeadR * 1.1,
+    base[1] + startDotR,
+  ]
+  // The route still starts at the real lobby anchor, but the visual marker
+  // is moved to the nearest clear pocket when the enlarged room grid would
+  // otherwise put it on top of a room.
+  const startVisualPt = [
+    [startPt[0], startPt[1]],
+    [startPt[0], startPt[1] + 520],
+    [startPt[0], startPt[1] - 520],
+    [startPt[0] - 620, startPt[1] + 260],
+    [startPt[0] + 620, startPt[1] + 260],
+    [startPt[0] - 620, startPt[1] - 260],
+    [startPt[0] + 620, startPt[1] - 260],
+  ]
+    .map(([x, y]) => [clamp(x, cropX + 80, cropX + cropW - 80), clamp(y, cropY + 260, cropY + cropH - 120)] as Pt)
+    .map((point) => ({
+      point,
+      box: startMarkerBox(point),
+      overlap: markerRoomOverlap(startMarkerBox(point)),
+      distance: Math.hypot(point[0] - startPt[0], point[1] - startPt[1]),
+    }))
+    .sort((a, b) => a.overlap - b.overlap || a.distance - b.distance)[0].point
+  const pinHeadCy = startVisualPt[1] - pinHeadR * 1.7
+  const pinCenter: [number, number] = [startVisualPt[0], pinHeadCy]
   // The start pin (head + tip + base disc) is also off-limits for the
   // pill: the badge must never cover the pin icon itself.
   const pinBlockers: BBox[] = [
-    [pinCenter[0] - pinHeadR, pinCenter[1] - pinHeadR, pinCenter[0] + pinHeadR, startPt[1] + startDotR],
+    [pinCenter[0] - pinHeadR, pinCenter[1] - pinHeadR, pinCenter[0] + pinHeadR, startVisualPt[1] + startDotR],
   ]
   // Corridor caption rects (approximate) so the pill does not bury the
   // SOUTH/NORTH WING CORRIDOR labels either.
@@ -369,7 +401,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   for (const scale of [1, 0.85, 0.7, 0.58]) {
     const { fontS, wS, hS } = pillSizeFor(scale)
     const aboveY = pinCenter[1] - pinHeadR - hS - 120 * u - 40
-    const belowY = startPt[1] + startDotR + 180 * u + 40
+    const belowY = startVisualPt[1] + startDotR + 180 * u + 40
     const midY = pinCenter[1] - hS / 2
     const leftX = pinCenter[0] - wS - 160 * u - 60
     const rightX = pinCenter[0] + 160 * u + 60
@@ -713,27 +745,50 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   // Turns are marked only by the small waypoint ring dots (rendered
   // with the markers below) — no arrowheads, matching the reference.
 
-  // Destination map-pin icon: ALWAYS upright (vertical, tip pointing
-  // down like the reference), floating in the corridor gap just above
-  // the destination box's top edge — never sideways/tilted, and never
-  // covering the room's label. Matches the green start pin, in orange.
+  // Destination map-pin icon: keep it upright, but choose a genuinely empty
+  // pocket rather than assuming the space above the destination is clear.
+  // This matters at floor edges (e.g. DISD), where the adjacent room can sit
+  // directly beside the destination.
   const destPinHeadR = Math.round(markerR * 1.4)
-  // Shrink the pin to fit the clear gap above the destination box so it
-  // never covers the neighbouring room's label above.
-  const destPinSpaceAbove = (() => {
-    if (!destBBox) return Infinity
-    const [dx0, dy0, dx1] = destBBox
-    let topLimit = cropY
-    for (const b of floorLayout(dest.floor).values()) {
-      if (b[3] <= dy0 + 10 && b[2] > dx0 && b[0] < dx1) topLimit = Math.max(topLimit, b[3])
+  const destinationPin = (() => {
+    const defaultR = Math.max(24, Math.min(destPinHeadR, 72))
+    if (!destBBox) {
+      const tip: Pt = [doorTop[0], doorTop[1] - defaultR * 0.45]
+      return { r: defaultR, tip, head: [tip[0], tip[1] - defaultR * 1.55] as Pt }
     }
-    return dy0 - topLimit
+    const [dx0, dy0, dx1, dy1] = destBBox
+    const destinationIs = (box: BBox) => box.every((v, i) => v === destBBox[i])
+    const overlap = (box: BBox) =>
+      [...floorLayout(dest.floor).values()].reduce((area, room) => {
+        if (destinationIs(room)) return area
+        const ox = Math.min(box[2], room[2]) - Math.max(box[0], room[0])
+        const oy = Math.min(box[3], room[3]) - Math.max(box[1], room[1])
+        return area + (ox > 0 && oy > 0 ? ox * oy : 0)
+      }, 0)
+    const candidates: { tip: Pt; r: number; score: number }[] = []
+    for (const scale of [1, 0.82, 0.66, 0.5]) {
+      const r = Math.max(24, Math.round(destPinHeadR * scale))
+      const cx = (dx0 + dx1) / 2
+      const above = dy0 - r * 0.45
+      const below = dy1 + r * 2.1
+      for (const tip of [
+        [cx, above],
+        [cx, below],
+        [dx0 - r * 1.8, above],
+        [dx1 + r * 1.8, above],
+      ] as Pt[]) {
+        const head: Pt = [tip[0], tip[1] - r * 1.55]
+        const box: BBox = [head[0] - r * 1.15, head[1] - r, head[0] + r * 1.15, tip[1] + r * 0.25]
+        const inside = box[0] >= cropX + 16 && box[1] >= cropY + 16 && box[2] <= cropX + cropW - 16 && box[3] <= cropY + cropH - 16
+        candidates.push({ tip, r, score: (inside ? 0 : 1_000_000_000) + overlap(box) + Math.hypot(tip[0] - cx, tip[1] - above) * 0.01 })
+      }
+    }
+    const best = candidates.sort((a, b) => a.score - b.score)[0]
+    return { r: best.r, tip: best.tip, head: [best.tip[0], best.tip[1] - best.r * 1.55] as Pt }
   })()
-  const destPinR = Math.max(36, Math.min(destPinHeadR, Math.floor(destPinSpaceAbove / 2.2)))
-  const destPinTip: Pt = destBBox
-    ? [(destBBox[0] + destBBox[2]) / 2, destBBox[1] - destPinR * 0.45]
-    : [doorTop[0], doorTop[1] - destPinR * 0.45]
-  const destPinHead: Pt = [destPinTip[0], destPinTip[1] - destPinR * 1.55]
+  const destPinR = destinationPin.r
+  const destPinTip = destinationPin.tip
+  const destPinHead = destinationPin.head
   const destPinPath = pinPathD(destPinHead[0], destPinHead[1], destPinR)
 
   // Pointer line from the pin head to the nearest edge of the pill.
@@ -887,16 +942,16 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
           {/* You-Are-Here location pin + pill. The solid disc under the
               pin covers the route line's round start cap so no stray
               orange tick peeks out below the marker. */}
-          <ellipse cx={startPt[0]} cy={startPt[1] + pinHeadR * 0.16} rx={pinHeadR * 0.92} ry={pinHeadR * 0.27} fill="#6ea8fe" opacity={0.55} />
-          <circle cx={startPt[0]} cy={startPt[1]} r={startDotR} fill="#ffffff" stroke="#0a8a44" strokeWidth={Math.round(startDotR * 0.22)} />
-          <circle cx={startPt[0]} cy={startPt[1]} r={Math.round(startDotR * 1.55)} className="tv-map-pulse-start" strokeWidth={Math.round(startDotR * 0.22)} />
+          <ellipse cx={startVisualPt[0]} cy={startVisualPt[1] + pinHeadR * 0.16} rx={pinHeadR * 0.92} ry={pinHeadR * 0.27} fill="#6ea8fe" opacity={0.55} />
+          <circle cx={startVisualPt[0]} cy={startVisualPt[1]} r={startDotR} fill="#ffffff" stroke="#0a8a44" strokeWidth={Math.round(startDotR * 0.22)} />
+          <circle cx={startVisualPt[0]} cy={startVisualPt[1]} r={Math.round(startDotR * 1.55)} className="tv-map-pulse-start" strokeWidth={Math.round(startDotR * 0.22)} />
           <path
-            d={pinPathD(startPt[0], pinHeadCy, pinHeadR)}
+            d={pinPathD(startVisualPt[0], pinHeadCy, pinHeadR)}
             className="tv-map-pin"
             strokeWidth={Math.round(pinHeadR * 0.16)}
             strokeLinejoin="round"
           />
-          <circle cx={startPt[0]} cy={pinHeadCy} r={Math.round(pinHeadR * 0.52)} className="tv-map-pin-dot" />
+          <circle cx={startVisualPt[0]} cy={pinHeadCy} r={Math.round(pinHeadR * 0.52)} className="tv-map-pin-dot" />
           {/* Speech-bubble tail from the pill edge to the pin head, so
               the callout reads as attached to the elevator/lobby point
               even when it sits in open space a little way off. */}
