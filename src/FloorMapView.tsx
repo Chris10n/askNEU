@@ -513,6 +513,15 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     const labelLines = wrapLabel(displayLabel, isExtra ? 16 : 14)
     const fittedLabel = labelLines.join('\n')
     const font = fitFont(fittedLabel, iw, ih)
+    // Room codes and occupant names have different jobs: the code should be
+    // immediately scannable, while the full name should remain readable.
+    // Fitting both as one text block made long names unnecessarily tiny.
+    const labelCode = !isExtra && labelLines.length > 1 ? labelLines[0] : undefined
+    const nameLines = labelCode ? labelLines.slice(1) : labelLines
+    const nameFont = labelCode
+      ? fitFont(nameLines.join('\n'), iw * 0.88, ih * 0.52)
+      : font
+    const codeFont = labelCode ? fitFont(labelCode, iw * 0.82, ih * 0.34) : 0
     const tinyFont = Math.round(clamp((11 * cropW) / boxW, 72, 210))
     const displaySub = isCR
       ? `${id.includes(' F ') ? 'Female' : 'Male'}${id.includes('NE') ? ' • NE' : id.includes('NW') ? ' • NW' : id.includes('SE') ? ' • SE' : id.includes(' W') ? ' • W' : ''}`
@@ -606,7 +615,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
               </g>
             ) : (
               <>
-                {showSub && (
+                {!labelCode && showSub && (
                   <text
                     x={labelCx}
                     y={labelCy + font * 0.62}
@@ -617,21 +626,51 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
                     {displaySub}
                   </text>
                 )}
-                {labelLines.map((line, i, arr) => (
-                  <text
-                    key={i}
-                    x={labelCx}
-                    y={
-                      (showSub ? labelCy - font * 0.18 : labelCy + font * 0.36) +
-                      (i - (arr.length - 1) / 2) * font * 1.18
-                    }
-                    textAnchor="middle"
-                    className="tv-map-room-label"
-                    style={{ fontSize: font }}
-                  >
-                    {line}
-                  </text>
-                ))}
+                {labelCode ? (
+                  <>
+                    <text
+                      x={labelCx}
+                      y={labelCy - ih * 0.12}
+                      textAnchor="middle"
+                      className="tv-map-room-label"
+                      style={{ fontSize: codeFont }}
+                    >
+                      {labelCode}
+                    </text>
+                    {nameLines.map((line, i, arr) => (
+                      <text
+                        key={i}
+                        x={labelCx}
+                        y={
+                          labelCy +
+                          ih * 0.12 +
+                          (i - (arr.length - 1) / 2) * nameFont * 1.16
+                        }
+                        textAnchor="middle"
+                        className="tv-map-room-label"
+                        style={{ fontSize: nameFont }}
+                      >
+                        {line}
+                      </text>
+                    ))}
+                  </>
+                ) : (
+                  labelLines.map((line, i, arr) => (
+                    <text
+                      key={i}
+                      x={labelCx}
+                      y={
+                        (showSub ? labelCy - font * 0.18 : labelCy + font * 0.36) +
+                        (i - (arr.length - 1) / 2) * font * 1.18
+                      }
+                      textAnchor="middle"
+                      className="tv-map-room-label"
+                      style={{ fontSize: font }}
+                    >
+                      {line}
+                    </text>
+                  ))
+                )}
               </>
             )}
           </>
