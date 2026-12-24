@@ -725,9 +725,9 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   // plain orange line like the reference design. (No offset shadow copy:
   // its shifted start left a stray tick below the start pin.)
   const routeScale = cropW / boxW
-  const routeCoreW = clamp(5 * routeScale, 16, 90)
-  const routeGlowW = clamp(9 * routeScale, 26, 140)
-  const routeFlowW = clamp(2 * routeScale, 6, 30)
+  const routeCoreW = clamp(6 * routeScale, 18, 100)
+  const routeGlowW = clamp(11 * routeScale, 30, 150)
+  const routeFlowW = clamp(2.5 * routeScale, 7, 34)
 
   // Direction is shown by ONE moving cue only: a bright segment that
   // continuously travels along the route from start to destination
