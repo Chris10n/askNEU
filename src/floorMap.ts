@@ -121,7 +121,7 @@ export const ROOMS = floorRooms as unknown as Record<FloorKey, Record<string, Ro
  * as a label on the map (e.g. the CAS block is path M226 but Room M325).
  */
 export const DISPLAY_CODES: Partial<Record<FloorKey, Record<string, string>>> = {
-  grd: { DISD: '120' },
+  grd: { DISD: 'DISD', M101: 'SEMMS' },
   '3f': { M226: 'M325', M203: 'M303' },
   '4f': { M230: 'M430', M213: 'M415', M216: 'M418' },
 }
@@ -245,13 +245,14 @@ export const ROOM_NAMES: Record<FloorKey, Record<string, string>> = {
     M112: 'BOOKSTORE',
     M113: 'BUILDING ADMIN',
     M114: 'PROPERTY OFFICE',
-    M118: 'CE FACULTY OFFICE',
-    M122: 'STUDENT DISCIPLINE',
-    M123: 'CE COORDINATORS',
+    M118: 'PROVOST OFFICE',
+    M122: 'FACULTY ROOM',
+    M123: 'COMP. LAB',
     M125: 'SAFETY OFFICERS',
     M128: 'COC DEAN',
     Canteen: 'Canteen',
-    DISD: 'DISD',
+    DISD: 'ROOM 120',
+    M101: 'COMMS OFFICE',
     Comms: 'COMMS OFFICE',
   },
   '2f': {
