@@ -50,6 +50,8 @@ const SYNONYM_GROUPS: Record<string, string[]> = {
   contact: ['contact', 'phone', 'number', 'numero', 'tawag', 'tumawag', 'kontakin'],
   email: ['email', 'institutional'],
   id: ['id', 'picture', 'signature', 'larawan', 'litrato', 'lagda', 'pirma'],
+  // Common speech-to-text error: "CAS" is often transcribed as "gas".
+  cas: ['cas', 'gas'],
 }
 
 function stem(word: string): string {

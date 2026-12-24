@@ -59,6 +59,12 @@ const faqs: MatchableFaq[] = [
     answer: 'Visit the Temporary NEU Bookstore at Room 112 to check available school supplies.',
     office: { name: 'NEU Bookstore' },
   },
+  {
+    id: 31,
+    question: "Where is the CAS Dean's Office located?",
+    answer: "The CAS Dean's Office is located at Room M325 on the 3rd Floor.",
+    office: { name: 'College of Arts and Sciences (CAS)' },
+  },
 ]
 
 const offices: MatchableOffice[] = [
@@ -202,6 +208,12 @@ test('language detection tags filipino, english, and taglish', () => {
 test('normalization canonicalizes tagalog and misspellings', () => {
   assert.match(normalizeQuestion('Nasaan ang klinika?'), /clinic/)
   assert.match(normalizeQuestion('where is the clinik'), /clinic/)
+})
+
+test('speech-to-text gas resolves to the CAS college', () => {
+  const result = matchFaqs("Where is the gas dean's office?", faqs, offices)
+  assert.equal(result.kind, 'faq')
+  if (result.kind === 'faq') assert.equal(result.faq.id, 31)
 })
 
 test('repetition loops look garbled, normal questions do not', () => {
