@@ -21,26 +21,6 @@ function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v))
 }
 
-function wrapLabel(text: string, maxChars: number) {
-  return text.split('\n').flatMap((line) => {
-    const words = line.trim().split(/\s+/).filter(Boolean)
-    if (!words.length) return ['']
-    const lines: string[] = []
-    let current = ''
-    for (const word of words) {
-      const next = current ? `${current} ${word}` : word
-      if (current && next.length > maxChars) {
-        lines.push(current)
-        current = word
-      } else {
-        current = next
-      }
-    }
-    if (current) lines.push(current)
-    return lines
-  })
-}
-
 // Pseudo-3D shading per tint: light top face, darker south/east sides
 // (extruded toward the viewer), like the isometric reference rendering.
 const TINTS: Record<RoomTint | 'dest', { top: string; south: string; east: string; stroke: string }> = {
@@ -510,19 +490,19 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     // Keep the complete room/office wording inside the enlarged block. This
     // makes every floor consistent: room code first, then its known occupant
     // or facility name, instead of putting long labels outside the box.
-    // Shorter lines create a clean two-line name instead of a compressed
-    // paragraph. The full official name remains available in the answer and
-    // the room title tooltip; the map is an at-a-glance wayfinding surface.
-    const labelLines = wrapLabel(displayLabel, isExtra ? 14 : 10)
+    // Map labels are deliberately single-line: room code on one line and
+    // the short occupant name on one line. The full official name remains in
+    // the answer panel; the map is an at-a-glance wayfinding surface.
+    const labelLines = displayLabel.split('\n').map((line) => line.trim()).filter(Boolean)
     const fittedLabel = labelLines.join('\n')
     const font = fitFont(fittedLabel, iw, ih)
     // Room codes and occupant names have different jobs: the code should be
     // immediately scannable, while the full name should remain readable.
     // Fitting both as one text block made long names unnecessarily tiny.
     const labelCode = !isExtra && labelLines.length > 1 ? labelLines[0] : undefined
-    const nameLines = labelCode ? labelLines.slice(1) : labelLines
+    const nameLines = labelCode ? [labelLines.slice(1).join(' ')] : labelLines
     const nameFont = labelCode
-      ? fitFont(nameLines.join('\n'), iw * 0.94, ih * 0.72)
+      ? fitFont(nameLines[0], iw * 0.94, ih * 0.32)
       : font
     const codeFont = labelCode ? fitFont(labelCode, iw * 0.82, ih * 0.34) : 0
     const tinyFont = Math.round(clamp((11 * cropW) / boxW, 72, 210))
