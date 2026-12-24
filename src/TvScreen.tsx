@@ -529,6 +529,8 @@ export default function TvScreen() {
   // Long answers are shown on a TV with no mouse or scrollbar. Scroll only
   // the answer panel, slowly enough to follow the spoken response, while
   // keeping the header, footer and (when present) floor map fixed in place.
+  // The cycle deliberately pauses at both ends so the first and final steps
+  // are readable, then repeats without any user interaction.
   useEffect(() => {
     const panel = answerScrollRef.current
     if (!panel || showWelcome || showProcessing || fallbackKind) return
@@ -537,39 +539,51 @@ export default function TvScreen() {
     panel.scrollTop = 0
     if (maxScroll <= 4) return
 
-    let startedAt = Date.now()
-    let finishedAt = 0
-    let position = 0
+    const TOP_PAUSE_MS = 1400
+    const BOTTOM_PAUSE_MS = 3000
     const audio = audioRef.current
+    const audioSeconds = audio && Number.isFinite(audio.duration) ? audio.duration : 0
+    const scrollSeconds = audioSeconds > 0 ? Math.max(18, audioSeconds - 1) : 30
+    const pixelsPerSecond = Math.max(12, Math.min(26, maxScroll / scrollSeconds))
 
-    const tick = () => {
-      const now = Date.now()
-      const elapsed = now - startedAt
-      // Give viewers a moment to read the beginning before the panel moves.
-      if (elapsed < 1000) {
-        return
-      }
+    let phase: 'top' | 'scrolling' | 'bottom' = 'top'
+    let phaseStartedAt = performance.now()
+    let position = 0
+    let previousAt = phaseStartedAt
+    let frame = 0
 
-      const duration = audio && Number.isFinite(audio.duration) ? audio.duration : 0
-      const seconds = duration > 0 ? Math.max(12, duration - 1) : 28
-      const pixelsPerSecond = Math.max(10, Math.min(28, maxScroll / seconds))
-      // scrollTop is integer-valued in Chromium; keep the fractional
-      // position separately so a very slow scroll does not get rounded back
-      // to zero on every animation frame.
-      position = Math.min(maxScroll, position + pixelsPerSecond / 60)
-      panel.scrollTop = Math.round(position)
+    const tick = (now: number) => {
+      const elapsed = now - phaseStartedAt
 
-      if (panel.scrollTop >= maxScroll - 1) {
-        if (!finishedAt) finishedAt = now
-        if (now - finishedAt > 1400) {
-          window.clearInterval(timer)
-          return
+      if (phase === 'top' && elapsed >= TOP_PAUSE_MS) {
+        phase = 'scrolling'
+        phaseStartedAt = now
+        previousAt = now
+      } else if (phase === 'scrolling') {
+        // Keep fractional progress so slow TV scrolling does not stall from
+        // repeatedly rounding a sub-pixel scrollTop back to the same value.
+        position = Math.min(maxScroll, position + (now - previousAt) * pixelsPerSecond / 1000)
+        panel.scrollTop = Math.round(position)
+        previousAt = now
+
+        if (position >= maxScroll) {
+          panel.scrollTop = maxScroll
+          phase = 'bottom'
+          phaseStartedAt = now
         }
+      } else if (phase === 'bottom' && elapsed >= BOTTOM_PAUSE_MS) {
+        position = 0
+        panel.scrollTop = 0
+        phase = 'top'
+        phaseStartedAt = now
+        previousAt = now
       }
+
+      frame = window.requestAnimationFrame(tick)
     }
 
-    const timer = window.setInterval(tick, 50)
-    return () => window.clearInterval(timer)
+    frame = window.requestAnimationFrame(tick)
+    return () => window.cancelAnimationFrame(frame)
   }, [answerScrollKey, fallbackKind, showProcessing, showWelcome])
 
   return (
