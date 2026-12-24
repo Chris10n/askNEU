@@ -39,11 +39,13 @@ const TINTS: Record<RoomTint | 'dest', { top: string; south: string; east: strin
 function fitFont(text: string, w: number, h: number) {
   const lines = text.split('\n')
   const longest = lines.reduce((m, l) => Math.max(m, l.length), 1)
-  let font = clamp(Math.min(w * 0.36, (h / lines.length) * 0.42), 28, 260)
-  // 0.84 (not 0.94): words keep visible padding from the box border.
-  const maxByLen = (w * 0.84) / (longest * 0.68)
+  let font = clamp(Math.min(w * 0.34, (h / lines.length) * 0.38), 14, 260)
+  // Keep a generous inset so labels do not touch neighbouring room edges.
+  const maxByLen = (w * 0.74) / (longest * 0.68)
   if (font > maxByLen) font = maxByLen
-  return Math.max(20, Math.round(font))
+  // Never force a minimum that is wider than the room. A smaller label is
+  // preferable to spilling into the next room or corridor.
+  return Math.max(12, Math.round(font))
 }
 
 /**
@@ -238,9 +240,12 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
   const corridorFont = Math.round(clamp((15 * cropW) / boxW, 60, 170))
   // Captions sit offset from the corridor centreline so the route line
   // (which travels along the centreline) never strikes through the text.
+  // Keep corridor captions in the clear gap between room rows. The old
+  // north caption was one font-size above the corridor centreline, which
+  // placed it directly over the upper room row on the compact schematic.
   const corridorLabels: { text: string; x: number; y: number }[] = [
-    { text: 'SOUTH WING CORRIDOR', x: 2900, y: meta.southY + corridorFont },
-    { text: 'NORTH WING CORRIDOR', x: 3500, y: meta.northY - corridorFont },
+    { text: 'SOUTH WING CORRIDOR', x: 2200, y: meta.southY + corridorFont * 0.34 },
+    { text: 'NORTH WING CORRIDOR', x: 3500, y: meta.northY + corridorFont * 0.34 },
     { text: 'FAR EAST END', x: meta.eastX, y: meta.southY + 640 },
   ]
   const pillRects: BBox[] = [...floorLayout(dest.floor).values()]
@@ -262,8 +267,11 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
       // Match the rendered (clamped) label position exactly.
       const cxr = clamp(l.x, cropX + l.text.length * corridorFont * 0.5, cropX + cropW - l.text.length * corridorFont * 0.5)
       const cyr = clamp(l.y, cropY + corridorFont * 1.2, cropY + cropH - corridorFont * 0.4)
-      const w = l.text.length * corridorFont * 0.95
-      const h = corridorFont * 1.3
+      // Include letter-spacing and a safety margin. The visible caption is
+      // wider than its glyph advance alone, so underestimating this blocker
+      // lets the start pill sit on top of the last word.
+      const w = l.text.length * corridorFont * 1.5
+      const h = corridorFont * 1.7
       return [cxr - w / 2, cyr - h / 2, cxr + w / 2, cyr + h / 2]
     })
   // Adaptive pill placement: try the badge at full size first, then
@@ -415,8 +423,8 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     // plan-unit margin (capped for tiny rooms) so every neighbouring
     // pair shows the same even gap — pantay rows instead of gaps that
     // grow/shrink with each room's size.
-    const insetX = Math.min(36, w * 0.2)
-    const insetY = Math.min(44, h * 0.2)
+    const insetX = Math.min(48, w * 0.22)
+    const insetY = Math.min(52, h * 0.22)
     const ix0 = x0 + insetX
     const iy0 = y0 + insetY
     const ix1 = x1 - insetX
