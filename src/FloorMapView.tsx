@@ -678,6 +678,7 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     mostlyInside(schematicBBox(dest.floor, e.id, true, e.bbox)),
   )
   const visibleRooms = Object.entries(ROOMS[dest.floor]).filter(([id, room]) =>
+    (id !== 'Comms' || dest.pathId?.toUpperCase() === 'COMMS') &&
     mostlyInside(schematicBBox(dest.floor, id, false, room.bbox)),
   )
   const isDestRoom = (id: string) =>
