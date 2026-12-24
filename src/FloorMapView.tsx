@@ -126,6 +126,18 @@ export default function FloorMapView({ dest }: { dest: MapDestination }) {
     if (destBBox) {
       pts.push([destBBox[0], destBBox[1]], [destBBox[2], destBBox[3]])
     }
+    // The 4F basketball destination is a large named gym block. Its nearby
+    // north-west CR is a numbered source room rather than part of the extra
+    // block, so include that room in the initial zoom frame explicitly.
+    // Otherwise the route-focused crop can hide the restroom even though it
+    // is rendered on the full floor map and listed in the FAQs.
+    if (dest.floor === '4f' && extraHit?.id === 'gymnasium' && dest.label === 'Basketball Court') {
+      const basketballCr = ROOMS['4f']['CR M NW']
+      if (basketballCr) {
+        const crBox = schematicBBox('4f', 'CR M NW', false, basketballCr.bbox)
+        pts.push([crBox[0], crBox[1]], [crBox[2], crBox[3]])
+      }
+    }
     let zx0 = Math.min(...pts.map((p) => p[0]))
     let zx1 = Math.max(...pts.map((p) => p[0]))
     let zy0 = Math.min(...pts.map((p) => p[1]))
