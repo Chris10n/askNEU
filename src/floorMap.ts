@@ -533,6 +533,19 @@ export function findMapDestination(q: MapQuery): MapDestination | undefined {
     .filter(Boolean)
     .map((s) => (s as string).toLowerCase())
 
+  // Enrollment guidance can list several offices and room codes (Clinic,
+  // Dean's Office, Cashier, etc.) as steps. The destination for the overall
+  // process is the Registrar, not the first room mentioned in the answer.
+  const questionText = q.question?.toLowerCase() ?? ''
+  if (
+    !officeName &&
+    /enroll|enrollment|registration|matriculation/.test(questionText) &&
+    /step|process|procedure|general|how/.test(questionText)
+  ) {
+    const registrar = NAMED.find((n) => n.keys.includes('registrar'))
+    if (registrar) return destFromNamed(registrar)
+  }
+
   // 1) Named places (office name first, then the question/answer text).
   for (const hay of haystacks) {
     // Restrooms first (before NAMED): every floor has CRs at its far
