@@ -34,7 +34,9 @@ declare global {
   }
 }
 
-const POLL_MS = 1200
+// The TV should reflect a finished voice request quickly. Half-second
+// polling keeps the display responsive without creating a tight request loop.
+const POLL_MS = 500
 
 const STATE_TTL_MS = 45_000
 const SOUND_KEY = 'askneu.tv.sound'

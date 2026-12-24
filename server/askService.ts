@@ -167,7 +167,10 @@ export async function processAsk(
   }
 
   try {
-    const faqs = await deps.listFaqs()
+    // Both directory reads are independent. Fetch them together so the
+    // question can reach transcription/matching after one round trip instead
+    // of waiting for two sequential database queries.
+    const [faqs, offices] = await Promise.all([deps.listFaqs(), deps.listOffices()])
 
     if (faqs.length === 0) {
       await deps.record({
@@ -184,8 +187,6 @@ export async function processAsk(
 
       return done({ status: 503, body: { error: 'No published FAQs available' } })
     }
-
-    const offices = await deps.listOffices()
 
     stage = 'stt'
     const sttStartedAt = Date.now()
