@@ -199,6 +199,7 @@ export default function TvScreen() {
   const shownAt = useRef<{ id: number; at: number } | null>(null)
   const wasWelcome = useRef(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const answerScrollRef = useRef<HTMLDivElement | null>(null)
   const soundOnRef = useRef(soundOn)
   const audioLeaderRef = useRef(false)
   const lastPlayedIdRef = useRef<number | null>(null)
@@ -519,6 +520,53 @@ export default function TvScreen() {
     : mapDest
       ? [routeStep, ...officeSteps]
       : officeSteps
+  const answerScrollKey = [answerTitle, answerText, ...answerSteps].join('\u0000')
+
+  // Long answers are shown on a TV with no mouse or scrollbar. Scroll only
+  // the answer panel, slowly enough to follow the spoken response, while
+  // keeping the header, footer and (when present) floor map fixed in place.
+  useEffect(() => {
+    const panel = answerScrollRef.current
+    if (!panel || showWelcome || showProcessing || fallbackKind) return
+
+    const maxScroll = panel.scrollHeight - panel.clientHeight
+    panel.scrollTop = 0
+    if (maxScroll <= 4) return
+
+    let startedAt = Date.now()
+    let finishedAt = 0
+    let position = 0
+    const audio = audioRef.current
+
+    const tick = () => {
+      const now = Date.now()
+      const elapsed = now - startedAt
+      // Give viewers a moment to read the beginning before the panel moves.
+      if (elapsed < 1000) {
+        return
+      }
+
+      const duration = audio && Number.isFinite(audio.duration) ? audio.duration : 0
+      const seconds = duration > 0 ? Math.max(12, duration - 1) : 28
+      const pixelsPerSecond = Math.max(10, Math.min(28, maxScroll / seconds))
+      // scrollTop is integer-valued in Chromium; keep the fractional
+      // position separately so a very slow scroll does not get rounded back
+      // to zero on every animation frame.
+      position = Math.min(maxScroll, position + pixelsPerSecond / 60)
+      panel.scrollTop = Math.round(position)
+
+      if (panel.scrollTop >= maxScroll - 1) {
+        if (!finishedAt) finishedAt = now
+        if (now - finishedAt > 1400) {
+          window.clearInterval(timer)
+          return
+        }
+      }
+    }
+
+    const timer = window.setInterval(tick, 50)
+    return () => window.clearInterval(timer)
+  }, [answerScrollKey, fallbackKind, showProcessing, showWelcome])
 
   return (
     <div className="tv">
@@ -654,7 +702,7 @@ export default function TvScreen() {
                 </time>
               )}
             </div>
-            <div className="tv-card-body">
+            <div className="tv-card-body" ref={answerScrollRef}>
               <div className="tv-card-icon" aria-hidden="true">
                 <AnswerGlyph icon={answerIcon} referral={state === 'referral'} />
               </div>

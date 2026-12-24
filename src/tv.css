@@ -396,6 +396,22 @@
   animation: tv-card-in 0.35s ease-out;
 }
 
+/* A non-map answer must stay inside the TV stage. The body becomes the
+   controlled scroll viewport for long published answers; the page itself
+   never scrolls. */
+.tv-card:not(.tv-card--with-map) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+}
+
+.tv-card:not(.tv-card--with-map) .tv-card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
 @keyframes tv-card-in {
   from { opacity: 0; transform: translateY(12px) scale(0.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
